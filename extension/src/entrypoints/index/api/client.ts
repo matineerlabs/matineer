@@ -6,6 +6,8 @@ import type {
   ScheduleResponse,
   RemoteStatusResponse,
   TriggerExtensionUpdateResponse,
+  SavedScheduleResponse,
+  SaveScheduleRequest,
 } from "../../../shared/types/schemas";
 import type { BreakConfig, PinnedShowing } from "../types/api";
 
@@ -198,4 +200,22 @@ export async function fetchRemoteStatus(
 
 export async function triggerExtensionUpdate(): Promise<TriggerExtensionUpdateResponse> {
   return sendCommand("TRIGGER_EXTENSION_UPDATE");
+}
+
+export async function fetchSavedSchedules(): Promise<SavedScheduleResponse[]> {
+  return sendCommand("GET_SAVED_SCHEDULES");
+}
+
+export async function saveSchedule(req: SaveScheduleRequest): Promise<SavedScheduleResponse> {
+  return sendCommand("SAVE_SCHEDULE", req);
+}
+
+export async function deleteSavedSchedule(id: string): Promise<void> {
+  await sendCommand("DELETE_SAVED_SCHEDULE", { id });
+}
+
+export async function clearPastSavedSchedules(
+  beforeDateStr: string
+): Promise<{ status: string; deleted_count: number }> {
+  return sendCommand("CLEAR_PAST_SAVED_SCHEDULES", { before_date_str: beforeDateStr });
 }

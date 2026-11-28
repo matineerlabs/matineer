@@ -195,4 +195,59 @@ describe('SchedulesTab component', () => {
     expect(container!.textContent).toContain('Closest options slightly outside your filters');
     expect(container!.textContent).toContain('15m early');
   });
+
+  it('renders Save / Saved toggle button on cards and invokes onToggleSaveSchedule', () => {
+    const onToggleSave = vi.fn();
+    const sched: any = {
+      schedule_id: 1,
+      start_min: 600,
+      end_min: 800,
+      start_time_str: '10:00am',
+      end_time_str: '1:20pm',
+      total_wasted_wait_min: 10,
+      has_premium: false,
+      timeline_items: [],
+      is_relaxed: false,
+    };
+
+    act(() => {
+      root!.render(
+        <SchedulesTab
+          schedules={[sched]}
+          isSolving={false}
+          isScheduleSaved={() => false}
+          onToggleSaveSchedule={onToggleSave}
+        />
+      );
+    });
+
+    const saveBtn = Array.from(container!.querySelectorAll('button')).find(
+      (b) => b.getAttribute('aria-label') === 'Save schedule'
+    );
+    expect(saveBtn).toBeDefined();
+    expect(saveBtn!.textContent).toContain('Save');
+
+    act(() => {
+      saveBtn!.click();
+    });
+    expect(onToggleSave).toHaveBeenCalledWith(sched);
+
+    // Re-render in saved state
+    act(() => {
+      root!.render(
+        <SchedulesTab
+          schedules={[sched]}
+          isSolving={false}
+          isScheduleSaved={() => true}
+          onToggleSaveSchedule={onToggleSave}
+        />
+      );
+    });
+
+    const savedBtn = Array.from(container!.querySelectorAll('button')).find(
+      (b) => b.getAttribute('aria-label') === 'Remove from saved schedules'
+    );
+    expect(savedBtn).toBeDefined();
+    expect(savedBtn!.textContent).toContain('Saved');
+  });
 });

@@ -1,6 +1,6 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
 import React, { useState } from "react";
-import { Clock, Film, Pause, Sparkles, Utensils, Zap } from "lucide-react";
+import { Bookmark, Clock, Film, Pause, Sparkles, Trash2, Utensils, Zap } from "lucide-react";
 import { Schedule } from "../../types/api";
 import { TimelineBar, getTimelineItemKey } from "./TimelineBar";
 import { AuditoriumDropdown } from "./AuditoriumDropdown";
@@ -8,10 +8,21 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 
 interface ScheduleCardProps {
   schedule: Schedule;
-  rank: number;
+  rank?: number;
+  contextBadge?: string;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
+  onRemove?: () => void;
 }
 
-export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) => {
+export const ScheduleCard: React.FC<ScheduleCardProps> = ({
+  schedule,
+  rank,
+  contextBadge,
+  isSaved = false,
+  onToggleSave,
+  onRemove,
+}) => {
   const [openBookingDropdownIdx, setOpenBookingDropdownIdx] = useState<number | null>(null);
   const [hoveredItemKey, setHoveredItemKey] = useState<string | null>(null);
 
@@ -41,16 +52,26 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
     >
       {/* Top Header Vitals */}
       <div className="flex items-center justify-between flex-wrap gap-2.5">
-        <div className="flex items-center space-x-2.5">
-          <span
-            className={`${
-              schedule.is_relaxed
-                ? "bg-dark-surface text-gray-300 border border-dark-border"
-                : "bg-brand-blue text-brand-text"
-            } font-black text-xs px-2.5 py-0.5 rounded shadow`}
-          >
-            #{rank}
-          </span>
+        <div className="flex items-center space-x-2.5 min-w-0">
+          {rank !== undefined && (
+            <span
+              className={`${
+                schedule.is_relaxed
+                  ? "bg-dark-surface text-gray-300 border border-dark-border"
+                  : "bg-brand-blue text-brand-text"
+              } font-black text-xs px-2.5 py-0.5 rounded shadow flex-shrink-0`}
+            >
+              #{rank}
+            </span>
+          )}
+          {contextBadge && (
+            <span
+              title={contextBadge}
+              className="bg-dark-surface text-gray-200 border border-dark-border font-bold text-xs px-2.5 py-0.5 rounded shadow-sm truncate max-w-[240px]"
+            >
+              {contextBadge}
+            </span>
+          )}
           <div className="flex items-center flex-wrap gap-2">
             <div className="flex items-baseline space-x-2">
               <span className="font-bold text-gray-100 text-sm">
@@ -92,6 +113,41 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
                   : "Premium"}
               </span>
             </span>
+          )}
+
+          {onToggleSave && (
+            <button
+              type="button"
+              onClick={onToggleSave}
+              aria-pressed={isSaved}
+              aria-label={isSaved ? "Remove from saved schedules" : "Save schedule"}
+              title={isSaved ? "Remove from saved schedules" : "Save schedule for comparison"}
+              className={`px-2.5 py-1 rounded border flex items-center space-x-1.5 font-semibold transition ${
+                isSaved
+                  ? "bg-brand-blue/15 dark:bg-brand-blue/25 border-brand-blue text-blue-700 dark:text-blue-200 hover:bg-brand-blue/25"
+                  : "bg-dark-surface hover:bg-dark-hover border-dark-border hover:border-gray-500 text-gray-300 hover:text-gray-100"
+              }`}
+            >
+              <Bookmark
+                className={`w-3 h-3 ${
+                  isSaved ? "fill-current text-blue-600 dark:text-blue-400" : "text-gray-400"
+                }`}
+              />
+              <span>{isSaved ? "Saved" : "Save"}</span>
+            </button>
+          )}
+
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label="Remove saved schedule"
+              title="Remove saved schedule"
+              className="px-2 py-1 rounded bg-dark-surface hover:bg-red-950/40 border border-dark-border hover:border-red-500/50 text-gray-400 hover:text-red-300 flex items-center space-x-1 font-medium transition"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Remove</span>
+            </button>
           )}
         </div>
       </div>
