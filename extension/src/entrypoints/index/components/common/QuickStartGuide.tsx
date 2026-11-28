@@ -3,6 +3,28 @@ import { Clapperboard, ExternalLink, Film, SlidersHorizontal, Ticket, X } from "
 import { useClickOutside } from "../../hooks/useClickOutside";
 
 const FULL_GUIDE_URL = "https://github.com/matineerlabs/matineer#readme";
+const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
+const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
+
+const FeedbackLinks: React.FC = () => (
+  <>
+    <a
+      href={GITHUB_ISSUES_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition"
+    >
+      GitHub Issues
+    </a>
+    {" or "}
+    <a
+      href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Matineer Feedback")}`}
+      className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition"
+    >
+      {FEEDBACK_EMAIL}
+    </a>
+  </>
+);
 
 const FullGuideLink: React.FC = () => (
   <a
@@ -96,9 +118,12 @@ export const QuickStartCard: React.FC<QuickStartCardProps> = ({ onDismiss }) => 
 
     <QuickStartSteps />
 
-    <div className="pt-3 border-t border-dashed border-dark-border/80">
+    <div className="pt-3 border-t border-dashed border-dark-border/80 space-y-1">
       <p className="text-[11px] text-gray-400 text-center">
         Pick a date on the left to get started, or <FullGuideLink /> for ratings setup and more tips.
+      </p>
+      <p className="text-[11px] text-gray-400 text-center">
+        Questions or feedback? Reach out via <FeedbackLinks />.
       </p>
     </div>
   </div>
@@ -150,9 +175,14 @@ export const QuickStartModal: React.FC<QuickStartModalProps> = ({ isOpen, onClos
         <QuickStartSteps />
 
         <div className="pt-3 border-t border-dashed border-dark-border/80 flex items-center justify-between gap-3">
-          <span className="text-[11px] text-gray-400">
-            <FullGuideLink />
-          </span>
+          <div className="text-[11px] text-gray-400 space-y-0.5">
+            <div>
+              <FullGuideLink />
+            </div>
+            <div>
+              Feedback: <FeedbackLinks />
+            </div>
+          </div>
           <button
             type="button"
             onClick={onClose}

@@ -1,6 +1,9 @@
 import React, { useRef } from "react";
-import { Info, X } from "lucide-react";
+import { ExternalLink, Info, Mail, MessageSquareWarning, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
+
+const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
+const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -94,8 +97,37 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
           </button>
         </div>
 
+        {/* Feedback & Issues */}
+        <div className="bg-dark-surface/60 border border-dark-border rounded-lg p-3 space-y-2">
+          <div className="text-xs font-semibold text-gray-200">
+            Feedback &amp; Bug Reports
+          </div>
+          <p className="text-[11px] text-gray-400 leading-relaxed">
+            Spot an issue or have a suggestion? Open an issue on GitHub or send an email.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              href={GITHUB_ISSUES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dark-card hover:bg-dark-hover border border-dark-border hover:border-gray-500 text-xs font-medium text-gray-200 transition"
+            >
+              <MessageSquareWarning className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>GitHub Issues</span>
+              <ExternalLink className="w-3 h-3 text-gray-400" />
+            </a>
+            <a
+              href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Matineer Feedback")}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dark-card hover:bg-dark-hover border border-dark-border hover:border-gray-500 text-xs font-medium text-gray-200 transition"
+            >
+              <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>{FEEDBACK_EMAIL}</span>
+            </a>
+          </div>
+        </div>
+
         {/* Legal Notice */}
-        <div className="max-h-80 overflow-y-auto bg-dark-surface/60 border border-dark-border rounded-lg p-3 text-xs text-gray-300 leading-relaxed whitespace-pre-line">
+        <div className="max-h-72 overflow-y-auto bg-dark-surface/60 border border-dark-border rounded-lg p-3 text-xs text-gray-300 leading-relaxed whitespace-pre-line">
           {LEGAL_NOTICE}
         </div>
 
