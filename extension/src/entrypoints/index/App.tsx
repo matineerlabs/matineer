@@ -53,6 +53,7 @@ const AppContent: React.FC = () => {
     isScraping,
     scrapeStatus,
     setScrapeStatus,
+    loadError,
     metadataProgress,
     loadShowtimes,
     handleCancelShowtimesLoading,
@@ -158,8 +159,10 @@ const AppContent: React.FC = () => {
     if (selectedDate && selectedDate < todayStr) {
       setSelectedDate(todayStr);
       handleUnpinShowing();
+      setMovies([]);
+      setSchedules([]);
     }
-  }, [todayStr, selectedDate, handleUnpinShowing]);
+  }, [todayStr, selectedDate, handleUnpinShowing, setMovies, setSchedules]);
 
   const handleTriggerUpdate = async () => {
     setIsUpdatingExtension(true);
@@ -193,6 +196,18 @@ const AppContent: React.FC = () => {
   const currentTheater = useMemo(() => {
     return theaters.find((t) => t.id === theaterId);
   }, [theaters, theaterId]);
+
+  const effectiveShowtimesUrl = useMemo(() => {
+    if (showtimesUrl) return showtimesUrl;
+    if (!currentTheater || !selectedDate) return "";
+    const base =
+      currentTheater.showtimes_url ||
+      (currentTheater.city_slug
+        ? `https://www.amctheatres.com/movie-theatres/${currentTheater.city_slug}/${currentTheater.id}/showtimes`
+        : "");
+    if (!base) return "";
+    return `${base.split("?")[0]}?date=${selectedDate}`;
+  }, [showtimesUrl, currentTheater, selectedDate]);
 
   const handleSelectTheater = (newTheaterId: string) => {
     if (isScraping) return;
@@ -241,6 +256,11 @@ const AppContent: React.FC = () => {
     if (isScraping) return;
     setSelectedDate(dateStr);
     handleUnpinShowing();
+    if (dateStr !== selectedDate) {
+      setMovies([]);
+      setSchedules([]);
+      setScrapeStatus("");
+    }
     if (dateStr) {
       setActiveTab("movies");
       if (showQuickStart) {
@@ -453,10 +473,11 @@ const AppContent: React.FC = () => {
                   <MoviesTab
                     movies={movies}
                     isLoading={isScraping}
+                    loadError={loadError}
                     selectedDate={selectedDate}
                     selectedTheaterId={theaterId}
                     theaterName={currentTheater?.name}
-                    showtimesUrl={showtimesUrl}
+                    showtimesUrl={effectiveShowtimesUrl}
                     metadataProgress={metadataProgress}
                     onCancelLoading={handleCancelShowtimesLoading}
                     onCancelMetadata={handleCancelMetadata}

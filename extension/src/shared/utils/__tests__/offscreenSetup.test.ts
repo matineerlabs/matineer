@@ -49,4 +49,23 @@ describe('setupOffscreenDocument', () => {
     await setupOffscreenDocument();
     expect(createDocMock).not.toHaveBeenCalled();
   });
+
+  it('ignores "Only a single offscreen document may be created" error from createDocument', async () => {
+    const createDocMock = vi
+      .fn()
+      .mockRejectedValue(new Error('Only a single offscreen document may be created.'));
+
+    (globalThis as any).chrome = {
+      runtime: {
+        getContexts: vi.fn().mockResolvedValue([]),
+      },
+      offscreen: {
+        Reason: { DOM_PARSER: 'DOM_PARSER' },
+        createDocument: createDocMock,
+      },
+    };
+
+    await expect(setupOffscreenDocument()).resolves.toBeUndefined();
+    expect(createDocMock).toHaveBeenCalledTimes(1);
+  });
 });

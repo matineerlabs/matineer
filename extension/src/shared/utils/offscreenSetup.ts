@@ -29,11 +29,18 @@ export async function setupOffscreenDocument(): Promise<void> {
         return;
       }
       const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html';
-      await chrome.offscreen.createDocument({
-        url: OFFSCREEN_DOCUMENT_PATH,
-        reasons: [chrome.offscreen.Reason.DOM_PARSER],
-        justification: 'Parse HTML using native DOM parser',
-      });
+      try {
+        await chrome.offscreen.createDocument({
+          url: OFFSCREEN_DOCUMENT_PATH,
+          reasons: [chrome.offscreen.Reason.DOM_PARSER],
+          justification: 'Parse HTML using native DOM parser',
+        });
+      } catch (err: any) {
+        // Chrome throws this if an offscreen document already exists (e.g. across SW restarts or races)
+        if (!err?.message?.includes('Only a single offscreen document may be created')) {
+          throw err;
+        }
+      }
     } finally {
       creatingOffscreen = null;
     }

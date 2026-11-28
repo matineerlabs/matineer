@@ -13,6 +13,9 @@ export function useShowtimes(
   const [showtimesUrl, setShowtimesUrl] = useState<string>("");
   const [isScraping, setIsScraping] = useState<boolean>(false);
   const [scrapeStatus, setScrapeStatus] = useState<string>("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const currentKey = theaterId && selectedDate ? `${theaterId}|${selectedDate}` : "";
+  const [settledKey, setSettledKey] = useState<string>("");
 
   const [metadataProgress, setMetadataProgress] = useState<MetadataProgressState>({
     isOpen: false,
@@ -44,10 +47,11 @@ export function useShowtimes(
       metadataUnsubRef.current();
       metadataUnsubRef.current = null;
     }
+    setSettledKey(currentKey);
     setIsScraping(false);
     setScrapeStatus("");
     setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-  }, [clearDismissTimer]);
+  }, [clearDismissTimer, currentKey]);
 
   // Cancel in-flight ratings metadata stream
   const handleCancelMetadata = useCallback(() => {
@@ -144,6 +148,8 @@ export function useShowtimes(
       clearDismissTimer();
       if (!selectedDate) {
         setMovies([]);
+        setShowtimesUrl("");
+        setLoadError(null);
         return;
       }
       const keyToUse = keyOverride !== undefined ? keyOverride : mdblistApiKey;
@@ -155,6 +161,9 @@ export function useShowtimes(
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
 
+      setLoadError(null);
+      setMovies([]);
+      setShowtimesUrl("");
       setIsScraping(true);
       setScrapeStatus(force ? "Scraping live showtimes..." : "Loading showtimes...");
 
@@ -180,6 +189,10 @@ export function useShowtimes(
           abortController.signal
         );
 
+        if (abortController.signal.aborted) {
+          return;
+        }
+
         const sanitizedMovies: Movie[] = (data.movies || []).map((m) => {
           const formats =
             m.all_formats && m.all_formats.length > 0
@@ -199,6 +212,8 @@ export function useShowtimes(
         setMovies(sanitizedMovies);
         setShowtimesUrl(data.showtimes_url || "");
         setScrapeStatus("");
+        setLoadError(null);
+        setSettledKey(currentKey);
 
         // If ratings are enabled, start listening to live metadata stream for missing ratings
         if (showRatings) {
@@ -206,34 +221,28 @@ export function useShowtimes(
         }
       } catch (e: unknown) {
         const err = e as { name?: string; message?: string };
-        if (err.name === "AbortError") {
-          setScrapeStatus("");
-          setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+        if (err.name === "AbortError" || abortController.signal.aborted) {
+          if (abortControllerRef.current === abortController) {
+            setSettledKey(currentKey);
+            setScrapeStatus("");
+            setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+          }
           return;
         }
         const errorMsg = err.message || "Unknown error";
+        setMovies([]);
+        setLoadError(errorMsg);
         setScrapeStatus(`Error: ${errorMsg}`);
-        setMetadataProgress({
-          isOpen: true,
-          status: "complete",
-          title: "Error Loading Showtimes",
-          subtitle: errorMsg,
-          current: 0,
-          total: 0,
-        });
-        clearDismissTimer();
-        dismissTimerRef.current = setTimeout(() => {
-          setMetadataProgress((prev) => ({ ...prev, isOpen: false, status: "idle" }));
-          dismissTimerRef.current = null;
-        }, 3000);
+        setSettledKey(currentKey);
+        setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
       } finally {
-        setIsScraping(false);
         if (abortControllerRef.current === abortController) {
           abortControllerRef.current = null;
+          setIsScraping(false);
         }
       }
     },
-    [theaterId, selectedDate, mdblistApiKey, showRatings, startMetadataStream, clearDismissTimer]
+    [theaterId, selectedDate, currentKey, mdblistApiKey, showRatings, startMetadataStream, clearDismissTimer]
   );
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream
@@ -278,13 +287,16 @@ export function useShowtimes(
     };
   }, [clearDismissTimer]);
 
+  const isPendingLoad = Boolean(currentKey) && settledKey !== currentKey;
+
   return {
     movies,
     setMovies,
     showtimesUrl,
-    isScraping,
+    isScraping: isScraping || isPendingLoad,
     scrapeStatus,
     setScrapeStatus,
+    loadError,
     metadataProgress,
     loadShowtimes,
     handleCancelShowtimesLoading,

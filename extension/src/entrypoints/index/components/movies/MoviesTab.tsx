@@ -1,7 +1,7 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie';
 import { useClickOutside } from "../../hooks/useClickOutside";
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
 import { MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
@@ -12,6 +12,7 @@ import { getStorageItem, setStorageItem, STORAGE_KEYS } from "../../../../shared
 interface MoviesTabProps {
   movies: Movie[];
   isLoading?: boolean;
+  loadError?: string | null;
   selectedDate?: string;
   selectedTheaterId?: string;
   theaterName?: string;
@@ -121,6 +122,7 @@ const MoviesTabSkeleton: React.FC<{
 export const MoviesTab: React.FC<MoviesTabProps> = ({
   movies,
   isLoading = false,
+  loadError = null,
   selectedDate = "",
   selectedTheaterId = "",
   theaterName = "",
@@ -203,7 +205,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   const prevDateRef = useRef(selectedDate);
   const hasInitialAnimated = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dateChanged = prevDateRef.current !== selectedDate;
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
     const initialLoad = !hasInitialAnimated.current && !isLoading && movies.length > 0;
@@ -347,6 +349,52 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
         theaterName={theaterName}
         onCancel={onCancelLoading}
       />
+    );
+  }
+
+  if (loadError) {
+    const isNetworkError = /failed to fetch|networkerror/i.test(loadError);
+    const friendlyMessage = isNetworkError
+      ? "Could not connect to AMCTheatres.com. Please check your internet connection or try again in a moment."
+      : "Something went wrong while fetching showtimes from AMC. You can retry below or open the theater page directly on AMC.";
+
+    return (
+      <div className="bg-dark-card border border-red-500/30 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
+        <AlertTriangle className="w-10 h-10 text-red-400 mx-auto opacity-85" />
+        <h3 className="text-sm font-bold text-gray-200">
+          Unable to load showtimes for {formatFriendlyDate(selectedDate)}
+        </h3>
+        <div className="space-y-1 max-w-md mx-auto">
+          <p className="text-xs text-gray-300 leading-relaxed">
+            {friendlyMessage}
+          </p>
+          <p className="text-[11px] text-gray-500 font-mono">
+            Details: {loadError}
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-2.5 pt-1">
+          {onRefreshShowtimes && (
+            <button
+              onClick={onRefreshShowtimes}
+              className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Try Again</span>
+            </button>
+          )}
+          {showtimesUrl && (
+            <a
+              href={showtimesUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
+            >
+              <span>View on AMCTheatres.com</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </div>
+      </div>
     );
   }
 
