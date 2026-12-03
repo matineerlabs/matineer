@@ -329,4 +329,36 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
     // With 2 movies and no 1000ms sleep, execution completes well under 500ms
     expect(duration).toBeLessThan(500);
   });
+
+  it('does not mark imdb_fetch_attempted when fetchMetadataSingle reports a failed search', async () => {
+    (cacheRepo.getShowtimes as any).mockResolvedValue({
+      movies: [{ title: 'Rate Limited Film', runtime_min: 110 }],
+    });
+    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
+    (fetchMetadataSingle as any).mockResolvedValueOnce({
+      title: 'Rate Limited Film',
+      rt_score: null,
+      audience_score: null,
+      imdb_rating: null,
+      imdb_id: null,
+      rt_fetch_attempted: false,
+      rt_lookup_done: false,
+      imdb_fetch_attempted: false,
+      metadata_fetch_attempted: false,
+    });
+
+    await streamMetadataService({
+      theater_id: 'amc-1',
+      date_str: '2026-10-15',
+      mdblist_api_key: 'test_key',
+    });
+
+    expect(cacheRepo.saveMovieMetadata).toHaveBeenCalledWith(
+      'Rate Limited Film',
+      expect.objectContaining({
+        imdb_fetch_attempted: false,
+        rt_fetch_attempted: false,
+      })
+    );
+  });
 });

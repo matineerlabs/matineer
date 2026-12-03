@@ -399,4 +399,41 @@ describe('fetchMetadataSingle', () => {
     expect(result.imdb_rating).toBe('7.1');
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
+
+  it('does not mark fetch as attempted when MDBList search fails with HTTP error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+    } as any);
+
+    const result = await fetchMetadataSingle('Rate Limited Movie', 120, 2026, 'test_key');
+
+    expect(result.rt_score).toBeNull();
+    expect(result.imdb_fetch_attempted).toBe(false);
+    expect(result.rt_fetch_attempted).toBe(false);
+    expect(result.metadata_fetch_attempted).toBe(false);
+  });
+
+  it('does not mark fetch as attempted when MDBList detail fetch fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [{ id: 101, title: 'Gladiator II', year: 2026, imdbid: 'tt2104990', score: 80 }],
+          }),
+        } as any;
+      }
+      return { ok: false, status: 429, statusText: 'Too Many Requests' } as any;
+    });
+
+    const result = await fetchMetadataSingle('Gladiator II', 148, 2026, 'test_key');
+
+    expect(result.imdb_rating).toBeNull();
+    expect(result.imdb_fetch_attempted).toBe(false);
+    expect(result.rt_fetch_attempted).toBe(false);
+    expect(result.metadata_fetch_attempted).toBe(false);
+  });
 });

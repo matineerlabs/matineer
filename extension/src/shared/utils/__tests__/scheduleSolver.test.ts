@@ -487,4 +487,41 @@ describe('ScheduleOptimizer', () => {
     expect(relaxedItems[1]!.duration_min).toBe(92);
     expect(relaxedSchedules[0]!.total_wasted_wait_min).toBe(0);
   });
+
+  it('allows breaks when max_consecutive_wait_min is null', () => {
+    const showings = [
+      createMovieShowing({
+        title: 'Morning Film',
+        theater: 'AMC Test',
+        format_name: 'Digital',
+        start_time_str: '11:00am',
+        start_min: parseMarathonTime('11:00am'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 1:00pm
+      }),
+      createMovieShowing({
+        title: 'Afternoon Film',
+        theater: 'AMC Test',
+        format_name: 'Digital',
+        start_time_str: '2:15pm',
+        start_min: parseMarathonTime('2:15pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    // Gap is 1:00pm - 2:15pm (75m). Lunch window ends at 2:00pm (60m break + 15m wait_after).
+    const lunchBreak = new ActivityBreak('Lunch', 660, 840, 45, 90);
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      activity_breaks: [lunchBreak],
+      max_consecutive_wait_min: null,
+      require_all_breaks: true,
+    });
+
+    const schedules = optimizer.findSchedules();
+    expect(schedules).toHaveLength(1);
+    expect(schedules[0]!.breaks).toHaveLength(1);
+  });
 });

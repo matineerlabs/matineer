@@ -369,30 +369,33 @@ export async function fetchMetadataSingle(
     };
   }
 
-  async function searchMdblist(q: string): Promise<any[]> {
+  async function searchMdblist(q: string): Promise<{ candidates: any[]; failed: boolean }> {
     try {
       metaLog(`[Search] Querying MDBList for "${q}"...`);
       const url = `https://api.mdblist.com/search/movie?query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(key)}`;
       const res = await fetch(url);
       if (!res.ok) {
         metaWarn(`[Search] MDBList HTTP ${res.status}: ${res.statusText} for query "${q}"`);
-        return [];
+        return { candidates: [], failed: true };
       }
       const data = await res.json();
-      if (Array.isArray(data)) return data;
-      if (data && Array.isArray(data.search)) return data.search;
-      if (data && Array.isArray(data.results)) return data.results;
+      if (Array.isArray(data)) return { candidates: data, failed: false };
+      if (data && Array.isArray(data.search)) return { candidates: data.search, failed: false };
+      if (data && Array.isArray(data.results)) return { candidates: data.results, failed: false };
       if (data?.error) {
         metaWarn(`[Search] MDBList API returned error for query "${q}": ${data.error}`);
+        return { candidates: [], failed: true };
       }
-      return [];
+      return { candidates: [], failed: false };
     } catch (err: any) {
       metaWarn(`[Search] Network/parse error querying MDBList for "${q}":`, err?.message || err);
-      return [];
+      return { candidates: [], failed: true };
     }
   }
 
-  let candidates = await searchMdblist(parsed.primaryQuery);
+  const primaryRes = await searchMdblist(parsed.primaryQuery);
+  const candidates = primaryRes.candidates;
+  let anySearchFailed = primaryRes.failed;
   metaLog(
     `[Search] MDBList returned ${candidates.length} candidate(s) for primary query "${parsed.primaryQuery}"`
   );
@@ -433,7 +436,9 @@ export async function fetchMetadataSingle(
     metaLog(
       `[Fallback] Best primary candidate score was ${bestScore} (< 25). Running fallback search for "${parsed.fallbackQuery}"...`
     );
-    const fallbackCandidates = await searchMdblist(parsed.fallbackQuery);
+    const fallbackRes = await searchMdblist(parsed.fallbackQuery);
+    const fallbackCandidates = fallbackRes.candidates;
+    if (fallbackRes.failed) anySearchFailed = true;
     metaLog(
       `[Fallback] MDBList returned ${fallbackCandidates.length} candidate(s) for fallback query "${parsed.fallbackQuery}"`
     );
@@ -510,10 +515,12 @@ export async function fetchMetadataSingle(
     );
 
     let detail: any = null;
+    let detailFailed = false;
     if (detailUrl) {
       try {
         const dRes = await fetch(detailUrl);
         if (!dRes.ok) {
+          detailFailed = true;
           metaWarn(
             `[Detail] MDBList HTTP error ${dRes.status} for detail URL: ${detailUrl.replace(/apikey=[^&]+/, 'apikey=***')}`
           );
@@ -524,6 +531,7 @@ export async function fetchMetadataSingle(
           );
         }
       } catch (e: any) {
+        detailFailed = true;
         metaWarn(`[Detail] Error fetching MDBList detail for "${title}":`, e?.message || e);
       }
     }
@@ -618,10 +626,10 @@ export async function fetchMetadataSingle(
           genre,
           plot: data.description || null,
           poster_url: data.poster || bestCand.poster || null,
-          rt_fetch_attempted: true,
-          rt_lookup_done: true,
-          imdb_fetch_attempted: true,
-          metadata_fetch_attempted: true,
+          rt_fetch_attempted: !detailFailed,
+          rt_lookup_done: !detailFailed,
+          imdb_fetch_attempted: !detailFailed,
+          metadata_fetch_attempted: !detailFailed,
           cached_at: Date.now(),
         };
 
@@ -638,7 +646,8 @@ export async function fetchMetadataSingle(
     );
   }
 
-  // Fallback / default when not matched or rejected
+  // Fallback / default when not matched or rejected (do not mark attempted if outbound search failed)
+  const attempted = !anySearchFailed;
   return {
     title,
     matched_title: null,
@@ -651,10 +660,10 @@ export async function fetchMetadataSingle(
     genre: null,
     plot: null,
     poster_url: null,
-    rt_fetch_attempted: true,
-    rt_lookup_done: true,
-    imdb_fetch_attempted: true,
-    metadata_fetch_attempted: true,
+    rt_fetch_attempted: attempted,
+    rt_lookup_done: attempted,
+    imdb_fetch_attempted: attempted,
+    metadata_fetch_attempted: attempted,
     cached_at: Date.now(),
   };
 }

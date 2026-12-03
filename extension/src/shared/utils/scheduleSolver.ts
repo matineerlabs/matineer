@@ -425,16 +425,13 @@ export class ScheduleOptimizer {
 
     if (matched_break) {
       const wait_after = gap_end - matched_break[2];
-      if (wait_after < 0 || wait_after > (this.max_consecutive_wait_min ?? 0)) {
+      if (wait_after < 0 || (this.max_consecutive_wait_min !== null && wait_after > this.max_consecutive_wait_min)) {
         return [false, null, 0, 0];
       }
       return [true, matched_break, wait_after, total_gap];
     }
 
     if (total_gap < this.min_consecutive_wait_min) {
-      return [false, null, 0, 0];
-    }
-    if (total_gap < 0 && second.feature_start_min < first.end_min) {
       return [false, null, 0, 0];
     }
 

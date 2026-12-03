@@ -187,9 +187,9 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           genre: fetched.genre ?? existing?.genre ?? m.genre ?? null,
           plot: fetched.plot ?? existing?.plot ?? m.plot ?? null,
           poster_url: fetched.poster_url ?? existing?.poster_url ?? m.poster_url ?? null,
-          rt_fetch_attempted: true,
-          rt_lookup_done: true,
-          imdb_fetch_attempted: true,
+          rt_fetch_attempted: fetched.rt_fetch_attempted ?? true,
+          rt_lookup_done: fetched.rt_lookup_done ?? true,
+          imdb_fetch_attempted: fetched.imdb_fetch_attempted ?? true,
           cached_at: Date.now(),
         };
       } else {
@@ -203,9 +203,9 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           genre: existing?.genre ?? m.genre ?? null,
           plot: existing?.plot ?? m.plot ?? null,
           poster_url: existing?.poster_url ?? m.poster_url ?? null,
-          rt_fetch_attempted: true,
-          rt_lookup_done: true,
-          imdb_fetch_attempted: true,
+          rt_fetch_attempted: existing?.rt_fetch_attempted ?? false,
+          rt_lookup_done: existing?.rt_lookup_done ?? false,
+          imdb_fetch_attempted: existing?.imdb_fetch_attempted ?? false,
           cached_at: Date.now(),
         };
       }

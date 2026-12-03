@@ -73,7 +73,7 @@ export async function solveSchedulesService(
             start_time_str: timeStr,
             start_min: startMin,
             runtime_min: m.runtime_min,
-            trailer_min: req.trailer_min || 25,
+            trailer_min: req.trailer_min ?? 25,
             poster_url: m.poster_url,
             is_a_list_eligible: m.is_a_list_eligible,
             booking_url: bookingUrl,
@@ -95,6 +95,7 @@ export async function solveSchedulesService(
       start_min: parseMarathonTime(req.pinned_showing.time),
       runtime_min:
         rawMovies.find((m) => m.title === req.pinned_showing!.title)?.runtime_min || 120,
+      trailer_min: req.trailer_min ?? 25,
     });
     requiredTitles.add(pinnedObj.title);
     if (
