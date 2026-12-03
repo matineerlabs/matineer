@@ -6,8 +6,6 @@ import {
   MovieDayStatus,
   SolveSchedulesRequest,
   ScheduleResponse,
-  SuggestOptionsRequest,
-  SuggestOptionsResponse,
   ClearCacheResponse,
   RemoteStatusResponse,
   TriggerExtensionUpdateResponse,
@@ -101,12 +99,6 @@ export type SolveSchedulesMessage = {
 };
 export type SolveSchedulesResponse = ScheduleResponse[];
 
-export type SuggestOptionsMessage = {
-  action: 'SUGGEST_OPTIONS';
-  payload: SuggestOptionsRequest;
-};
-export type SuggestOptionsResponseMessage = SuggestOptionsResponse;
-
 // 5. Cache
 export type ClearCacheMessage = {
   action: 'CLEAR_CACHE';
@@ -138,7 +130,6 @@ export type IpcMessage =
   | BatchUpdateDaySelectionMessage
   | GetUserPreferencesMessage
   | SolveSchedulesMessage
-  | SuggestOptionsMessage
   | ClearCacheMessage
   | GetRemoteStatusMessage
   | TriggerExtensionUpdateMessage;
@@ -155,7 +146,6 @@ export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'BATCH_UPDATE_DAY_SELECTION' ? BatchUpdateDaySelectionResponse :
   T extends 'GET_USER_PREFERENCES' ? GetUserPreferencesResponse :
   T extends 'SOLVE_SCHEDULES' ? SolveSchedulesResponse :
-  T extends 'SUGGEST_OPTIONS' ? SuggestOptionsResponseMessage :
   T extends 'CLEAR_CACHE' ? ClearCacheResponsePayload :
   T extends 'GET_REMOTE_STATUS' ? GetRemoteStatusResponse :
   T extends 'TRIGGER_EXTENSION_UPDATE' ? TriggerExtensionUpdateResponsePayload :

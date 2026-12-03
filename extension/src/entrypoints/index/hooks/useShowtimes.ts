@@ -185,7 +185,6 @@ export function useShowtimes(
           theaterId,
           selectedDate,
           force,
-          keyToUse,
           abortController.signal
         );
 
