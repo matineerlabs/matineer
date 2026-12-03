@@ -66,9 +66,11 @@ export class CacheRepository {
   ): Promise<void> {
     const cleanTitle = title.trim();
     const titleLower = cleanTitle.toLowerCase();
+    const normalizedKey = normalizeMovieKey(cleanTitle) || titleLower;
     await db.movieMetadata.put({
       movie_title: cleanTitle,
       movie_title_lower: titleLower,
+      normalized_key: normalizedKey,
       metadata_json: metadataJson,
       fetched_at: fetchedAt,
     });
@@ -83,12 +85,11 @@ export class CacheRepository {
     const titleLower = cleanTitle.toLowerCase();
     let record = await db.movieMetadata.get(titleLower);
 
-    // Fallback: If not found by exact lowercase title, search by normalized movie key
+    // Fallback: If not found by exact lowercase title, query indexed normalized_key
     if (!record) {
       const normKey = normalizeMovieKey(cleanTitle);
       if (normKey) {
-        const all = await db.movieMetadata.toArray();
-        record = all.find((r) => normalizeMovieKey(r.movie_title) === normKey);
+        record = await db.movieMetadata.where('normalized_key').equals(normKey).first();
       }
     }
 

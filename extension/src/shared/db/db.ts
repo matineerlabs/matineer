@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { MovieDayStatus, UserMovieStatus } from '../types/movie';
+import { normalizeMovieKey } from '../utils/movie';
 
 // --- Database Interfaces ---
 
@@ -32,6 +33,7 @@ export interface ShowtimeCache {
 export interface MovieMetadata {
   movie_title: string;
   movie_title_lower: string;
+  normalized_key?: string;
   metadata_json: any;
   fetched_at: number;
 }
@@ -60,6 +62,22 @@ export class MatineerDB extends Dexie {
       showtimeCache: 'id, provider_id, theater_id, date_str, fetched_at',
       movieMetadata: 'movie_title_lower, movie_title, fetched_at'
     });
+
+    this.version(3)
+      .stores({
+        movieStatus: 'movie_title_lower, movie_title, status',
+        dayMovieSelections: 'id, date_str, movie_title_lower, status',
+        showtimeCache: 'id, provider_id, theater_id, date_str, fetched_at',
+        movieMetadata: 'movie_title_lower, movie_title, normalized_key, fetched_at'
+      })
+      .upgrade((tx) => {
+        return tx
+          .table('movieMetadata')
+          .toCollection()
+          .modify((record: MovieMetadata) => {
+            record.normalized_key = normalizeMovieKey(record.movie_title) || record.movie_title_lower;
+          });
+      });
   }
 }
 
