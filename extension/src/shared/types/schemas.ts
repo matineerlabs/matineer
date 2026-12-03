@@ -20,10 +20,6 @@ export interface TheaterResponse {
 
 export type AMCTheater = TheaterResponse;
 
-export interface SuggestOptionsResponse {
-  options?: any[];
-}
-
 export interface ClearCacheResponse {
   success: boolean;
   target: string;
@@ -211,22 +207,4 @@ export interface ScheduleResponse {
   is_relaxed?: boolean;
   penalty_score?: number;
   relaxations?: ScheduleRelaxation[];
-}
-
-// --- Interactive Suggester ---
-export interface SuggestOptionsRequest {
-  theater_id?: string;
-  date: string;
-  anchor_title: string;
-  anchor_format: string;
-  anchor_start_time: string;
-  num_movies?: number;
-  earliest_start?: string;
-  latest_end?: string;
-  trailer_min?: number;
-  min_wait_min?: number;
-  max_wait_min?: number;
-  breaks?: BreakConfigSchema[];
-  break_intent?: string | null;
-  movie_formats?: Record<string, string[]> | null;
 }

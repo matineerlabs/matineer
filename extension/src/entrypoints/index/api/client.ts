@@ -17,7 +17,6 @@ export async function fetchShowtimes(
   theaterId: string,
   date: string,
   forceRefresh: boolean = false,
-  mdblistApiKey?: string,
   signal?: AbortSignal
 ): Promise<ShowtimesResponse> {
   return sendCommand(

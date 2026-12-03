@@ -28,7 +28,6 @@ vi.mock('../../utils/metadataScraper', async (importOriginal) => {
       imdb_fetch_attempted: true,
       metadata_fetch_attempted: true,
     }),
-    enrichCachedImdb: vi.fn().mockResolvedValue('8.5'),
   };
 });
 

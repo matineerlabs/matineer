@@ -1,4 +1,3 @@
-import { cacheRepo } from '../db/repositories/cacheRepo';
 import { normalizeMpaRating } from './movie';
 
 export const META_LOG_PREFIX = '[Matineer:Meta]';
@@ -177,11 +176,6 @@ export function parseAmcTitle(
     isReRelease,
     isNonMovieEvent,
   };
-}
-
-export function cleanTitleVariants(title: string): string[] {
-  const parsed = parseAmcTitle(title);
-  return [parsed.primaryQuery, ...(parsed.fallbackQuery ? [parsed.fallbackQuery] : [])];
 }
 
 export interface CandidateScoreBreakdown {
@@ -666,20 +660,4 @@ export async function fetchMetadataSingle(
     metadata_fetch_attempted: attempted,
     cached_at: Date.now(),
   };
-}
-
-export async function enrichCachedImdb(
-  title: string,
-  apiKey: string,
-  cachedMeta: MetadataFetchResult,
-  targetYear: number | null
-): Promise<string | null> {
-  if (!apiKey || !apiKey.trim()) return null;
-  const res = await fetchMetadataSingle(title, null, targetYear, apiKey);
-  if (res.imdb_rating) {
-    cachedMeta.imdb_rating = res.imdb_rating;
-  }
-  cachedMeta.imdb_fetch_attempted = true;
-  await cacheRepo.saveMovieMetadata(title, cachedMeta);
-  return res.imdb_rating ?? null;
 }

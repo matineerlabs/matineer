@@ -3,7 +3,6 @@ import {
   parseAmcTitle,
   scoreMdblistCandidate,
   fetchMetadataSingle,
-  cleanTitleVariants,
 } from '../metadataScraper';
 
 describe('parseAmcTitle', () => {
@@ -102,12 +101,6 @@ describe('parseAmcTitle', () => {
 
     const res3 = parseAmcTitle("Disney's It", 2026);
     expect(res3.fallbackQuery).toBeNull();
-  });
-
-  it('cleanTitleVariants wraps parseAmcTitle', () => {
-    const variants = cleanTitleVariants('Mission: Impossible - The Final Reckoning');
-    expect(variants[0]).toBe('Mission: Impossible - The Final Reckoning');
-    expect(variants[1]).toBe('Mission: Impossible');
   });
 });
 

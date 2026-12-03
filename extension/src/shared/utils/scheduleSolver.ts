@@ -2,7 +2,7 @@ import { TimelineItemType, isPremiumFormat } from '../types/movie';
 import { BREAK_INTENTS_MAP, isBreakIntent } from '../types/breaks';
 import type { ScheduleRelaxation } from '../types/schemas';
 import { normalizeMovieKey } from './movie';
-import { ActivityBreak, BlackoutWindow, minutesToTimeStr } from './time';
+import { ActivityBreak, minutesToTimeStr } from './time';
 
 export interface MovieShowing {
   title: string;
@@ -298,7 +298,6 @@ export class ScheduleOptimizer {
   showings: MovieShowing[];
   num_movies: number;
   activity_breaks: ActivityBreak[];
-  blackout_windows: BlackoutWindow[];
   required_titles: Set<string>;
   excluded_titles: Set<string>;
   exclude_non_a_list: boolean;
@@ -314,7 +313,6 @@ export class ScheduleOptimizer {
     showings: MovieShowing[],
     num_movies?: number,
     activity_breaks?: ActivityBreak[],
-    blackout_windows?: BlackoutWindow[],
     required_titles?: Set<string>,
     excluded_titles?: Set<string>,
     exclude_non_a_list?: boolean,
@@ -334,7 +332,6 @@ export class ScheduleOptimizer {
       const spanB = b.window_end_min - b.window_start_min;
       return spanA - spanB;
     });
-    this.blackout_windows = options.blackout_windows || [];
     this.required_titles = options.required_titles || new Set();
     this.excluded_titles = options.excluded_titles || new Set();
     this.exclude_non_a_list = options.exclude_non_a_list ?? false;
@@ -376,15 +373,6 @@ export class ScheduleOptimizer {
       }
       if (earliestBound !== null && s.start_min < earliestBound) continue;
       if (latestBound !== null && s.end_min > latestBound) continue;
-
-      let overlap_blackout = false;
-      for (const bw of this.blackout_windows) {
-        if (bw.overlapsWith(s.start_min, s.end_min)) {
-          overlap_blackout = true;
-          break;
-        }
-      }
-      if (overlap_blackout) continue;
       valid.push(s);
     }
     return valid.sort((a, b) => {

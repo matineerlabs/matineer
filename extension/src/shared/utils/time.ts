@@ -179,19 +179,3 @@ export class ActivityBreak {
     return effectiveDuration;
   }
 }
-
-export class BlackoutWindow {
-  name: string;
-  start_min: number;
-  end_min: number;
-
-  constructor(name: string, start_min: number, end_min: number) {
-    this.name = name;
-    this.start_min = start_min;
-    this.end_min = end_min;
-  }
-
-  overlapsWith(startMin: number, endMin: number): boolean {
-    return Math.max(startMin, this.start_min) < Math.min(endMin, this.end_min);
-  }
-}
