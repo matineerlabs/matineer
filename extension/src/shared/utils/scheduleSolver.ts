@@ -792,7 +792,11 @@ export class ScheduleOptimizer {
       }
     }
 
+    const MAX_BACKTRACK_STEPS = 50000;
+    let steps = 0;
+
     const backtrack = (
+      startIndex: number,
       current_showings: MovieShowing[],
       used_movie_keys: Set<string>,
       used_breaks: [ActivityBreak, number, number][],
@@ -800,6 +804,8 @@ export class ScheduleOptimizer {
       total_wasted: number,
       total_net: number
     ) => {
+      if (++steps > MAX_BACKTRACK_STEPS) return;
+
       if (current_showings.length === this.num_movies) {
         if (this.pinned_showing && !current_showings.some(s => this._is_same_showing(s, this.pinned_showing!))) {
           return;
@@ -844,8 +850,14 @@ export class ScheduleOptimizer {
       if (remaining_req > remaining_slots) return;
 
       const last_showing: MovieShowing | undefined = current_showings[current_showings.length - 1];
+      const needsPinned =
+        this.pinned_showing !== null &&
+        !current_showings.some((cs) => this._is_same_showing(cs, this.pinned_showing!));
 
-      for (const s of candidates) {
+      for (let i = startIndex; i < candidates.length; i++) {
+        if (steps > MAX_BACKTRACK_STEPS) break;
+        const s = candidates[i]!;
+        if (needsPinned && s.start_min > this.pinned_showing!.start_min) break;
         const s_key = s.movie_key;
         if (used_movie_keys.has(s_key)) continue;
 
@@ -863,20 +875,20 @@ export class ScheduleOptimizer {
 
           current_showings.push(s);
           used_movie_keys.add(s_key);
-          backtrack(current_showings, used_movie_keys, new_used_breaks, new_remaining_breaks, total_wasted + wasted, total_net + net);
+          backtrack(i + 1, current_showings, used_movie_keys, new_used_breaks, new_remaining_breaks, total_wasted + wasted, total_net + net);
           current_showings.pop();
           used_movie_keys.delete(s_key);
         } else {
           current_showings.push(s);
           used_movie_keys.add(s_key);
-          backtrack(current_showings, used_movie_keys, used_breaks, remaining_breaks, 0, 0);
+          backtrack(i + 1, current_showings, used_movie_keys, used_breaks, remaining_breaks, 0, 0);
           current_showings.pop();
           used_movie_keys.delete(s_key);
         }
       }
     };
 
-    backtrack([], new Set(), [], [...this.activity_breaks], 0, 0);
+    backtrack(0, [], new Set(), [], [...this.activity_breaks], 0, 0);
 
     if (this.prefer_premium_formats) {
       valid_schedules.sort((a, b) => {
@@ -923,8 +935,11 @@ export class ScheduleOptimizer {
 
     const bestBySignature = new Map<string, Schedule>();
     const maxAutoBreaks = Math.max(1, this.num_movies - 2);
+    const MAX_BACKTRACK_STEPS = 50000;
+    let steps = 0;
 
     const backtrack = (
+      startIndex: number,
       current_showings: MovieShowing[],
       used_movie_keys: Set<string>,
       used_breaks: [ActivityBreak, number, number][],
@@ -936,6 +951,8 @@ export class ScheduleOptimizer {
       running_penalty: number,
       running_relaxations: ScheduleRelaxation[]
     ) => {
+      if (++steps > MAX_BACKTRACK_STEPS) return;
+
       if (current_showings.length === this.num_movies) {
         if (this.pinned_showing && !current_showings.some(s => this._is_same_showing(s, this.pinned_showing!))) {
           return;
@@ -1032,8 +1049,14 @@ export class ScheduleOptimizer {
       if (remaining_req > remaining_slots) return;
 
       const last_showing: MovieShowing | undefined = current_showings[current_showings.length - 1];
+      const needsPinned =
+        this.pinned_showing !== null &&
+        !current_showings.some((cs) => this._is_same_showing(cs, this.pinned_showing!));
 
-      for (const s of candidates) {
+      for (let i = startIndex; i < candidates.length; i++) {
+        if (steps > MAX_BACKTRACK_STEPS) break;
+        const s = candidates[i]!;
+        if (needsPinned && s.start_min > this.pinned_showing!.start_min) break;
         const s_key = s.movie_key;
         if (used_movie_keys.has(s_key)) continue;
 
@@ -1082,6 +1105,7 @@ export class ScheduleOptimizer {
           current_showings.push(s);
           used_movie_keys.add(s_key);
           backtrack(
+            i + 1,
             current_showings,
             used_movie_keys,
             new_used_breaks,
@@ -1099,6 +1123,7 @@ export class ScheduleOptimizer {
           current_showings.push(s);
           used_movie_keys.add(s_key);
           backtrack(
+            i + 1,
             current_showings,
             used_movie_keys,
             used_breaks,
@@ -1116,7 +1141,7 @@ export class ScheduleOptimizer {
       }
     };
 
-    backtrack([], new Set(), [], new Set(), [...this.activity_breaks], 0, 0, 0, 0, []);
+    backtrack(0, [], new Set(), [], new Set(), [...this.activity_breaks], 0, 0, 0, 0, []);
 
     const relaxed_schedules = Array.from(bestBySignature.values());
     relaxed_schedules.sort((a, b) => {

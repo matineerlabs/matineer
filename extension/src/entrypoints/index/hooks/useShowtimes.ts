@@ -28,6 +28,10 @@ export function useShowtimes(
   const abortControllerRef = useRef<AbortController | null>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevShowRatingsRef = useRef<boolean>(showRatings);
+  const mdblistApiKeyRef = useRef<string>(mdblistApiKey);
+  mdblistApiKeyRef.current = mdblistApiKey;
+  const showRatingsRef = useRef<boolean>(showRatings);
+  showRatingsRef.current = showRatings;
 
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current) {
@@ -66,7 +70,7 @@ export function useShowtimes(
   const startMetadataStream = useCallback(
     (overrideMdblistKey?: string) => {
       if (!theaterId || !selectedDate) return;
-      const keyToUse = overrideMdblistKey !== undefined ? overrideMdblistKey : mdblistApiKey;
+      const keyToUse = overrideMdblistKey !== undefined ? overrideMdblistKey : mdblistApiKeyRef.current;
       if (metadataUnsubRef.current) {
         metadataUnsubRef.current();
         metadataUnsubRef.current = null;
@@ -139,7 +143,7 @@ export function useShowtimes(
       );
       metadataUnsubRef.current = unsub;
     },
-    [theaterId, selectedDate, mdblistApiKey, clearDismissTimer]
+    [theaterId, selectedDate, clearDismissTimer]
   );
 
   // Load showtimes when theater or date changes
@@ -152,7 +156,7 @@ export function useShowtimes(
         setLoadError(null);
         return;
       }
-      const keyToUse = keyOverride !== undefined ? keyOverride : mdblistApiKey;
+      const keyToUse = keyOverride !== undefined ? keyOverride : mdblistApiKeyRef.current;
 
       // Abort previous showtimes fetch if in-flight
       if (abortControllerRef.current) {
@@ -216,7 +220,7 @@ export function useShowtimes(
         setSettledKey(currentKey);
 
         // If ratings are enabled, start listening to live metadata stream for missing ratings
-        if (showRatings) {
+        if (showRatingsRef.current) {
           startMetadataStream(keyToUse);
         }
       } catch (e: unknown) {
@@ -242,7 +246,7 @@ export function useShowtimes(
         }
       }
     },
-    [theaterId, selectedDate, currentKey, mdblistApiKey, showRatings, startMetadataStream, clearDismissTimer]
+    [theaterId, selectedDate, currentKey, startMetadataStream, clearDismissTimer]
   );
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream
