@@ -208,3 +208,73 @@ export interface ScheduleResponse {
   penalty_score?: number;
   relaxations?: ScheduleRelaxation[];
 }
+
+// --- Interactive Suggester ---
+export interface SuggestOptionsRequest {
+  theater_id?: string;
+  date: string;
+  anchor_title: string;
+  anchor_format: string;
+  anchor_start_time: string;
+  num_movies?: number;
+  earliest_start?: string;
+  latest_end?: string;
+  trailer_min?: number;
+  min_wait_min?: number;
+  max_wait_min?: number;
+  breaks?: BreakConfigSchema[];
+  break_intent?: string | null;
+  movie_formats?: Record<string, string[]> | null;
+}
+
+// --- Saved Schedules ---
+export interface SavedShowingV1 {
+  title: string;
+  format_name: string;
+  start_time_str: string;
+  start_min: number;
+  runtime_min: number;
+  trailer_min: number;
+  booking_url?: string | null;
+  booking_urls?: string[];
+  poster_url?: string | null;
+  is_a_list_eligible?: boolean;
+  program_label?: string | null;
+  is_format_fallback?: boolean;
+}
+
+export interface SavedBreakV1 {
+  label: string;
+  start_min: number;
+  end_min: number;
+  duration_min: number;
+}
+
+export interface SavedScheduleRecord {
+  id: string;
+  schema_version: number;
+  theater_id: string;
+  theater_name: string;
+  date_str: string;
+  saved_at: number;
+  showings: SavedShowingV1[];
+  breaks: SavedBreakV1[];
+  is_relaxed?: boolean;
+  relaxations?: ScheduleRelaxation[];
+}
+
+export interface SavedScheduleResponse {
+  id: string;
+  theater_id: string;
+  theater_name: string;
+  date_str: string;
+  saved_at: number;
+  schedule: ScheduleResponse;
+}
+
+export interface SaveScheduleRequest {
+  theater_id: string;
+  theater_name: string;
+  date_str: string;
+  schedule: ScheduleResponse;
+}

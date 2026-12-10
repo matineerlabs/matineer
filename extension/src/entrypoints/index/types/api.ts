@@ -8,6 +8,8 @@ import type {
   TimelineItemResponse,
   BreakConfigSchema,
   PinnedShowingSchema,
+  SavedScheduleResponse,
+  SaveScheduleRequest,
 } from '../../../shared/types/schemas';
 
 export type Theater = TheaterResponse;
@@ -19,6 +21,7 @@ export type TimelineItem = TimelineItemResponse;
 export type Schedule = ScheduleResponse;
 export type BreakConfig = BreakConfigSchema;
 export type PinnedShowing = PinnedShowingSchema;
+export type SavedSchedule = SavedScheduleResponse;
 
 export interface MetadataProgressState {
   isOpen: boolean;
@@ -36,4 +39,6 @@ export type {
   ScheduleResponse,
   BreakConfigSchema,
   PinnedShowingSchema,
+  SavedScheduleResponse,
+  SaveScheduleRequest,
 };

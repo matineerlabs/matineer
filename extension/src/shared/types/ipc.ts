@@ -9,6 +9,8 @@ import {
   ClearCacheResponse,
   RemoteStatusResponse,
   TriggerExtensionUpdateResponse,
+  SavedScheduleResponse,
+  SaveScheduleRequest,
 } from './schemas';
 
 // --- Typed IPC Messages for chrome.runtime.sendMessage ---
@@ -118,6 +120,30 @@ export type TriggerExtensionUpdateMessage = {
 };
 export type TriggerExtensionUpdateResponsePayload = TriggerExtensionUpdateResponse;
 
+// 7. Saved Schedules
+export type GetSavedSchedulesMessage = {
+  action: 'GET_SAVED_SCHEDULES';
+};
+export type GetSavedSchedulesResponse = SavedScheduleResponse[];
+
+export type SaveScheduleMessage = {
+  action: 'SAVE_SCHEDULE';
+  payload: SaveScheduleRequest;
+};
+export type SaveScheduleResponsePayload = SavedScheduleResponse;
+
+export type DeleteSavedScheduleMessage = {
+  action: 'DELETE_SAVED_SCHEDULE';
+  payload: { id: string };
+};
+export type DeleteSavedScheduleResponse = { status: string };
+
+export type ClearPastSavedSchedulesMessage = {
+  action: 'CLEAR_PAST_SAVED_SCHEDULES';
+  payload: { before_date_str: string };
+};
+export type ClearPastSavedSchedulesResponse = { status: string; deleted_count: number };
+
 // Union of all possible IPC Messages requested by the frontend
 export type IpcMessage =
   | GetTheatersMessage
@@ -132,7 +158,11 @@ export type IpcMessage =
   | SolveSchedulesMessage
   | ClearCacheMessage
   | GetRemoteStatusMessage
-  | TriggerExtensionUpdateMessage;
+  | TriggerExtensionUpdateMessage
+  | GetSavedSchedulesMessage
+  | SaveScheduleMessage
+  | DeleteSavedScheduleMessage
+  | ClearPastSavedSchedulesMessage;
 
 // Helper Type for Return mapping
 export type IpcResponse<T extends IpcMessage['action']> =
@@ -149,4 +179,8 @@ export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'CLEAR_CACHE' ? ClearCacheResponsePayload :
   T extends 'GET_REMOTE_STATUS' ? GetRemoteStatusResponse :
   T extends 'TRIGGER_EXTENSION_UPDATE' ? TriggerExtensionUpdateResponsePayload :
+  T extends 'GET_SAVED_SCHEDULES' ? GetSavedSchedulesResponse :
+  T extends 'SAVE_SCHEDULE' ? SaveScheduleResponsePayload :
+  T extends 'DELETE_SAVED_SCHEDULE' ? DeleteSavedScheduleResponse :
+  T extends 'CLEAR_PAST_SAVED_SCHEDULES' ? ClearPastSavedSchedulesResponse :
   never;

@@ -1,6 +1,7 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
+import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import React, { useState } from "react";
-import { Clock, Film, Pause, Sparkles, Utensils, Zap } from "lucide-react";
+import { ArrowUpRight, Bookmark, Clock, Film, Pause, Sparkles, Trash2, Utensils, Zap } from "lucide-react";
 import { Schedule } from "../../types/api";
 import { TimelineBar, getTimelineItemKey } from "./TimelineBar";
 import { AuditoriumDropdown } from "./AuditoriumDropdown";
@@ -8,12 +9,28 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 
 interface ScheduleCardProps {
   schedule: Schedule;
-  rank: number;
+  rank?: number;
+  contextBadge?: string;
+  savedAtLabel?: string | null;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
+  onOpenInPlanner?: () => void;
+  onRemove?: () => void;
 }
 
-export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) => {
+export const ScheduleCard: React.FC<ScheduleCardProps> = ({
+  schedule,
+  rank,
+  contextBadge,
+  savedAtLabel,
+  isSaved = false,
+  onToggleSave,
+  onOpenInPlanner,
+  onRemove,
+}) => {
   const [openBookingDropdownIdx, setOpenBookingDropdownIdx] = useState<number | null>(null);
   const [hoveredItemKey, setHoveredItemKey] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState<boolean>(false);
 
   useClickOutside({
     onClose: () => setOpenBookingDropdownIdx(null),
@@ -32,6 +49,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
   const startWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "start");
   const endWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "end");
   const omittedBreakRels = relaxations.filter((r) => r.type === "break_omitted");
+  const hasActions = Boolean(onToggleSave || onOpenInPlanner || onRemove);
 
   return (
     <div
@@ -39,33 +57,46 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
         openBookingDropdownIdx !== null ? "relative z-30" : "relative"
       }`}
     >
-      {/* Top Header Vitals */}
+      {/* Top Header */}
       <div className="flex items-center justify-between flex-wrap gap-2.5">
-        <div className="flex items-center space-x-2.5">
-          <span
-            className={`${
-              schedule.is_relaxed
-                ? "bg-dark-surface text-gray-300 border border-dark-border"
-                : "bg-brand-blue text-brand-text"
-            } font-black text-xs px-2.5 py-0.5 rounded shadow`}
-          >
-            #{rank}
-          </span>
-          <div className="flex items-center flex-wrap gap-2">
-            <div className="flex items-baseline space-x-2">
-              <span className="font-bold text-gray-100 text-sm">
-                {schedule.start_time_str} – {schedule.end_time_str}
-              </span>
-              <span className="text-xs text-gray-400 font-medium">
-                ({durationStr})
-              </span>
-            </div>
-            {(startWindowRel || endWindowRel) && (
-              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                · {[startWindowRel?.note || startWindowRel?.description, endWindowRel?.note || endWindowRel?.description].filter(Boolean).join(", ")}
-              </span>
-            )}
+        <div className="flex items-center space-x-2.5 min-w-0 flex-wrap gap-y-1">
+          {rank !== undefined && (
+            <span
+              className={`${
+                schedule.is_relaxed
+                  ? "bg-dark-surface text-gray-300 border border-dark-border"
+                  : "bg-brand-blue text-brand-text"
+              } font-black text-xs px-2.5 py-0.5 rounded shadow flex-shrink-0`}
+            >
+              #{rank}
+            </span>
+          )}
+          {contextBadge && (
+            <span
+              title={contextBadge}
+              className="bg-dark-surface text-gray-200 border border-dark-border font-bold text-xs px-2.5 py-0.5 rounded shadow-sm truncate max-w-[200px]"
+            >
+              {contextBadge}
+            </span>
+          )}
+          <div className="flex items-baseline space-x-2">
+            <span className="font-bold text-gray-100 text-sm">
+              {schedule.start_time_str} – {schedule.end_time_str}
+            </span>
+            <span className="text-xs text-gray-400 font-medium">
+              ({durationStr})
+            </span>
           </div>
+          {savedAtLabel && (
+            <span className="text-[11px] text-gray-400 font-medium">
+              · {savedAtLabel}
+            </span>
+          )}
+          {(startWindowRel || endWindowRel) && (
+            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              · {[startWindowRel?.note || startWindowRel?.description, endWindowRel?.note || endWindowRel?.description].filter(Boolean).join(", ")}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center space-x-2 text-xs flex-wrap gap-y-1">
@@ -93,6 +124,89 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
               </span>
             </span>
           )}
+
+          {hasActions && (
+            <div className="flex items-center space-x-1.5 pl-2 border-l border-dark-border/80">
+              {onToggleSave && (
+                <button
+                  type="button"
+                  onClick={onToggleSave}
+                  aria-pressed={isSaved}
+                  aria-label={isSaved ? "Saved schedule (click to remove)" : "Save schedule"}
+                  title={isSaved ? "Remove from saved schedules" : "Save schedule for comparison"}
+                  className={`px-3 py-1 rounded-md border flex items-center space-x-1.5 transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    isSaved
+                      ? "bg-brand-blue hover:bg-brand-blueHover border-brand-blue text-brand-text font-bold"
+                      : "bg-dark-bg hover:bg-dark-hover border-gray-500/70 hover:border-blue-500/70 text-gray-100 font-semibold"
+                  }`}
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${
+                      isSaved ? "fill-current" : "text-blue-600 dark:text-blue-400"
+                    }`}
+                  />
+                  <span>{isSaved ? "Saved" : "Save"}</span>
+                </button>
+              )}
+
+              {onOpenInPlanner && (
+                <button
+                  type="button"
+                  onClick={onOpenInPlanner}
+                  aria-label="Load in Planner"
+                  title="Load this theater and date in the planner"
+                  className="p-1.5 rounded-md bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-blue-500/60 text-gray-200 hover:text-blue-700 dark:hover:text-blue-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {onRemove && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingRemove((prev) => !prev)}
+                    aria-expanded={confirmingRemove}
+                    aria-label="Remove saved schedule"
+                    title="Remove saved schedule"
+                    className={`p-1.5 rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                      confirmingRemove
+                        ? "bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-500/50 text-red-700 dark:text-red-300"
+                        : "bg-dark-bg hover:bg-red-50 dark:hover:bg-red-950/40 border-dark-border hover:border-red-300 dark:hover:border-red-500/50 text-gray-400 hover:text-red-700 dark:hover:text-red-300"
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  {confirmingRemove && (
+                    <div
+                      role="group"
+                      aria-label="Confirm removal"
+                      className="absolute right-0 top-full mt-1 z-30 bg-dark-card border border-dark-border rounded-md shadow-xl p-1 flex items-center space-x-1 whitespace-nowrap"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmingRemove(false);
+                          onRemove();
+                        }}
+                        className="px-2 py-1 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingRemove(false)}
+                        className="px-2 py-1 rounded text-[11px] text-gray-400 hover:text-gray-100 hover:bg-dark-hover transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -107,64 +221,64 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
 
       {/* Detailed Itinerary List */}
       <div className="space-y-2 pt-1 text-xs">
-        {schedule.timeline_items.map((item, idx) => {
-          const itemKey = getTimelineItemKey(item, idx);
-          const isHovered = hoveredItemKey === itemKey;
+          {schedule.timeline_items.map((item, idx) => {
+            const itemKey = getTimelineItemKey(item, idx);
+            const isHovered = hoveredItemKey === itemKey;
 
-          if (item.item_type === TimelineItemType.MOVIE && item.showing) {
-            const s = item.showing;
-            const fmtName = !s.format_name || s.format_name.toLowerCase() === "undefined" ? "Digital" : s.format_name;
-            const isPrem = s.is_premium || isPremiumFormat(fmtName);
+            if (item.item_type === TimelineItemType.MOVIE && item.showing) {
+              const s = item.showing;
+              const fmtName = !s.format_name || s.format_name.toLowerCase() === "undefined" ? "Digital" : s.format_name;
+              const isPrem = s.is_premium || isPremiumFormat(fmtName);
 
-            const cardBorderClass = isPrem
-              ? isHovered
-                ? "border-purple-500 border-l-2 border-l-purple-400 ring-1 ring-inset ring-purple-500/50"
-                : "border-dark-border/60 border-l-2 border-l-purple-500/70"
-              : isHovered
-              ? "border-blue-500 border-l-2 border-l-blue-400 ring-1 ring-inset ring-blue-500/50"
-              : "border-dark-border/60 border-l-2 border-l-blue-500/70";
+              const cardBorderClass = isPrem
+                ? isHovered
+                  ? "border-purple-500 border-l-2 border-l-purple-400 ring-1 ring-inset ring-purple-500/50"
+                  : "border-dark-border/60 border-l-2 border-l-purple-500/70"
+                : isHovered
+                ? "border-blue-500 border-l-2 border-l-blue-400 ring-1 ring-inset ring-blue-500/50"
+                : "border-dark-border/60 border-l-2 border-l-blue-500/70";
 
-            return (
-              <div
-                key={itemKey}
-                className={`bg-dark-surface/60 border rounded-md p-2.5 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap transition-all duration-150 ${cardBorderClass} ${
-                  openBookingDropdownIdx === idx ? "relative z-20" : "relative z-0"
-                }`}
-              >
-                <div className="flex items-center space-x-3 min-w-0 flex-1">
-                  {/* Poster thumbnail */}
-                  <div className="w-8 h-8 rounded-full overflow-hidden bg-dark-bg border border-dark-border flex-shrink-0 flex items-center justify-center">
-                    {s.poster_url ? (
-                      <img src={s.poster_url} alt={s.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <Film className="w-4 h-4 text-gray-500" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-gray-200 truncate flex items-center space-x-1.5 flex-wrap">
-                      <span>{s.title}</span>
-                      <span
-                        className={`text-[11px] font-semibold whitespace-nowrap inline-flex items-center space-x-1 ${
-                          isPrem ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"
-                        }`}
-                      >
-                        {isPrem && <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400 inline-block flex-shrink-0" />}
-                        <span>[{fmtName}]</span>
-                      </span>
-                      {s.is_format_fallback && (
-                        <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
-                          · unselected format
-                        </span>
+              return (
+                <div
+                  key={itemKey}
+                  className={`bg-dark-surface/60 border rounded-md p-2.5 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap transition-all duration-150 ${cardBorderClass} ${
+                    openBookingDropdownIdx === idx ? "relative z-20" : "relative z-0"
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0 flex-1">
+                    {/* Poster thumbnail */}
+                    <div className="w-8 h-8 rounded-full overflow-hidden bg-dark-bg border border-dark-border flex-shrink-0 flex items-center justify-center">
+                      {s.poster_url ? (
+                        <img src={s.poster_url} alt={s.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <Film className="w-4 h-4 text-gray-500" />
                       )}
                     </div>
-                    <div className="text-[11px] text-gray-400 truncate mt-0.5">
-                      <span>Showtime <strong className="text-gray-100 font-bold text-xs">{s.start_time_str}</strong></span>
-                      <span className="text-gray-600 mx-1.5">·</span>
-                      <span>Feature {s.feature_start_str} – {s.end_time_str}</span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-gray-200 flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                        <span className="truncate">{s.title}</span>
+                        <span
+                          className={`text-[11px] font-semibold whitespace-nowrap inline-flex items-center space-x-1 ${
+                            isPrem ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"
+                          }`}
+                        >
+                          {isPrem && <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400 inline-block flex-shrink-0" />}
+                          <span>[{fmtName}]</span>
+                        </span>
+                        {s.is_format_fallback && (
+                          <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
+                            · unselected format
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-gray-400 truncate mt-0.5">
+                        <span>Showtime <strong className="text-gray-100 font-bold text-xs">{s.start_time_str}</strong></span>
+                        <span className="text-gray-600 mx-1.5">·</span>
+                        <span>Feature {s.feature_start_str} – {s.end_time_str}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
                 {/* Booking link button */}
                 <AuditoriumDropdown
@@ -201,7 +315,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({ schedule, rank }) =>
               >
                 <BreakIcon className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 flex-shrink-0" />
                 <span>
-                  {item.label}: {item.start_str} – {item.end_str} ({item.duration_min} min)
+                  {getBreakDisplayName(item.label)}: {item.start_str} – {item.end_str} ({item.duration_min} min)
                   {breakNotes.length > 0 && (
                     <span className="font-normal text-amber-800/90 dark:text-amber-300/90">
                       {" "}· {breakNotes.join(", ")}

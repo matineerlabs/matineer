@@ -3,6 +3,7 @@ import theaters from '../shared/data/amc_theaters.json';
 import type { IpcMessage } from '../shared/types/ipc';
 import { preferencesRepo } from '../shared/db/repositories/preferencesRepo';
 import { cacheRepo } from '../shared/db/repositories/cacheRepo';
+import { savedSchedulesRepo } from '../shared/db/repositories/savedSchedulesRepo';
 import { getShowtimesService } from '../shared/services/showtimesService';
 import { solveSchedulesService } from '../shared/services/solverService';
 import { streamMetadataService, cancelMetadataStream } from '../shared/services/metadataService';
@@ -22,6 +23,10 @@ const BACKGROUND_ACTIONS = new Set<string>([
   'CLEAR_CACHE',
   'GET_REMOTE_STATUS',
   'TRIGGER_EXTENSION_UPDATE',
+  'GET_SAVED_SCHEDULES',
+  'SAVE_SCHEDULE',
+  'DELETE_SAVED_SCHEDULE',
+  'CLEAR_PAST_SAVED_SCHEDULES',
 ]);
 
 export default defineBackground(() => {
@@ -169,6 +174,32 @@ export default defineBackground(() => {
                 remote_status: remoteStatus,
               });
             }
+            break;
+          }
+
+          case 'GET_SAVED_SCHEDULES': {
+            const saved = await savedSchedulesRepo.getAllSavedSchedules();
+            sendResponse(saved);
+            break;
+          }
+
+          case 'SAVE_SCHEDULE': {
+            const saved = await savedSchedulesRepo.saveSchedule(message.payload);
+            sendResponse(saved);
+            break;
+          }
+
+          case 'DELETE_SAVED_SCHEDULE': {
+            await savedSchedulesRepo.deleteSavedSchedule(message.payload.id);
+            sendResponse({ status: 'ok' });
+            break;
+          }
+
+          case 'CLEAR_PAST_SAVED_SCHEDULES': {
+            const deletedCount = await savedSchedulesRepo.clearPastSavedSchedules(
+              message.payload.before_date_str
+            );
+            sendResponse({ status: 'ok', deleted_count: deletedCount });
             break;
           }
         }

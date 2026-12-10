@@ -36,10 +36,10 @@ describe("evaluateConfiguredBreaks", () => {
     expect(results[1]!.warning).toMatch(/only 1 lunch break allowed/i);
   });
 
-  it("allows multiple intermission or quick breather breaks", () => {
+  it("allows multiple intermission breaks", () => {
     const breaks = [
-      { id: "b1", intent: "Quick Breather", size: "20m" },
-      { id: "b2", intent: "Quick Breather", size: "30m" },
+      { id: "b1", intent: "Intermission", size: "30m" },
+      { id: "b2", intent: "Intermission", size: "1h" },
     ];
 
     const results = evaluateConfiguredBreaks(breaks, earliestMin, latestMin, 3);
@@ -50,8 +50,8 @@ describe("evaluateConfiguredBreaks", () => {
 
   it("calculates break capacity correctly and formats warning with singular/plural nouns", () => {
     const breaks = [
-      { id: "b1", intent: "Quick Breather", size: "20m" },
-      { id: "b2", intent: "Quick Breather", size: "30m" },
+      { id: "b1", intent: "Intermission", size: "30m" },
+      { id: "b2", intent: "Intermission", size: "1h" },
       { id: "b3", intent: "Intermission", size: "2h" },
     ];
 

@@ -11,6 +11,8 @@ export interface SchedulesTabProps {
   numMovies?: number;
   selectedMoviesCount?: number;
   pinnedShowing?: PinnedShowing | null;
+  isScheduleSaved?: (schedule: Schedule) => boolean;
+  onToggleSaveSchedule?: (schedule: Schedule) => void;
 }
 
 interface EmptyScheduleNoticeProps {
@@ -144,6 +146,8 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
   numMovies: propNumMovies,
   selectedMoviesCount,
   pinnedShowing = null,
+  isScheduleSaved,
+  onToggleSaveSchedule,
 }) => {
   const marathonConfig = useOptionalMarathonConfig();
   const numMovies = propNumMovies ?? marathonConfig?.numMovies ?? 3;
@@ -203,6 +207,8 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
                 key={schedule.schedule_id || idx}
                 schedule={schedule}
                 rank={idx + 1}
+                isSaved={isScheduleSaved?.(schedule)}
+                onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
               />
             ))}
 
@@ -223,6 +229,8 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
                 key={schedule.schedule_id || `relaxed-${idx}`}
                 schedule={schedule}
                 rank={strictSchedules.length + idx + 1}
+                isSaved={isScheduleSaved?.(schedule)}
+                onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
               />
             ))}
           </>

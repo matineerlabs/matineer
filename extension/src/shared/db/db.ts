@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { MovieDayStatus, UserMovieStatus } from '../types/movie';
 import { normalizeMovieKey } from '../utils/movie';
+import type { SavedScheduleRecord } from '../types/schemas';
 
 // --- Database Interfaces ---
 
@@ -45,6 +46,7 @@ export class MatineerDB extends Dexie {
   dayMovieSelections!: Table<DayMovieSelection, string>;
   showtimeCache!: Table<ShowtimeCache, string>;
   movieMetadata!: Table<MovieMetadata, string>;
+  savedSchedules!: Table<SavedScheduleRecord, string>;
 
   constructor() {
     super('MatineerDatabase');
@@ -78,6 +80,14 @@ export class MatineerDB extends Dexie {
             record.normalized_key = normalizeMovieKey(record.movie_title) || record.movie_title_lower;
           });
       });
+
+    this.version(4).stores({
+      movieStatus: 'movie_title_lower, movie_title, status',
+      dayMovieSelections: 'id, date_str, movie_title_lower, status',
+      showtimeCache: 'id, provider_id, theater_id, date_str, fetched_at',
+      movieMetadata: 'movie_title_lower, movie_title, normalized_key, fetched_at',
+      savedSchedules: 'id, date_str, theater_id, saved_at'
+    });
   }
 }
 

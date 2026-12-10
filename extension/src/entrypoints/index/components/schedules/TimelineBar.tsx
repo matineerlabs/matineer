@@ -1,4 +1,5 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
+import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import React from "react";
 import { TimelineItem } from "../../types/api";
 import { MovieShowingResponse } from "../../../../shared/types/schemas";
@@ -26,6 +27,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
 
   return (
     <div
+      aria-hidden="true"
       className="w-full h-8 bg-dark-surface rounded overflow-hidden flex shadow-inner border border-dark-border/40"
       onMouseLeave={() => onHoverKey?.(null)}
     >
@@ -45,11 +47,11 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
               key={itemKey}
               style={{ width: `${widthPct}%` }}
               onMouseEnter={() => onHoverKey?.(itemKey)}
-              className={`bg-yellow-400 dark:bg-yellow-600 text-brand-text h-full flex items-center justify-center px-1 text-[11px] font-bold border-r border-dark-bg/60 truncate cursor-pointer ${
+              className={`bg-yellow-400 dark:bg-amber-700 text-brand-text h-full flex items-center justify-center px-1 text-[11px] font-bold border-r border-dark-bg/60 truncate cursor-pointer ${
                 isItemHovered ? "brightness-110 ring-1 ring-inset ring-brand-text/60 z-10" : ""
               }`}
             >
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{getBreakDisplayName(item.label)}</span>
             </div>
           );
         }

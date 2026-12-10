@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { AlertTriangle, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, Moon, Sun, X } from "lucide-react";
+import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, Moon, Sun, X } from "lucide-react";
 import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate } from "./api/client";
 import type { RemoteStatusResponse } from "../../shared/types/schemas";
 import { HeaderBanner } from "./components/layout/HeaderBanner";
@@ -7,10 +7,11 @@ import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsModal } from "./components/common/SettingsModal";
 import { AboutModal } from "./components/common/AboutModal";
 import { QuickStartModal } from "./components/common/QuickStartGuide";
+import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
 import { MoviesTab } from "./components/movies/MoviesTab";
 import { SchedulesTab } from "./components/schedules/SchedulesTab";
 import { Theater } from "./types/api";
-import { useShowtimes, useMoviePreferences, useScheduleSolver, useCurrentDate } from "./hooks";
+import { useShowtimes, useMoviePreferences, useScheduleSolver, useCurrentDate, useSavedSchedules } from "./hooks";
 import { MarathonConfigProvider } from "./context/MarathonConfigContext";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { UserMovieStatus, MovieDayStatus } from "../../shared/types/movie";
@@ -37,7 +38,17 @@ const AppContent: React.FC = () => {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
+  const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
   const [showQuickStart, setShowQuickStart] = useState<boolean>(false);
+
+  // Saved Schedules
+  const {
+    savedSchedules,
+    isScheduleSaved,
+    handleToggleSaveSchedule,
+    handleRemoveSavedSchedule,
+    handleClearPastSchedules,
+  } = useSavedSchedules();
 
   // Remote status & version gate
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatusResponse | null>(null);
@@ -225,6 +236,17 @@ const AppContent: React.FC = () => {
     setScrapeStatus("");
   };
 
+  const handleOpenSavedInPlanner = (targetTheaterId: string, targetDateStr: string) => {
+    if (isScraping) return;
+    if (targetDateStr && targetDateStr >= todayStr && targetDateStr !== selectedDate) {
+      handleSelectDate(targetDateStr);
+    }
+    if (targetTheaterId && targetTheaterId !== theaterId) {
+      handleSelectTheater(targetTheaterId);
+    }
+    setIsSavedModalOpen(false);
+  };
+
   const handleSaveMdblistApiKey = (newKey: string) => {
     updateSettings({ mdblistApiKey: newKey });
     if (theaterId && selectedDate) {
@@ -335,8 +357,37 @@ const AppContent: React.FC = () => {
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
                     {schedules.length > 0 && (
-                      <span className="bg-brand-blue/30 text-brand-text px-1.5 py-0.2 rounded-full text-[10px]">
+                      <span className="bg-brand-blue/30 text-brand-text px-1.5 py-0.5 rounded-full text-[10px]">
                         {schedules.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="w-px h-5 bg-dark-border/80 mx-0.5 flex-shrink-0" />
+
+                  <button
+                    type="button"
+                    onClick={() => setIsSavedModalOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-label={
+                      savedSchedules.length > 0
+                        ? `Saved schedules (${savedSchedules.length})`
+                        : "Saved schedules"
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    title="View saved schedules across dates and theaters"
+                  >
+                    <Bookmark
+                      className={`w-3.5 h-3.5 ${
+                        savedSchedules.length > 0
+                          ? "text-blue-600 dark:text-blue-400 fill-current"
+                          : "text-gray-400"
+                      }`}
+                    />
+                    <span>Saved</span>
+                    {savedSchedules.length > 0 && (
+                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full text-[10px]">
+                        {savedSchedules.length}
                       </span>
                     )}
                   </button>
@@ -504,6 +555,15 @@ const AppContent: React.FC = () => {
                     mustSeeTitles={mustSeeTitles}
                     selectedMoviesCount={selectedMoviesCount}
                     pinnedShowing={pinnedShowing}
+                    isScheduleSaved={(sched) => isScheduleSaved(theaterId, selectedDate, sched)}
+                    onToggleSaveSchedule={(sched) =>
+                      handleToggleSaveSchedule(
+                        theaterId,
+                        currentTheater?.name || theaterId,
+                        selectedDate,
+                        sched
+                      )
+                    }
                   />
                 </div>
               </div>
@@ -526,6 +586,19 @@ const AppContent: React.FC = () => {
           <QuickStartModal
             isOpen={isQuickStartModalOpen}
             onClose={() => setIsQuickStartModalOpen(false)}
+          />
+          <SavedSchedulesModal
+            isOpen={isSavedModalOpen}
+            onClose={() => setIsSavedModalOpen(false)}
+            savedSchedules={savedSchedules}
+            todayStr={todayStr}
+            onRemoveSchedule={handleRemoveSavedSchedule}
+            onClearPastSchedules={() => handleClearPastSchedules(todayStr)}
+            onOpenInPlanner={handleOpenSavedInPlanner}
+            onBrowseSchedules={() => {
+              setIsSavedModalOpen(false);
+              setActiveTab("schedules");
+            }}
           />
         </div>
       </div>

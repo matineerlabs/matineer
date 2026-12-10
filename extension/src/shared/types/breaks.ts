@@ -3,13 +3,12 @@
  * Contains core domain types and configurations free from presentation/styling concerns.
  */
 
-export type BreakIntent = "Lunch" | "Dinner" | "Intermission" | "Quick Breather";
+export type BreakIntent = "Lunch" | "Dinner" | "Intermission";
 
 export const BREAK_INTENT_VALUES: readonly BreakIntent[] = [
   "Lunch",
   "Dinner",
   "Intermission",
-  "Quick Breather",
 ] as const;
 
 export interface BreakIntentDefinition {
@@ -56,29 +55,17 @@ export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
   },
   Intermission: {
     intent: "Intermission",
-    title: "Intermission",
+    title: "Break",
     windowStart: 0,
     windowEnd: 1800,
-    defaultSize: "3h",
-    sizes: ["2h", "3h", "4h"],
+    defaultSize: "1h",
+    sizes: ["30m", "45m", "1h", "2h", "3h"],
     sizeRanges: {
+      "30m": [20, 40],
+      "45m": [35, 60],
+      "1h": [50, 90],
       "2h": [105, 150],
       "3h": [165, 210],
-      "4h": [225, 270],
-    },
-    allowMultiple: true,
-  },
-  "Quick Breather": {
-    intent: "Quick Breather",
-    title: "Quick Breather",
-    windowStart: 0,
-    windowEnd: 1800,
-    defaultSize: "30m",
-    sizes: ["20m", "30m", "45m"],
-    sizeRanges: {
-      "20m": [20, 25],
-      "30m": [30, 38],
-      "45m": [45, 55],
     },
     allowMultiple: true,
   },
@@ -86,6 +73,12 @@ export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
 
 export function isBreakIntent(val: string): val is BreakIntent {
   return val in BREAK_INTENTS_MAP;
+}
+
+export function getBreakDisplayName(intentOrLabel: string): string {
+  return intentOrLabel === "Intermission" || intentOrLabel === "Quick Breather"
+    ? "Break"
+    : intentOrLabel;
 }
 
 export function resolveBreakDuration(intent: BreakIntent, size: string): [number, number] {
@@ -98,7 +91,6 @@ export const DEFAULT_BREAK_SIZES: Record<BreakIntent, string> = {
   Lunch: BREAK_INTENTS_MAP.Lunch.defaultSize,
   Dinner: BREAK_INTENTS_MAP.Dinner.defaultSize,
   Intermission: BREAK_INTENTS_MAP.Intermission.defaultSize,
-  "Quick Breather": BREAK_INTENTS_MAP["Quick Breather"].defaultSize,
 };
 
 export function getDefaultBreakSize(intent: string): string {
