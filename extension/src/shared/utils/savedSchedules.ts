@@ -5,6 +5,7 @@ import type {
   SavedScheduleRecord,
   SavedScheduleResponse,
   SavedShowingV1,
+  ScheduleRelaxation,
   ScheduleResponse,
 } from '../types/schemas';
 import { normalizeMovieKey } from './movie';
@@ -44,7 +45,7 @@ export function getScheduleFingerprint(
 
 /**
  * Converts a live ScheduleResponse into a minimal canonical SavedScheduleRecord
- * for persistent storage, stripping transient solver/relaxation metadata.
+ * for persistent storage while preserving relaxation and fallback indicators.
  */
 export function dehydrateScheduleToRecord(
   req: SaveScheduleRequest,
@@ -68,6 +69,7 @@ export function dehydrateScheduleToRecord(
         poster_url: s.poster_url ?? null,
         is_a_list_eligible: s.is_a_list_eligible,
         program_label: s.program_label ?? null,
+        is_format_fallback: s.is_format_fallback ? true : undefined,
       };
     });
 
@@ -81,6 +83,9 @@ export function dehydrateScheduleToRecord(
     }));
 
   const id = getScheduleFingerprint(req.theater_id, req.date_str, req.schedule);
+  const relaxations = Array.isArray(req.schedule.relaxations) && req.schedule.relaxations.length > 0
+    ? req.schedule.relaxations.map((r) => ({ ...r }))
+    : undefined;
 
   return {
     id,
@@ -91,6 +96,8 @@ export function dehydrateScheduleToRecord(
     saved_at: nowMs,
     showings,
     breaks,
+    is_relaxed: req.schedule.is_relaxed ? true : undefined,
+    relaxations,
   };
 }
 
@@ -155,6 +162,7 @@ export function migrateSavedScheduleRecord(raw: unknown): SavedScheduleRecord | 
       poster_url: typeof s.poster_url === 'string' ? s.poster_url : null,
       is_a_list_eligible: typeof s.is_a_list_eligible === 'boolean' ? s.is_a_list_eligible : undefined,
       program_label: typeof s.program_label === 'string' ? s.program_label : null,
+      is_format_fallback: typeof s.is_format_fallback === 'boolean' ? s.is_format_fallback : undefined,
     });
   }
 
@@ -190,6 +198,21 @@ export function migrateSavedScheduleRecord(raw: unknown): SavedScheduleRecord | 
   const savedAt =
     typeof obj.saved_at === 'number' && Number.isFinite(obj.saved_at) ? obj.saved_at : 0;
 
+  const relaxations: ScheduleRelaxation[] | undefined = Array.isArray(obj.relaxations)
+    ? obj.relaxations
+        .filter((r): r is ScheduleRelaxation => {
+          if (!r || typeof r !== 'object') return false;
+          const rec = r as Record<string, unknown>;
+          return typeof rec.type === 'string' && typeof rec.description === 'string';
+        })
+        .map((r) => ({ ...r }))
+    : undefined;
+
+  const isRelaxed =
+    typeof obj.is_relaxed === 'boolean'
+      ? obj.is_relaxed
+      : Boolean(relaxations && relaxations.length > 0);
+
   return {
     id: obj.id,
     schema_version: CURRENT_SAVED_SCHEDULE_SCHEMA_VERSION,
@@ -199,6 +222,8 @@ export function migrateSavedScheduleRecord(raw: unknown): SavedScheduleRecord | 
     saved_at: savedAt,
     showings,
     breaks,
+    is_relaxed: isRelaxed || undefined,
+    relaxations: relaxations && relaxations.length > 0 ? relaxations : undefined,
   };
 }
 
@@ -221,7 +246,7 @@ export function hydrateSavedSchedule(record: SavedScheduleRecord): SavedSchedule
       poster_url: s.poster_url,
       is_a_list_eligible: s.is_a_list_eligible,
       program_label: s.program_label,
-      is_format_fallback: false,
+      is_format_fallback: Boolean(s.is_format_fallback),
     })
   );
 
@@ -250,6 +275,9 @@ export function hydrateSavedSchedule(record: SavedScheduleRecord): SavedSchedule
     }
   }
 
+  const isRelaxed = Boolean(record.is_relaxed || (record.relaxations && record.relaxations.length > 0));
+  const relaxations = record.relaxations ? record.relaxations.map((r) => ({ ...r })) : [];
+
   const totalBreakMin = record.breaks.reduce((acc, b) => acc + b.duration_min, 0);
   const sched = new Schedule(
     movieShowings,
@@ -259,9 +287,9 @@ export function hydrateSavedSchedule(record: SavedScheduleRecord): SavedSchedule
     totalBreakMin,
     '',
     0,
-    false,
+    isRelaxed,
     0,
-    []
+    relaxations
   );
 
   const timeline_items = sched.timeline_items.map((item) => ({
@@ -289,7 +317,7 @@ export function hydrateSavedSchedule(record: SavedScheduleRecord): SavedSchedule
           is_a_list_eligible: item.showing.is_a_list_eligible,
           is_premium: item.showing.is_premium,
           program_label: item.showing.program_label,
-          is_format_fallback: false,
+          is_format_fallback: Boolean(item.showing.is_format_fallback),
         }
       : undefined,
   }));
@@ -307,9 +335,9 @@ export function hydrateSavedSchedule(record: SavedScheduleRecord): SavedSchedule
     fast_connection_count: sched.fast_connection_count,
     movie_count: sched.showings.length,
     timeline_items,
-    is_relaxed: false,
+    is_relaxed: isRelaxed,
     penalty_score: 0,
-    relaxations: [],
+    relaxations,
   };
 
   return {

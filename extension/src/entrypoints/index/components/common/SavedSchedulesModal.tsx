@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
   Calendar,
@@ -19,6 +19,8 @@ export interface SavedSchedulesModalProps {
   todayStr: string;
   onRemoveSchedule: (id: string) => void;
   onClearPastSchedules: () => void;
+  onOpenInPlanner?: (theaterId: string, dateStr: string) => void;
+  onBrowseSchedules?: () => void;
 }
 
 type GroupByMode = "date" | "theater";
@@ -128,6 +130,17 @@ function groupSchedules(
   return groups;
 }
 
+export function formatSavedAgo(savedAt: number, nowMs: number = Date.now()): string | null {
+  if (!Number.isFinite(savedAt) || savedAt <= 0) return null;
+  const diffMin = Math.max(0, Math.floor((nowMs - savedAt) / 60000));
+  if (diffMin < 1) return "Saved just now";
+  if (diffMin < 60) return `Saved ${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Saved ${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `Saved ${diffDays}d ago`;
+}
+
 export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
   isOpen,
   onClose,
@@ -135,12 +148,76 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
   todayStr,
   onRemoveSchedule,
   onClearPastSchedules,
+  onOpenInPlanner,
+  onBrowseSchedules,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const clearPastCancelRef = useRef<HTMLButtonElement>(null);
   const [groupBy, setGroupBy] = useState<GroupByMode>("date");
   const [isPastExpanded, setIsPastExpanded] = useState<boolean>(false);
+  const [confirmingClearPast, setConfirmingClearPast] = useState<boolean>(false);
 
-  useClickOutside(modalRef, onClose, isOpen);
+  useClickOutside({
+    ref: modalRef,
+    onClose,
+    enabled: isOpen,
+    closeOnEscape: false,
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmingClearPast(false);
+      previousFocusRef.current?.focus?.();
+      previousFocusRef.current = null;
+      return;
+    }
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    modalRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (modalRef.current?.querySelector('[data-booking-open="true"]')) {
+          return;
+        }
+        onClose();
+        return;
+      }
+
+      if (e.key === "Tab" && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (confirmingClearPast) {
+      clearPastCancelRef.current?.focus();
+    }
+  }, [confirmingClearPast]);
 
   const { upcoming, past } = useMemo(() => {
     const up: SavedSchedule[] = [];
@@ -177,26 +254,35 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
             ) : (
               <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
             )}
-            <span>{group.title}</span>
-            <span className="bg-dark-surface border border-dark-border text-gray-300 px-1.5 py-0.2 rounded-full text-[10px] font-semibold">
+            <h3 className="font-bold text-xs text-gray-200">{group.title}</h3>
+            <span className="bg-dark-surface border border-dark-border text-gray-300 px-1.5 py-0.5 rounded-full text-[10px] font-semibold">
               {group.items.length}
             </span>
           </div>
         </div>
 
         <div className="space-y-3">
-          {group.items.map((item) => (
-            <ScheduleCard
-              key={item.id}
-              schedule={item.schedule}
-              contextBadge={
-                groupBy === "date"
-                  ? item.theater_name || item.theater_id
-                  : formatSavedDateShort(item.date_str, todayStr)
-              }
-              onRemove={() => onRemoveSchedule(item.id)}
-            />
-          ))}
+          {group.items.map((item) => {
+            const isUpcoming = !todayStr || item.date_str >= todayStr;
+            return (
+              <ScheduleCard
+                key={item.id}
+                schedule={item.schedule}
+                contextBadge={
+                  groupBy === "date"
+                    ? item.theater_name || item.theater_id
+                    : formatSavedDateShort(item.date_str, todayStr)
+                }
+                savedAtLabel={formatSavedAgo(item.saved_at)}
+                onOpenInPlanner={
+                  onOpenInPlanner && isUpcoming
+                    ? () => onOpenInPlanner(item.theater_id, item.date_str)
+                    : undefined
+                }
+                onRemove={() => onRemoveSchedule(item.id)}
+              />
+            );
+          })}
         </div>
       </section>
     ));
@@ -205,10 +291,11 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div
         ref={modalRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Saved Schedules"
-        className="w-full max-w-4xl bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden p-5 space-y-4 text-gray-200 flex flex-col max-h-[88vh]"
+        className="w-full max-w-4xl bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden p-5 space-y-4 text-gray-200 flex flex-col max-h-[88vh] focus:outline-none"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-dark-border/80 flex-shrink-0 flex-wrap">
@@ -222,7 +309,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                   Saved Schedules
                 </h2>
                 {upcoming.length > 0 && (
-                  <span className="bg-brand-blue/20 text-blue-600 dark:text-blue-300 border border-brand-blue/30 px-2 py-0.2 rounded-full text-[11px] font-bold">
+                  <span className="bg-brand-blue/20 text-blue-600 dark:text-blue-300 border border-brand-blue/30 px-2 py-0.5 rounded-full text-[11px] font-bold">
                     {upcoming.length} upcoming
                   </span>
                 )}
@@ -295,6 +382,15 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                 <strong className="text-gray-200 font-medium">Schedules</strong> tab to bookmark it here for
                 comparing across dates and theaters.
               </p>
+              {onBrowseSchedules && (
+                <button
+                  type="button"
+                  onClick={onBrowseSchedules}
+                  className="mt-2 inline-flex items-center px-3.5 py-1.5 rounded-lg bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  Browse Schedules
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -307,13 +403,17 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
               )}
 
               {past.length > 0 && (
-                <div className="border border-dark-border/80 rounded-lg bg-dark-surface/40 overflow-hidden">
-                  <div className="flex items-center justify-between px-3.5 py-2.5 bg-dark-surface/70">
+                <div className="border border-dark-border/80 rounded-lg bg-dark-surface/40">
+                  <div
+                    className={`flex items-center justify-between px-3.5 py-2.5 bg-dark-surface/70 ${
+                      isPastExpanded ? "rounded-t-lg" : "rounded-lg"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => setIsPastExpanded((prev) => !prev)}
                       aria-expanded={isPastExpanded}
-                      className="flex items-center space-x-2 text-xs font-bold text-gray-300 hover:text-gray-100 transition"
+                      className="flex items-center space-x-2 text-xs font-bold text-gray-300 hover:text-gray-100 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
                     >
                       {isPastExpanded ? (
                         <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -323,18 +423,41 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                       <span>Past Itineraries ({past.length})</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={onClearPastSchedules}
-                      className="px-2.5 py-1 rounded bg-dark-card hover:bg-red-950/40 border border-dark-border hover:border-red-500/50 text-[11px] font-semibold text-gray-300 hover:text-red-300 flex items-center space-x-1.5 transition"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Clear Past</span>
-                    </button>
+                    {confirmingClearPast ? (
+                      <div className="flex items-center space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmingClearPast(false);
+                            onClearPastSchedules();
+                          }}
+                          className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          ref={clearPastCancelRef}
+                          type="button"
+                          onClick={() => setConfirmingClearPast(false)}
+                          className="px-2 py-1 rounded text-[11px] text-gray-400 hover:text-gray-100 hover:bg-dark-border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingClearPast(true)}
+                        className="px-2.5 py-1 rounded bg-dark-card hover:bg-red-50 dark:hover:bg-red-950/40 border border-dark-border hover:border-red-300 dark:hover:border-red-500/50 text-[11px] font-semibold text-gray-300 hover:text-red-700 dark:hover:text-red-300 flex items-center space-x-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Clear Past</span>
+                      </button>
+                    )}
                   </div>
 
                   {isPastExpanded && (
-                    <div className="p-3.5 space-y-6 border-t border-dark-border/70">
+                    <div className="p-3.5 space-y-6 border-t border-dark-border/70 rounded-b-lg">
                       {renderGroupList(pastGroups)}
                     </div>
                   )}

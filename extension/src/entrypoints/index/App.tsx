@@ -236,6 +236,17 @@ const AppContent: React.FC = () => {
     setScrapeStatus("");
   };
 
+  const handleOpenSavedInPlanner = (targetTheaterId: string, targetDateStr: string) => {
+    if (isScraping) return;
+    if (targetDateStr && targetDateStr >= todayStr && targetDateStr !== selectedDate) {
+      handleSelectDate(targetDateStr);
+    }
+    if (targetTheaterId && targetTheaterId !== theaterId) {
+      handleSelectTheater(targetTheaterId);
+    }
+    setIsSavedModalOpen(false);
+  };
+
   const handleSaveMdblistApiKey = (newKey: string) => {
     updateSettings({ mdblistApiKey: newKey });
     if (theaterId && selectedDate) {
@@ -346,7 +357,7 @@ const AppContent: React.FC = () => {
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
                     {schedules.length > 0 && (
-                      <span className="bg-brand-blue/30 text-brand-text px-1.5 py-0.2 rounded-full text-[10px]">
+                      <span className="bg-brand-blue/30 text-brand-text px-1.5 py-0.5 rounded-full text-[10px]">
                         {schedules.length}
                       </span>
                     )}
@@ -357,7 +368,13 @@ const AppContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSavedModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm"
+                    aria-haspopup="dialog"
+                    aria-label={
+                      savedSchedules.length > 0
+                        ? `Saved schedules (${savedSchedules.length})`
+                        : "Saved schedules"
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     title="View saved schedules across dates and theaters"
                   >
                     <Bookmark
@@ -369,7 +386,7 @@ const AppContent: React.FC = () => {
                     />
                     <span>Saved</span>
                     {savedSchedules.length > 0 && (
-                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 px-1.5 py-0.2 rounded-full text-[10px]">
+                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full text-[10px]">
                         {savedSchedules.length}
                       </span>
                     )}
@@ -577,6 +594,11 @@ const AppContent: React.FC = () => {
             todayStr={todayStr}
             onRemoveSchedule={handleRemoveSavedSchedule}
             onClearPastSchedules={() => handleClearPastSchedules(todayStr)}
+            onOpenInPlanner={handleOpenSavedInPlanner}
+            onBrowseSchedules={() => {
+              setIsSavedModalOpen(false);
+              setActiveTab("schedules");
+            }}
           />
         </div>
       </div>

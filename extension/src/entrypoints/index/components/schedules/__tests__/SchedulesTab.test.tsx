@@ -245,7 +245,7 @@ describe('SchedulesTab component', () => {
     });
 
     const savedBtn = Array.from(container!.querySelectorAll('button')).find(
-      (b) => b.getAttribute('aria-label') === 'Remove from saved schedules'
+      (b) => b.getAttribute('aria-label') === 'Saved schedule (click to remove)'
     );
     expect(savedBtn).toBeDefined();
     expect(savedBtn!.textContent).toContain('Saved');

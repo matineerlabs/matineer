@@ -176,7 +176,7 @@ describe('SavedSchedulesModal', () => {
     });
     expect(container!.textContent).toContain('Movie past-1');
 
-    // Remove upcoming schedule
+    // Remove upcoming schedule requires two-step confirmation
     const removeButtons = Array.from(container!.querySelectorAll('button')).filter(
       (b) => b.getAttribute('aria-label') === 'Remove saved schedule'
     );
@@ -184,15 +184,91 @@ describe('SavedSchedulesModal', () => {
     act(() => {
       removeButtons[0]!.click();
     });
+    expect(onRemove).not.toHaveBeenCalled();
+
+    const confirmRemoveBtn = Array.from(container!.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirm'
+    );
+    expect(confirmRemoveBtn).toBeDefined();
+    act(() => {
+      confirmRemoveBtn!.click();
+    });
     expect(onRemove).toHaveBeenCalledWith('upcoming-1');
 
-    // Clear past schedules
+    // Clear past schedules requires two-step confirmation
     const clearPastBtn = Array.from(container!.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Clear Past')
     );
     act(() => {
       clearPastBtn!.click();
     });
+    expect(onClearPast).not.toHaveBeenCalled();
+
+    const confirmBtn = Array.from(container!.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirm'
+    );
+    expect(confirmBtn).toBeDefined();
+    act(() => {
+      confirmBtn!.click();
+    });
     expect(onClearPast).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows saved-ago label, Load in Planner for upcoming only, and guards Escape when booking menu is open', () => {
+    const onClose = vi.fn();
+    const onOpenInPlanner = vi.fn();
+    const pastItem = makeSavedSchedule('past-1', 'amc-empire', 'AMC Empire 25', '2026-11-25', 780, '1:00 PM');
+    const upcomingItem = makeSavedSchedule('upcoming-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM');
+    upcomingItem.saved_at = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    upcomingItem.schedule.timeline_items[0]!.showing!.booking_urls = [
+      'https://example.com/a1',
+      'https://example.com/a2',
+    ];
+
+    act(() => {
+      root!.render(
+        <SavedSchedulesModal
+          isOpen={true}
+          onClose={onClose}
+          savedSchedules={[pastItem, upcomingItem]}
+          todayStr="2026-11-28"
+          onRemoveSchedule={vi.fn()}
+          onClearPastSchedules={vi.fn()}
+          onOpenInPlanner={onOpenInPlanner}
+        />
+      );
+    });
+
+    expect(container!.textContent).toContain('Saved 2d ago');
+    expect(container!.textContent).toContain('Select Seats (2)');
+
+    // Load in Planner is rendered for upcoming schedule
+    const openBtns = Array.from(container!.querySelectorAll('button')).filter(
+      (b) => b.getAttribute('aria-label') === 'Load in Planner'
+    );
+    expect(openBtns).toHaveLength(1);
+    act(() => {
+      openBtns[0]!.click();
+    });
+    expect(onOpenInPlanner).toHaveBeenCalledWith('amc-empire', '2026-11-28');
+
+    // Open multi-auditorium dropdown, then press Escape: modal should stay open
+    const seatsBtn = Array.from(container!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Select Seats (2)')
+    );
+    expect(seatsBtn).toBeDefined();
+    act(() => {
+      seatsBtn!.click();
+    });
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Press Escape again now that dropdown is closed: modal closes
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

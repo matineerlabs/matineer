@@ -6,7 +6,6 @@ import {
   Plus,
   Utensils,
   X,
-  Zap,
   LucideIcon,
 } from "lucide-react";
 import { useMarathonConfig } from "../../../context/MarathonConfigContext";
@@ -26,7 +25,6 @@ const ICON_MAP: Record<BreakIntent, LucideIcon> = {
   Lunch: Utensils,
   Dinner: Utensils,
   Intermission: Pause,
-  "Quick Breather": Zap,
 };
 
 export const BREAK_INFO: Record<BreakIntent, BreakPresentationInfo> = {
@@ -51,13 +49,6 @@ export const BREAK_INFO: Record<BreakIntent, BreakPresentationInfo> = {
     defaultSize: BREAK_INTENTS_MAP.Intermission.defaultSize,
     color: "bg-dark-surface/90 border-dark-border text-gray-200",
   },
-  "Quick Breather": {
-    title: BREAK_INTENTS_MAP["Quick Breather"].title,
-    icon: ICON_MAP["Quick Breather"],
-    sizes: BREAK_INTENTS_MAP["Quick Breather"].sizes,
-    defaultSize: BREAK_INTENTS_MAP["Quick Breather"].defaultSize,
-    color: "bg-dark-surface/90 border-dark-border text-gray-200",
-  },
 };
 
 export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
@@ -79,7 +70,6 @@ export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
   const isLunchDisabled = hasLunch || isMaxBreaksReached;
   const isDinnerDisabled = hasDinner || isMaxBreaksReached;
   const isIntermissionDisabled = isMaxBreaksReached;
-  const isQuickDisabled = isMaxBreaksReached;
 
   const maxBreaksTooltip = `Maximum ${maxAllowedBreaks} ${
     maxAllowedBreaks === 1 ? "break" : "breaks"
@@ -101,7 +91,7 @@ export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
       </div>
 
       {/* Add Break Buttons */}
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         <button
           onClick={() => onAddBreak("Lunch")}
           disabled={isLunchDisabled}
@@ -143,7 +133,7 @@ export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
         <button
           onClick={() => onAddBreak("Intermission")}
           disabled={isIntermissionDisabled}
-          title={isMaxBreaksReached ? maxBreaksTooltip : "Add Intermission break"}
+          title={isMaxBreaksReached ? maxBreaksTooltip : "Add Break"}
           className={`text-xs font-semibold py-1.5 rounded flex items-center justify-center space-x-1 border transition ${
             isIntermissionDisabled
               ? "bg-dark-surface/40 text-gray-600 border-dark-border/40 cursor-not-allowed"
@@ -151,20 +141,7 @@ export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
           }`}
         >
           <Plus className={`w-3 h-3 ${isIntermissionDisabled ? "text-gray-600" : "text-gray-400"}`} />
-          <span>Intermission</span>
-        </button>
-        <button
-          onClick={() => onAddBreak("Quick Breather")}
-          disabled={isQuickDisabled}
-          title={isMaxBreaksReached ? maxBreaksTooltip : "Add Quick Breather break"}
-          className={`text-xs font-semibold py-1.5 rounded flex items-center justify-center space-x-1 border transition ${
-            isQuickDisabled
-              ? "bg-dark-surface/40 text-gray-600 border-dark-border/40 cursor-not-allowed"
-              : "bg-dark-surface hover:bg-dark-hover text-gray-200 border-dark-border hover:border-gray-600 active:scale-[0.98]"
-          }`}
-        >
-          <Plus className={`w-3 h-3 ${isQuickDisabled ? "text-gray-600" : "text-gray-400"}`} />
-          <span>Quick</span>
+          <span>Break</span>
         </button>
       </div>
 

@@ -244,6 +244,7 @@ export interface SavedShowingV1 {
   poster_url?: string | null;
   is_a_list_eligible?: boolean;
   program_label?: string | null;
+  is_format_fallback?: boolean;
 }
 
 export interface SavedBreakV1 {
@@ -262,6 +263,8 @@ export interface SavedScheduleRecord {
   saved_at: number;
   showings: SavedShowingV1[];
   breaks: SavedBreakV1[];
+  is_relaxed?: boolean;
+  relaxations?: ScheduleRelaxation[];
 }
 
 export interface SavedScheduleResponse {

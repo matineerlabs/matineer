@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clearPastSavedSchedules,
   deleteSavedSchedule,
@@ -14,6 +14,8 @@ import {
 
 export function useSavedSchedules() {
   const [savedSchedules, setSavedSchedules] = useState<SavedSchedule[]>([]);
+  const savedSchedulesRef = useRef<SavedSchedule[]>(savedSchedules);
+  savedSchedulesRef.current = savedSchedules;
 
   useEffect(() => {
     let active = true;
@@ -44,6 +46,21 @@ export function useSavedSchedules() {
     [savedIds]
   );
 
+  const handleRemoveSavedSchedule = useCallback(async (id: string): Promise<void> => {
+    const removedItem = savedSchedulesRef.current.find((s) => s.id === id);
+    setSavedSchedules((prev) => prev.filter((s) => s.id !== id));
+    try {
+      await deleteSavedSchedule(id);
+    } catch (err) {
+      console.error("[useSavedSchedules] Failed to remove saved schedule:", err);
+      if (removedItem) {
+        setSavedSchedules((prev) =>
+          prev.some((s) => s.id === id) ? prev : [...prev, removedItem]
+        );
+      }
+    }
+  }, []);
+
   const handleToggleSaveSchedule = useCallback(
     async (
       theaterId: string,
@@ -53,74 +70,39 @@ export function useSavedSchedules() {
     ): Promise<void> => {
       if (!theaterId || !dateStr) return;
       const id = getScheduleFingerprint(theaterId, dateStr, schedule);
-      const alreadySaved = savedIds.has(id);
 
-      if (alreadySaved) {
-        let removedItem: SavedSchedule | undefined;
-        setSavedSchedules((prev) => {
-          removedItem = prev.find((s) => s.id === id);
-          return prev.filter((s) => s.id !== id);
-        });
-        try {
-          await deleteSavedSchedule(id);
-        } catch (err) {
-          console.error("[useSavedSchedules] Failed to delete saved schedule:", err);
-          if (removedItem) {
-            setSavedSchedules((prev) =>
-              prev.some((s) => s.id === id) ? prev : [...prev, removedItem!]
-            );
-          }
-        }
-      } else {
-        const req = {
-          theater_id: theaterId,
-          theater_name: theaterName || theaterId,
-          date_str: dateStr,
-          schedule,
-        };
-        const optimistic = hydrateSavedSchedule(dehydrateScheduleToRecord(req));
+      if (savedIds.has(id)) {
+        await handleRemoveSavedSchedule(id);
+        return;
+      }
+
+      const req = {
+        theater_id: theaterId,
+        theater_name: theaterName || theaterId,
+        date_str: dateStr,
+        schedule,
+      };
+      const optimistic = hydrateSavedSchedule(dehydrateScheduleToRecord(req));
+      setSavedSchedules((prev) =>
+        prev.some((s) => s.id === optimistic.id) ? prev : [...prev, optimistic]
+      );
+      try {
+        const persisted = await saveSchedule(req);
         setSavedSchedules((prev) =>
-          prev.some((s) => s.id === optimistic.id) ? prev : [...prev, optimistic]
+          prev.map((s) => (s.id === persisted.id ? persisted : s))
         );
-        try {
-          const persisted = await saveSchedule(req);
-          setSavedSchedules((prev) =>
-            prev.map((s) => (s.id === persisted.id ? persisted : s))
-          );
-        } catch (err) {
-          console.error("[useSavedSchedules] Failed to save schedule:", err);
-          setSavedSchedules((prev) => prev.filter((s) => s.id !== optimistic.id));
-        }
+      } catch (err) {
+        console.error("[useSavedSchedules] Failed to save schedule:", err);
+        setSavedSchedules((prev) => prev.filter((s) => s.id !== optimistic.id));
       }
     },
-    [savedIds]
+    [savedIds, handleRemoveSavedSchedule]
   );
-
-  const handleRemoveSavedSchedule = useCallback(async (id: string): Promise<void> => {
-    let removedItem: SavedSchedule | undefined;
-    setSavedSchedules((prev) => {
-      removedItem = prev.find((s) => s.id === id);
-      return prev.filter((s) => s.id !== id);
-    });
-    try {
-      await deleteSavedSchedule(id);
-    } catch (err) {
-      console.error("[useSavedSchedules] Failed to remove saved schedule:", err);
-      if (removedItem) {
-        setSavedSchedules((prev) =>
-          prev.some((s) => s.id === id) ? prev : [...prev, removedItem!]
-        );
-      }
-    }
-  }, []);
 
   const handleClearPastSchedules = useCallback(async (todayStr: string): Promise<void> => {
     if (!todayStr) return;
-    let previous: SavedSchedule[] = [];
-    setSavedSchedules((prev) => {
-      previous = prev;
-      return prev.filter((s) => s.date_str >= todayStr);
-    });
+    const previous = savedSchedulesRef.current;
+    setSavedSchedules((prev) => prev.filter((s) => s.date_str >= todayStr));
     try {
       await clearPastSavedSchedules(todayStr);
     } catch (err) {

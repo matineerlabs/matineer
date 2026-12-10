@@ -1,5 +1,5 @@
 import { TimelineItemType, isPremiumFormat } from '../types/movie';
-import { BREAK_INTENTS_MAP, isBreakIntent } from '../types/breaks';
+import { BREAK_INTENTS_MAP, getBreakDisplayName, isBreakIntent } from '../types/breaks';
 import type { ScheduleRelaxation } from '../types/schemas';
 import { normalizeMovieKey } from './movie';
 import { ActivityBreak, BlackoutWindow, minutesToTimeStr } from './time';
@@ -542,12 +542,13 @@ export class ScheduleOptimizer {
             let penalty = 0;
             const relaxations: ScheduleRelaxation[] = [];
 
+            const brkDisplayName = getBreakDisplayName(brk.name);
             if (b_dur < brk.min_duration_min) {
               const diff = brk.min_duration_min - b_dur;
               penalty += 8 + diff * 0.5;
               relaxations.push({
                 type: 'break_resized',
-                description: `${brk.name} shortened to ${b_dur}m`,
+                description: `${brkDisplayName} shortened to ${b_dur}m`,
                 target: brk.name,
                 note: 'shorter break',
               });
@@ -556,7 +557,7 @@ export class ScheduleOptimizer {
               penalty += 8 + diff * 0.5;
               relaxations.push({
                 type: 'break_resized',
-                description: `${brk.name} extended to ${b_dur}m`,
+                description: `${brkDisplayName} extended to ${b_dur}m`,
                 target: brk.name,
                 note: 'longer break',
               });
@@ -569,7 +570,7 @@ export class ScheduleOptimizer {
               penalty += 5 + shiftMin * 1.0;
               relaxations.push({
                 type: 'break_window',
-                description: `${brk.name} shifted (${minutesToTimeStr(b_start)}–${minutesToTimeStr(b_end)})`,
+                description: `${brkDisplayName} shifted (${minutesToTimeStr(b_start)}–${minutesToTimeStr(b_end)})`,
                 target: brk.name,
                 note: 'outside usual window',
               });
@@ -580,7 +581,7 @@ export class ScheduleOptimizer {
               penalty += extraWait * 1.5;
               relaxations.push({
                 type: 'max_wait',
-                description: `+${extraWait}m extra wait around ${brk.name}`,
+                description: `+${extraWait}m extra wait around ${brkDisplayName}`,
                 target: second.title,
                 note: `+${extraWait}m over max wait`,
               });
@@ -686,30 +687,8 @@ export class ScheduleOptimizer {
         }
       }
 
-      // Auto Quick Breather (20m - 60m)
-      if (total_gap >= 20 && total_gap <= 60) {
-        const synthBreak = new ActivityBreak('Quick Breather', 0, 1800, total_gap, total_gap);
-        return {
-          is_valid: true,
-          matched_break: [synthBreak, gap_start, gap_end],
-          consumed_configured_break: null,
-          is_auto_break: true,
-          wasted_wait: 0,
-          net_wait: total_gap,
-          penalty: 25,
-          relaxations: [
-            {
-              type: 'break_added',
-              description: `Added ${total_gap}m Quick Breather`,
-              target: 'Quick Breather',
-              note: 'auto-added',
-            },
-          ],
-        };
-      }
-
-      // Auto Intermission (61m - 180m)
-      if (total_gap > 60 && total_gap <= 180) {
+      // Auto Break (20m - 180m)
+      if (total_gap >= 20 && total_gap <= 180) {
         const synthBreak = new ActivityBreak('Intermission', 0, 1800, total_gap, total_gap);
         return {
           is_valid: true,
@@ -718,11 +697,11 @@ export class ScheduleOptimizer {
           is_auto_break: true,
           wasted_wait: 0,
           net_wait: total_gap,
-          penalty: 55,
+          penalty: total_gap <= 60 ? 25 : 55,
           relaxations: [
             {
               type: 'break_added',
-              description: `Added ${total_gap}m Intermission`,
+              description: `Added ${total_gap}m Break`,
               target: 'Intermission',
               note: 'auto-added',
             },
@@ -982,12 +961,13 @@ export class ScheduleOptimizer {
         // Evaluate omitted user-configured breaks
         if (this.require_all_breaks && remaining_breaks.length > 0) {
           for (const omitted of remaining_breaks) {
+            const omittedDisplayName = getBreakDisplayName(omitted.name);
             final_penalty += 35;
             final_relaxations.push({
               type: 'break_omitted',
-              description: `Removed ${omitted.name} break`,
+              description: `Removed ${omittedDisplayName} break`,
               target: omitted.name,
-              note: `No ${omitted.name}`,
+              note: `No ${omittedDisplayName}`,
             });
           }
         }

@@ -112,7 +112,7 @@ describe('SavedSchedulesRepository', () => {
     await db.savedSchedules.clear();
   });
 
-  it('saves canonical schedule data, strips solver relaxations, and hydrates timeline & trailer snapshot', async () => {
+  it('saves canonical schedule data, preserves solver relaxations, and hydrates timeline & trailer snapshot', async () => {
     const saved = await savedSchedulesRepo.saveSchedule({
       theater_id: 'amc-empire-25',
       theater_name: 'AMC Empire 25',
@@ -124,9 +124,9 @@ describe('SavedSchedulesRepository', () => {
     expect(saved.theater_name).toBe('AMC Empire 25');
     expect(saved.date_str).toBe('2026-11-28');
 
-    // Hydrated ScheduleResponse strips relaxations and format_fallback
-    expect(saved.schedule.is_relaxed).toBe(false);
-    expect(saved.schedule.relaxations).toEqual([]);
+    // Hydrated ScheduleResponse preserves relaxations
+    expect(saved.schedule.is_relaxed).toBe(true);
+    expect(saved.schedule.relaxations).toHaveLength(1);
     expect(saved.schedule.total_wasted_wait_min).toBe(15);
     expect(saved.schedule.has_premium).toBe(true);
     expect(saved.schedule.premium_movie_count).toBe(1);
@@ -137,7 +137,7 @@ describe('SavedSchedulesRepository', () => {
     expect(movieItems).toHaveLength(2);
     expect(movieItems[0]!.showing?.trailer_min).toBe(20);
     expect(movieItems[0]!.showing?.feature_start_str).toBe('1:20pm');
-    expect(movieItems[0]!.showing?.is_format_fallback).toBe(false);
+    expect(movieItems[0]!.showing?.is_format_fallback).toBe(true);
 
     // Re-reading from Dexie reproduces the exact hydrated schedule
     const all = await savedSchedulesRepo.getAllSavedSchedules();
@@ -309,5 +309,39 @@ describe('SavedSchedulesRepository', () => {
     remaining = await savedSchedulesRepo.getAllSavedSchedules();
     expect(remaining.map((r) => r.id)).toEqual([future.id]);
     expect(past.id).not.toBe(today.id);
+  });
+
+  it('preserves relaxation metadata and format-fallback flags across save and load', async () => {
+    const sched = buildSampleSchedule();
+    sched.is_relaxed = true;
+    sched.relaxations = [
+      {
+        type: 'time_window',
+        description: 'Starts 15m earlier',
+        target: 'start',
+        note: '15m early',
+      },
+    ];
+    sched.timeline_items[0]!.showing!.is_format_fallback = true;
+
+    await savedSchedulesRepo.saveSchedule({
+      theater_id: 'amc-1',
+      theater_name: 'AMC 1',
+      date_str: '2026-11-28',
+      schedule: sched,
+    });
+
+    const all = await savedSchedulesRepo.getAllSavedSchedules();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.schedule.is_relaxed).toBe(true);
+    expect(all[0]!.schedule.relaxations).toEqual([
+      {
+        type: 'time_window',
+        description: 'Starts 15m earlier',
+        target: 'start',
+        note: '15m early',
+      },
+    ]);
+    expect(all[0]!.schedule.timeline_items[0]!.showing!.is_format_fallback).toBe(true);
   });
 });
