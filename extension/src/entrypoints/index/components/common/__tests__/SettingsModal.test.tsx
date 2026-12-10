@@ -45,7 +45,7 @@ describe("SettingsModal", () => {
     expect(container?.innerHTML).toBe("");
   });
 
-  it("renders all sections in expected order when isOpen is true", () => {
+  it("renders navigation tabs and switches between sections", () => {
     act(() => {
       root!.render(
         <SettingsProvider initialSettings={DEFAULT_APP_SETTINGS}>
@@ -54,23 +54,56 @@ describe("SettingsModal", () => {
       );
     });
 
-    const text = container?.textContent || "";
-    expect(text).toContain("Settings & Preferences");
-    expect(text).toContain("Scheduling Defaults");
-    expect(text).toContain("Default Earliest Start");
-    expect(text).toContain("Default Latest End");
-    expect(text).toContain("Default Trailer Duration");
-    expect(text).toContain("Default Wait Between Movies");
-    expect(text).toContain("Prefer Premium Formats");
-    expect(text).toContain("Browsing & Display");
-    expect(text).toContain("Display Ratings Data");
-    expect(text).toContain("Rank Non-A-List Movies Last");
-    expect(text).toContain("Integrations (MDBList API Key)");
-    expect(text).toContain("Local Data & History");
-    expect(text).toContain("Watched Movies");
-    expect(text).toContain("Won't Watch");
-    expect(text).toContain("Showtimes Cache");
-    expect(text).toContain("Ratings Cache");
+    // Default tab is Scheduling
+    expect(container?.textContent).toContain("Settings & Preferences");
+    expect(container?.textContent).toContain("Scheduling Defaults");
+    expect(container?.textContent).toContain("Default Earliest Start");
+    expect(container?.textContent).toContain("Prefer Premium Formats");
+
+    // Switch to Display
+    const displayTab = container?.querySelector("#settings-tab-display") as HTMLButtonElement;
+    expect(displayTab).toBeDefined();
+    act(() => {
+      displayTab.click();
+    });
+    expect(container?.textContent).toContain("Browsing & Display");
+    expect(container?.textContent).toContain("Display Ratings Data");
+    expect(container?.textContent).toContain("Rank Non-A-List Movies Last");
+
+    // Switch to Integrations
+    const integrationsTab = container?.querySelector("#settings-tab-integrations") as HTMLButtonElement;
+    act(() => {
+      integrationsTab.click();
+    });
+    expect(container?.textContent).toContain("MDBList API Key");
+    expect(container?.textContent).toContain("Not configured");
+
+    // Switch to Data & Reset
+    const dataTab = container?.querySelector("#settings-tab-data") as HTMLButtonElement;
+    act(() => {
+      dataTab.click();
+    });
+    expect(container?.textContent).toContain("Local Data & History");
+    expect(container?.textContent).toContain("Watched Movies");
+    expect(container?.textContent).toContain("Won't Watch");
+    expect(container?.textContent).toContain("Showtimes Cache");
+    expect(container?.textContent).toContain("Ratings Cache");
+  });
+
+  it("opens directly to initialTab when specified", () => {
+    act(() => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "abc" }}>
+          <SettingsModal isOpen={true} initialTab="integrations" onClose={vi.fn()} />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("MDBList API Key");
+    expect(container?.textContent).toContain("Connected");
+    const input = container?.querySelector('input[aria-label="MDBList API Key"]') as HTMLInputElement;
+    expect(input).toBeDefined();
+    expect(input.value).toBe("abc");
   });
 
   it("handles resetting watched movies with confirmation", async () => {
@@ -80,12 +113,16 @@ describe("SettingsModal", () => {
     act(() => {
       root!.render(
         <SettingsProvider initialSettings={DEFAULT_APP_SETTINGS}>
-          <SettingsModal isOpen={true} onClose={vi.fn()} onHistoryReset={onResetSpy} />
+          <SettingsModal
+            isOpen={true}
+            initialTab="data"
+            onClose={vi.fn()}
+            onHistoryReset={onResetSpy}
+          />
         </SettingsProvider>
       );
     });
 
-    // Find and click "Reset Watched" button
     const buttons = Array.from(container!.querySelectorAll("button"));
     const resetWatchedBtn = buttons.find((b) => b.textContent?.includes("Reset Watched"));
     expect(resetWatchedBtn).toBeDefined();
@@ -94,7 +131,6 @@ describe("SettingsModal", () => {
       resetWatchedBtn!.click();
     });
 
-    // Now confirmation button should appear
     const confirmBtn = Array.from(container!.querySelectorAll("button")).find(
       (b) => b.textContent?.includes("Confirm")
     );
@@ -125,7 +161,6 @@ describe("SettingsModal", () => {
       );
     });
 
-    // Click "Save Settings"
     const saveBtn = Array.from(container!.querySelectorAll("button")).find(
       (b) => b.textContent?.includes("Save Settings")
     );
@@ -152,6 +187,7 @@ describe("SettingsModal", () => {
         <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "" }}>
           <SettingsModal
             isOpen={true}
+            initialTab="integrations"
             onClose={onCloseSpy}
             onSaveKey={onSaveKeySpy}
           />
@@ -184,5 +220,22 @@ describe("SettingsModal", () => {
     expect(verifySpy).toHaveBeenCalledWith("new-test-key");
     expect(onSaveKeySpy).toHaveBeenCalledWith("new-test-key");
     expect(onCloseSpy).toHaveBeenCalled();
+  });
+
+  it("shows Invalid key badge when isKeyInvalid is true", () => {
+    act(() => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "revoked-key" }}>
+          <SettingsModal
+            isOpen={true}
+            initialTab="integrations"
+            isKeyInvalid={true}
+            onClose={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("Invalid key");
   });
 });

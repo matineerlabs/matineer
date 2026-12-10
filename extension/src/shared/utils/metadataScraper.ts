@@ -11,6 +11,63 @@ export function metaWarn(...args: any[]) {
   console.warn(META_LOG_PREFIX, ...args);
 }
 
+export type MdblistErrorReason = 'invalid_key' | 'rate_limited';
+
+export class MdblistApiError extends Error {
+  readonly reason: MdblistErrorReason;
+  readonly status?: number;
+
+  constructor(reason: MdblistErrorReason, message: string, status?: number) {
+    super(message);
+    this.name = 'MdblistApiError';
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
+function throwIfMdblistApiError(res: Response, data?: any): void {
+  if (res.status === 401 || res.status === 403) {
+    const msg =
+      (typeof data?.error === 'string' && data.error) ||
+      (typeof data?.message === 'string' && data.message) ||
+      'MDBList API key was rejected or revoked.';
+    throw new MdblistApiError('invalid_key', msg, res.status);
+  }
+  if (res.status === 429) {
+    const msg =
+      (typeof data?.error === 'string' && data.error) ||
+      (typeof data?.message === 'string' && data.message) ||
+      'MDBList daily request limit reached.';
+    throw new MdblistApiError('rate_limited', msg, res.status);
+  }
+  const errText =
+    typeof data?.error === 'string'
+      ? data.error
+      : typeof data?.message === 'string' && !res.ok
+      ? data.message
+      : '';
+  if (errText) {
+    if (/limit|quota|too many/i.test(errText)) {
+      throw new MdblistApiError('rate_limited', errText, res.status);
+    }
+    if (/invalid.*key|api\s*key|unauthorized/i.test(errText)) {
+      throw new MdblistApiError('invalid_key', errText, res.status);
+    }
+  }
+}
+
+async function throwIfMdblistErrorResponse(res: Response): Promise<void> {
+  let errBody: any = null;
+  try {
+    if (typeof res.json === 'function') {
+      errBody = await res.json();
+    }
+  } catch {
+    // ignore parse failure on error body
+  }
+  throwIfMdblistApiError(res, errBody);
+}
+
 export interface MetadataFetchResult {
   title: string;
   matched_title?: string | null;
@@ -375,10 +432,12 @@ export async function fetchMetadataSingle(
       const url = `https://api.mdblist.com/search/movie?query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(key)}`;
       const res = await fetch(url);
       if (!res.ok) {
+        await throwIfMdblistErrorResponse(res);
         metaWarn(`[Search] MDBList HTTP ${res.status}: ${res.statusText} for query "${q}"`);
         return [];
       }
       const data = await res.json();
+      throwIfMdblistApiError(res, data);
       if (Array.isArray(data)) return data;
       if (data && Array.isArray(data.search)) return data.search;
       if (data && Array.isArray(data.results)) return data.results;
@@ -387,6 +446,7 @@ export async function fetchMetadataSingle(
       }
       return [];
     } catch (err: any) {
+      if (err instanceof MdblistApiError) throw err;
       metaWarn(`[Search] Network/parse error querying MDBList for "${q}":`, err?.message || err);
       return [];
     }
@@ -514,16 +574,19 @@ export async function fetchMetadataSingle(
       try {
         const dRes = await fetch(detailUrl);
         if (!dRes.ok) {
+          await throwIfMdblistErrorResponse(dRes);
           metaWarn(
             `[Detail] MDBList HTTP error ${dRes.status} for detail URL: ${detailUrl.replace(/apikey=[^&]+/, 'apikey=***')}`
           );
         } else {
           detail = await dRes.json();
+          throwIfMdblistApiError(dRes, detail);
           metaLog(
             `[Detail] Received detail payload for "${bestCand.title || bestCand.name}": runtime=${detail.runtime ?? 'N/A'}m, ratings=${JSON.stringify(detail.ratings?.map((r: any) => `${r.source || r.name}: ${r.value}`) || [])}`
           );
         }
       } catch (e: any) {
+        if (e instanceof MdblistApiError) throw e;
         metaWarn(`[Detail] Error fetching MDBList detail for "${title}":`, e?.message || e);
       }
     }

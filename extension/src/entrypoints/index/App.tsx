@@ -4,7 +4,7 @@ import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate } from "./api/
 import type { RemoteStatusResponse } from "../../shared/types/schemas";
 import { HeaderBanner } from "./components/layout/HeaderBanner";
 import { Sidebar } from "./components/layout/Sidebar";
-import { SettingsModal } from "./components/common/SettingsModal";
+import { SettingsModal, SettingsTab } from "./components/common/SettingsModal";
 import { AboutModal } from "./components/common/AboutModal";
 import { QuickStartModal } from "./components/common/QuickStartGuide";
 import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
@@ -36,6 +36,28 @@ const AppContent: React.FC = () => {
 
   // Settings modal & MDBList API Key
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>("scheduling");
+  const [mdblistKeyInvalid, setMdblistKeyInvalid] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    getStorageItem<boolean>(STORAGE_KEYS.MDBLIST_KEY_INVALID, false).then((invalid) => {
+      if (active) setMdblistKeyInvalid(invalid);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setKeyInvalidState = (invalid: boolean) => {
+    setMdblistKeyInvalid(invalid);
+    setStorageItem(STORAGE_KEYS.MDBLIST_KEY_INVALID, invalid).catch(() => {});
+  };
+
+  const openSettingsModal = (tab: SettingsTab = "scheduling") => {
+    setSettingsInitialTab(tab);
+    setIsSettingsModalOpen(true);
+  };
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
@@ -66,10 +88,24 @@ const AppContent: React.FC = () => {
     setScrapeStatus,
     loadError,
     metadataProgress,
+    metadataError,
+    dismissMetadataError,
+    retryMetadataStream,
     loadShowtimes,
     handleCancelShowtimesLoading,
     handleCancelMetadata,
-  } = useShowtimes(theaterId, selectedDate, settings.mdblistApiKey, settings.showRatings);
+  } = useShowtimes(
+    theaterId,
+    selectedDate,
+    settings.mdblistApiKey,
+    settings.showRatings,
+    mdblistKeyInvalid,
+    (reason) => {
+      if (reason === "invalid_key") {
+        setKeyInvalidState(true);
+      }
+    }
+  );
 
   // 2. Hook: Movie preferences, format toggling, seen / won't watch, optimistic sync & pinning
   const {
@@ -237,10 +273,20 @@ const AppContent: React.FC = () => {
   };
 
   const handleSaveMdblistApiKey = (newKey: string) => {
-    updateSettings({ mdblistApiKey: newKey });
-    if (theaterId && selectedDate) {
-      loadShowtimes(false, newKey);
+    const trimmedNew = newKey.trim();
+    if (trimmedNew === settings.mdblistApiKey.trim()) {
+      return;
     }
+    setKeyInvalidState(false);
+    dismissMetadataError();
+    if (theaterId && selectedDate) {
+      loadShowtimes(false, trimmedNew);
+    }
+  };
+
+  const handleRetryMetadata = () => {
+    setKeyInvalidState(false);
+    retryMetadataStream();
   };
 
   const handleHistoryReset = (status: UserMovieStatus) => {
@@ -306,7 +352,7 @@ const AppContent: React.FC = () => {
             isTheaterModalOpen={isTheaterModalOpen}
             onOpenTheaterModal={() => setIsTheaterModalOpen(true)}
             onCloseTheaterModal={() => setIsTheaterModalOpen(false)}
-            onOpenSettings={() => setIsSettingsModalOpen(true)}
+            onOpenSettings={() => openSettingsModal("scheduling")}
             selectedDate={selectedDate}
             todayStr={todayStr}
             onSelectDate={handleSelectDate}
@@ -410,11 +456,28 @@ const AppContent: React.FC = () => {
                   <div className="flex items-center space-x-1">
                     <button
                       type="button"
-                      onClick={() => setIsSettingsModalOpen(true)}
-                      className="py-1 px-2 rounded-lg hover:bg-dark-surface hover:text-gray-100 flex items-center gap-1.5 transition group"
+                      onClick={() =>
+                        openSettingsModal(
+                          mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
+                            ? "integrations"
+                            : "scheduling"
+                        )
+                      }
+                      title={
+                        mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
+                          ? "MDBList API key needs attention"
+                          : "Settings & Preferences"
+                      }
+                      className="relative py-1 px-2 rounded-lg hover:bg-dark-surface hover:text-gray-100 flex items-center gap-1.5 transition group"
                     >
                       <Settings className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
                       <span className="text-xs">Settings</span>
+                      {mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()) && (
+                        <span
+                          aria-label="MDBList API key invalid"
+                          className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"
+                        />
+                      )}
                     </button>
 
                     <div className="w-px h-3.5 bg-dark-border/80" />
@@ -513,11 +576,14 @@ const AppContent: React.FC = () => {
                     theaterName={currentTheater?.name}
                     showtimesUrl={effectiveShowtimesUrl}
                     metadataProgress={metadataProgress}
+                    metadataError={metadataError}
+                    onDismissMetadataError={dismissMetadataError}
+                    onRetryMetadata={handleRetryMetadata}
                     onCancelLoading={handleCancelShowtimesLoading}
                     onCancelMetadata={handleCancelMetadata}
                     pinnedShowing={pinnedShowing}
                     onOpenTheaterModal={() => setIsTheaterModalOpen(true)}
-                    onOpenSettings={() => setIsSettingsModalOpen(true)}
+                    onOpenSettings={() => openSettingsModal("integrations")}
                     onMovieStatusChange={handleMovieStatusChange}
                     onFormatToggle={handleFormatToggle}
                     onUserStatusChange={handleUserStatusChange}
@@ -557,7 +623,15 @@ const AppContent: React.FC = () => {
           <SettingsModal
             isOpen={isSettingsModalOpen}
             onClose={() => setIsSettingsModalOpen(false)}
+            initialTab={settingsInitialTab}
             apiKey={settings.mdblistApiKey}
+            isKeyInvalid={mdblistKeyInvalid}
+            onKeyVerified={(verifiedKey) => {
+              if (verifiedKey === settings.mdblistApiKey.trim()) {
+                setKeyInvalidState(false);
+                dismissMetadataError();
+              }
+            }}
             onHistoryReset={handleHistoryReset}
             onSaveKey={handleSaveMdblistApiKey}
             onCacheCleared={handleCacheCleared}

@@ -4,6 +4,7 @@ import {
   scoreMdblistCandidate,
   fetchMetadataSingle,
   cleanTitleVariants,
+  MdblistApiError,
 } from '../metadataScraper';
 
 describe('parseAmcTitle', () => {
@@ -398,5 +399,37 @@ describe('fetchMetadataSingle', () => {
     expect(result.rt_score).toBe('81%');
     expect(result.imdb_rating).toBe('7.1');
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('throws MdblistApiError with invalid_key on 401/403', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ error: 'Invalid API key' }),
+    } as any);
+
+    await expect(
+      fetchMetadataSingle('Dune: Part Two', 166, 2026, 'revoked_key')
+    ).rejects.toMatchObject({
+      name: 'MdblistApiError',
+      reason: 'invalid_key',
+    });
+  });
+
+  it('throws MdblistApiError with rate_limited on 429', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      json: async () => ({ error: 'Rate limit exceeded' }),
+    } as any);
+
+    await expect(
+      fetchMetadataSingle('Dune: Part Two', 166, 2026, 'valid_key')
+    ).rejects.toMatchObject({
+      name: 'MdblistApiError',
+      reason: 'rate_limited',
+    });
   });
 });

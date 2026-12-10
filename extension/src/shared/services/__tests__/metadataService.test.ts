@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { streamMetadataService, cancelMetadataStream } from '../metadataService';
 import { cacheRepo } from '../../db/repositories/cacheRepo';
-import { fetchMetadataSingle } from '../../utils/metadataScraper';
+import { fetchMetadataSingle, MdblistApiError } from '../../utils/metadataScraper';
 
 vi.mock('../../db/repositories/cacheRepo', () => ({
   cacheRepo: {
@@ -328,5 +328,74 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
 
     // With 2 movies and no 1000ms sleep, execution completes well under 500ms
     expect(duration).toBeLessThan(500);
+  });
+
+  it('aborts stream and emits invalid_key error after 2 consecutive auth errors without caching', async () => {
+    (cacheRepo.getShowtimes as any).mockResolvedValue({
+      movies: [
+        { title: 'Movie One', runtime_min: 100 },
+        { title: 'Movie Two', runtime_min: 110 },
+        { title: 'Movie Three', runtime_min: 120 },
+      ],
+    });
+    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
+    (fetchMetadataSingle as any).mockRejectedValue(
+      new MdblistApiError('invalid_key', 'Invalid API key', 401)
+    );
+
+    await streamMetadataService({
+      theater_id: 'amc-1',
+      date_str: '2026-10-15',
+      mdblist_api_key: 'bad_key',
+    });
+
+    // Stopped after 2 consecutive failures (never called Movie Three)
+    expect(fetchMetadataSingle).toHaveBeenCalledTimes(2);
+    // Did not mark any movie as imdb_fetch_attempted: true
+    expect(cacheRepo.saveMovieMetadata).not.toHaveBeenCalled();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      {
+        action: 'METADATA_UPDATE',
+        payload: {
+          type: 'error',
+          reason: 'invalid_key',
+          message: 'Invalid API key',
+        },
+      },
+      expect.any(Function)
+    );
+  });
+
+  it('aborts stream immediately on rate_limited error without caching', async () => {
+    (cacheRepo.getShowtimes as any).mockResolvedValue({
+      movies: [
+        { title: 'Movie One', runtime_min: 100 },
+        { title: 'Movie Two', runtime_min: 110 },
+      ],
+    });
+    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
+    (fetchMetadataSingle as any).mockRejectedValueOnce(
+      new MdblistApiError('rate_limited', 'Rate limit exceeded', 429)
+    );
+
+    await streamMetadataService({
+      theater_id: 'amc-1',
+      date_str: '2026-10-15',
+      mdblist_api_key: 'valid_key',
+    });
+
+    expect(fetchMetadataSingle).toHaveBeenCalledTimes(1);
+    expect(cacheRepo.saveMovieMetadata).not.toHaveBeenCalled();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      {
+        action: 'METADATA_UPDATE',
+        payload: {
+          type: 'error',
+          reason: 'rate_limited',
+          message: 'Rate limit exceeded',
+        },
+      },
+      expect.any(Function)
+    );
   });
 });

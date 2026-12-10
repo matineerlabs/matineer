@@ -1,13 +1,15 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../shared/types/movie';
 import { useState, useRef, useEffect, useCallback } from "react";
 import { fetchShowtimes, subscribeMetadataStream } from "../api/client";
-import { MetadataProgressState, Movie } from "../types/api";
+import { MetadataErrorState, MetadataProgressState, Movie } from "../types/api";
 
 export function useShowtimes(
   theaterId: string,
   selectedDate: string,
   mdblistApiKey: string,
-  showRatings: boolean = true
+  showRatings: boolean = true,
+  mdblistKeyInvalid: boolean = false,
+  onMetadataError?: (reason: "invalid_key" | "rate_limited") => void
 ) {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [showtimesUrl, setShowtimesUrl] = useState<string>("");
@@ -23,11 +25,18 @@ export function useShowtimes(
     current: 0,
     total: 0,
   });
+  const [metadataError, setMetadataError] = useState<MetadataErrorState | null>(null);
 
   const metadataUnsubRef = useRef<(() => void) | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevShowRatingsRef = useRef<boolean>(showRatings);
+  const showRatingsRef = useRef<boolean>(showRatings);
+  showRatingsRef.current = showRatings;
+  const mdblistKeyInvalidRef = useRef<boolean>(mdblistKeyInvalid);
+  mdblistKeyInvalidRef.current = mdblistKeyInvalid;
+  const onMetadataErrorRef = useRef(onMetadataError);
+  onMetadataErrorRef.current = onMetadataError;
 
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current) {
@@ -64,8 +73,11 @@ export function useShowtimes(
   }, [clearDismissTimer]);
 
   const startMetadataStream = useCallback(
-    (overrideMdblistKey?: string) => {
+    (overrideMdblistKey?: string, forceRetry: boolean = false) => {
       if (!theaterId || !selectedDate) return;
+      if (!forceRetry && mdblistKeyInvalidRef.current && overrideMdblistKey === undefined) {
+        return;
+      }
       const keyToUse = overrideMdblistKey !== undefined ? overrideMdblistKey : mdblistApiKey;
       if (metadataUnsubRef.current) {
         metadataUnsubRef.current();
@@ -77,6 +89,7 @@ export function useShowtimes(
         keyToUse,
         (evt) => {
           if (evt.type === "start") {
+            setMetadataError(null);
             setMetadataProgress({
               isOpen: true,
               status: "running",
@@ -84,6 +97,16 @@ export function useShowtimes(
               current: 0,
               total: evt.total,
             });
+          } else if (evt.type === "error") {
+            clearDismissTimer();
+            setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+            setMetadataError({
+              reason: evt.reason === "rate_limited" ? "rate_limited" : "invalid_key",
+              message: evt.message || "Unable to fetch ratings from MDBList.",
+            });
+            onMetadataErrorRef.current?.(
+              evt.reason === "rate_limited" ? "rate_limited" : "invalid_key"
+            );
           } else if (evt.type === "movie_updated") {
             setMetadataProgress((prev) => ({
               ...prev,
@@ -216,8 +239,8 @@ export function useShowtimes(
         setSettledKey(currentKey);
 
         // If ratings are enabled, start listening to live metadata stream for missing ratings
-        if (showRatings) {
-          startMetadataStream(keyToUse);
+        if (showRatingsRef.current) {
+          startMetadataStream(keyOverride);
         }
       } catch (e: unknown) {
         const err = e as { name?: string; message?: string };
@@ -258,7 +281,7 @@ export function useShowtimes(
       } else {
         // Re-enabled: if we have movies loaded and active theater/date, start stream!
         if (theaterId && selectedDate && movies.length > 0 && !metadataUnsubRef.current) {
-          startMetadataStream(mdblistApiKey);
+          startMetadataStream();
         }
       }
     }
@@ -287,6 +310,21 @@ export function useShowtimes(
     };
   }, [clearDismissTimer]);
 
+  const dismissMetadataError = useCallback(() => {
+    setMetadataError(null);
+  }, []);
+
+  const retryMetadataStream = useCallback(
+    (overrideKey?: string) => {
+      setMetadataError(null);
+      mdblistKeyInvalidRef.current = false;
+      if (showRatings) {
+        startMetadataStream(overrideKey, true);
+      }
+    },
+    [showRatings, startMetadataStream]
+  );
+
   const isPendingLoad = Boolean(currentKey) && settledKey !== currentKey;
 
   return {
@@ -298,6 +336,9 @@ export function useShowtimes(
     setScrapeStatus,
     loadError,
     metadataProgress,
+    metadataError,
+    dismissMetadataError,
+    retryMetadataStream,
     loadShowtimes,
     handleCancelShowtimesLoading,
     handleCancelMetadata,

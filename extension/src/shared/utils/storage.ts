@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   THEATER_ID: "matineer_theater_id",
   FAVORITE_THEATERS: "matineer_favorite_theaters",
   MDBLIST_API_KEY: "matineer_settings_mdblist_api_key",
+  MDBLIST_KEY_INVALID: "matineer_mdblist_key_invalid",
   MDBLIST_PROMPT_DISMISSED: "matineer_mdblist_prompt_dismissed",
   QUICK_START_SEEN: "matineer_quick_start_seen",
 
