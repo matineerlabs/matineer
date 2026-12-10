@@ -3,7 +3,6 @@ import {
   parseAmcTitle,
   scoreMdblistCandidate,
   fetchMetadataSingle,
-  cleanTitleVariants,
   MdblistApiError,
 } from '../metadataScraper';
 
