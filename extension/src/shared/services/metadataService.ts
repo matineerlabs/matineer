@@ -1,5 +1,10 @@
 import { cacheRepo } from '../db/repositories/cacheRepo';
-import { fetchMetadataSingle, parseAmcTitle, metaLog } from '../utils/metadataScraper';
+import {
+  fetchMetadataSingle,
+  parseAmcTitle,
+  metaLog,
+  MdblistApiError,
+} from '../utils/metadataScraper';
 import { normalizeMovieKey, normalizeMpaRating } from '../utils/movie';
 import type { MovieResponse } from '../types/schemas';
 
@@ -134,6 +139,8 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
   );
 
   let current = 0;
+  let consecutiveAuthErrors = 0;
+  const authErrorThreshold = Math.min(2, groups.size);
 
   for (const [_key, group] of groups) {
     if (sessionId !== activeSessionId) return;
@@ -157,7 +164,47 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
         apiKey,
         promoProgram
       );
+      consecutiveAuthErrors = 0;
     } catch (err) {
+      if (err instanceof MdblistApiError) {
+        if (err.reason === 'rate_limited') {
+          metaLog(`[Stream] MDBList rate limit reached; aborting stream.`);
+          if (sessionId === activeSessionId) {
+            safeSendMessage({
+              action: 'METADATA_UPDATE',
+              payload: {
+                type: 'error',
+                reason: 'rate_limited',
+                message: err.message,
+              },
+            });
+          }
+          return;
+        }
+
+        if (err.reason === 'invalid_key') {
+          consecutiveAuthErrors++;
+          if (consecutiveAuthErrors >= authErrorThreshold) {
+            metaLog(
+              `[Stream] MDBList API key rejected (${consecutiveAuthErrors} consecutive); aborting stream.`
+            );
+            if (sessionId === activeSessionId) {
+              safeSendMessage({
+                action: 'METADATA_UPDATE',
+                payload: {
+                  type: 'error',
+                  reason: 'invalid_key',
+                  message: err.message,
+                },
+              });
+            }
+            return;
+          }
+          // First auth error when >= 2 groups exist: skip caching this group and check next
+          current += group.length;
+          continue;
+        }
+      }
       console.warn(`Failed to fetch metadata for ${rep.title}:`, err);
     }
 

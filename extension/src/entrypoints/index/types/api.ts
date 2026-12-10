@@ -34,6 +34,11 @@ export interface MetadataProgressState {
   lastMovie?: string;
 }
 
+export interface MetadataErrorState {
+  reason: 'invalid_key' | 'rate_limited';
+  message: string;
+}
+
 export type {
   ShowtimesResponse,
   ScheduleResponse,

@@ -2,7 +2,7 @@ import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie'
 import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
-import { MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
+import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
 import { QuickStartCard } from "../common/QuickStartGuide";
@@ -18,6 +18,9 @@ interface MoviesTabProps {
   theaterName?: string;
   showtimesUrl?: string;
   metadataProgress?: MetadataProgressState;
+  metadataError?: MetadataErrorState | null;
+  onDismissMetadataError?: () => void;
+  onRetryMetadata?: () => void;
   onCancelLoading?: () => void;
   onCancelMetadata?: () => void;
   pinnedShowing?: PinnedShowing | null;
@@ -128,6 +131,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   theaterName = "",
   showtimesUrl = "",
   metadataProgress,
+  metadataError = null,
+  onDismissMetadataError,
+  onRetryMetadata,
   onCancelLoading,
   onCancelMetadata,
   pinnedShowing = null,
@@ -400,57 +406,101 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
 
   return (
     <div className={`space-y-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
-      {showMdblistPrompt && (
-        <div className="flex items-start justify-between gap-3 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/50 text-blue-950 dark:text-blue-100 rounded-lg p-3 px-4 text-xs shadow-sm">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-            <div className="space-y-1.5 min-w-0">
-              <p className="font-semibold text-blue-950 dark:text-blue-100">
-                Recommended: Connect a free MDBList API key
-              </p>
-              <p className="text-blue-900/80 dark:text-blue-200/80 leading-relaxed">
-                Unlock Rotten Tomatoes critics &amp; audience scores, IMDb ratings, genres, and movie descriptions on every card.
-              </p>
-              <div className="flex items-center flex-wrap gap-2 pt-0.5">
-                {onOpenSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenSettings}
-                    className="px-2.5 py-1 rounded-md bg-brand-blue hover:bg-brand-blueHover text-brand-text font-semibold text-xs shadow-sm transition"
-                  >
-                    Open Settings
-                  </button>
-                )}
-                <a
-                  href="https://mdblist.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1 rounded-md bg-white/80 dark:bg-dark-surface hover:bg-white dark:hover:bg-dark-hover border border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-300 font-medium inline-flex items-center gap-1 transition"
-                >
-                  <span>Get Free API Key</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                <a
-                  href="https://github.com/matineerlabs/matineer#mdblist-setup"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-700 dark:text-blue-300 hover:underline font-medium inline-flex items-center gap-1 px-1 py-1"
-                >
-                  <span>Setup Guide</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            </div>
+      {metadataError && (
+        <div
+          role="alert"
+          className={`flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs border ${
+            metadataError.reason === "invalid_key"
+              ? "bg-rose-50/80 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/50 text-rose-950 dark:text-rose-100"
+              : "bg-amber-50/80 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/50 text-amber-950 dark:text-amber-100"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <AlertTriangle
+              className={`w-4 h-4 flex-shrink-0 ${
+                metadataError.reason === "invalid_key"
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-amber-600 dark:text-amber-400"
+              }`}
+            />
+            <p className="leading-snug">
+              <span className="font-semibold">
+                {metadataError.reason === "invalid_key"
+                  ? "MDBList API key rejected:"
+                  : "MDBList daily request limit reached:"}
+              </span>{" "}
+              <span className="opacity-85">
+                {metadataError.reason === "invalid_key"
+                  ? "Movie ratings are paused until your key is updated."
+                  : "Remaining movie ratings are paused for now."}
+              </span>
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={handleDismissMdblistPrompt}
-            className="p-1 rounded hover:bg-blue-200/60 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition flex-shrink-0"
-            title="Dismiss recommendation"
-            aria-label="Dismiss recommendation"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {metadataError.reason === "invalid_key" && onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-sm transition"
+              >
+                Fix in Settings
+              </button>
+            )}
+            {onRetryMetadata && (
+              <button
+                type="button"
+                onClick={onRetryMetadata}
+                className="px-2.5 py-1 rounded-md bg-white/80 dark:bg-dark-surface hover:bg-white dark:hover:bg-dark-hover border border-current/20 font-medium text-xs transition"
+              >
+                Retry
+              </button>
+            )}
+            {onDismissMetadataError && (
+              <button
+                type="button"
+                onClick={onDismissMetadataError}
+                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition"
+                title="Dismiss notice"
+                aria-label="Dismiss ratings error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showMdblistPrompt && (
+        <div className="flex items-center justify-between gap-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/40 text-blue-950 dark:text-blue-100 rounded-lg px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+            <p className="text-blue-900/90 dark:text-blue-100/90 leading-snug">
+              <span className="font-semibold">Optional: Show Rotten Tomatoes &amp; IMDb ratings</span>{" "}
+              <span className="text-blue-900/75 dark:text-blue-200/75">
+                on movie cards with a free ratings key.
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-2.5 py-1 rounded-md bg-brand-blue hover:bg-brand-blueHover text-brand-text font-semibold text-xs shadow-sm transition"
+              >
+                Set Up Ratings
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleDismissMdblistPrompt}
+              className="p-1 rounded hover:bg-blue-200/60 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition"
+              title="Dismiss recommendation"
+              aria-label="Dismiss recommendation"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -486,7 +536,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
             >
               <Loader2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin flex-shrink-0" />
               <span className="font-medium whitespace-nowrap text-blue-950 dark:text-blue-100">
-                Ratings
+                Fetch Ratings
               </span>
               {onCancelMetadata && (
                 <button

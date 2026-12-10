@@ -3,6 +3,8 @@ import {
   parseAmcTitle,
   scoreMdblistCandidate,
   fetchMetadataSingle,
+  cleanTitleVariants,
+  MdblistApiError,
 } from '../metadataScraper';
 
 describe('parseAmcTitle', () => {
@@ -393,11 +395,11 @@ describe('fetchMetadataSingle', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 
-  it('does not mark fetch as attempted when MDBList search fails with HTTP error', async () => {
+  it('does not mark fetch as attempted when MDBList search fails with HTTP 503 error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,
-      status: 429,
-      statusText: 'Too Many Requests',
+      status: 503,
+      statusText: 'Service Unavailable',
     } as any);
 
     const result = await fetchMetadataSingle('Rate Limited Movie', 120, 2026, 'test_key');
@@ -408,7 +410,7 @@ describe('fetchMetadataSingle', () => {
     expect(result.metadata_fetch_attempted).toBe(false);
   });
 
-  it('does not mark fetch as attempted when MDBList detail fetch fails', async () => {
+  it('does not mark fetch as attempted when MDBList detail fetch fails with HTTP 503', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
       const urlStr = String(url);
       if (urlStr.includes('/search/movie')) {
@@ -419,7 +421,7 @@ describe('fetchMetadataSingle', () => {
           }),
         } as any;
       }
-      return { ok: false, status: 429, statusText: 'Too Many Requests' } as any;
+      return { ok: false, status: 503, statusText: 'Service Unavailable' } as any;
     });
 
     const result = await fetchMetadataSingle('Gladiator II', 148, 2026, 'test_key');
@@ -428,5 +430,37 @@ describe('fetchMetadataSingle', () => {
     expect(result.imdb_fetch_attempted).toBe(false);
     expect(result.rt_fetch_attempted).toBe(false);
     expect(result.metadata_fetch_attempted).toBe(false);
+  });
+
+  it('throws MdblistApiError with invalid_key on 401/403', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({ error: 'Invalid API key' }),
+    } as any);
+
+    await expect(
+      fetchMetadataSingle('Dune: Part Two', 166, 2026, 'revoked_key')
+    ).rejects.toMatchObject({
+      name: 'MdblistApiError',
+      reason: 'invalid_key',
+    });
+  });
+
+  it('throws MdblistApiError with rate_limited on 429', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      json: async () => ({ error: 'Rate limit exceeded' }),
+    } as any);
+
+    await expect(
+      fetchMetadataSingle('Dune: Part Two', 166, 2026, 'valid_key')
+    ).rejects.toMatchObject({
+      name: 'MdblistApiError',
+      reason: 'rate_limited',
+    });
   });
 });

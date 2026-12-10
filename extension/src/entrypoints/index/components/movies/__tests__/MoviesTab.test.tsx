@@ -1,0 +1,165 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import React, { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MoviesTab } from "../MoviesTab";
+import { SettingsProvider } from "../../../context/SettingsContext";
+import { DEFAULT_APP_SETTINGS } from "../../../../../shared/types/settings";
+import { MovieDayStatus, UserMovieStatus } from "../../../../../shared/types/movie";
+import * as storageUtils from "../../../../../shared/utils/storage";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const sampleMovie = {
+  title: "Test Movie",
+  runtime: 120,
+  is_a_list_eligible: true,
+  has_premium_format: false,
+  status: MovieDayStatus.INCLUDE,
+  user_status: UserMovieStatus.ACTIVE,
+  formats: {
+    Standard: [{ time: "7:00pm", amc_url: "https://example.com", is_sold_out: false }],
+  },
+};
+
+describe("MoviesTab MDBList prompt banner", () => {
+  let container: HTMLDivElement | null = null;
+  let root: Root | null = null;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    vi.spyOn(storageUtils, "getStorageItem").mockResolvedValue(false);
+    vi.spyOn(storageUtils, "setStorageItem").mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    if (root) {
+      act(() => {
+        root?.unmount();
+      });
+    }
+    if (container && container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+    container = null;
+    root = null;
+    vi.restoreAllMocks();
+  });
+
+  it("renders simplified ratings banner and triggers onOpenSettings", async () => {
+    const onOpenSettings = vi.fn();
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-10"
+            onOpenSettings={onOpenSettings}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("Optional: Show Rotten Tomatoes & IMDb ratings");
+
+    const setupBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Set Up Ratings")
+    );
+    expect(setupBtn).toBeDefined();
+
+    act(() => {
+      setupBtn!.click();
+    });
+
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("dismisses the banner when the dismiss button is clicked", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-10"
+            onOpenSettings={vi.fn()}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    const dismissBtn = container?.querySelector(
+      'button[aria-label="Dismiss recommendation"]'
+    ) as HTMLButtonElement;
+    expect(dismissBtn).toBeTruthy();
+
+    act(() => {
+      dismissBtn.click();
+    });
+
+    expect(container?.textContent).not.toContain("Optional: Show Rotten Tomatoes & IMDb ratings");
+  });
+
+  it("renders invalid_key error banner with Fix in Settings, Retry, and Dismiss actions", async () => {
+    const onOpenSettings = vi.fn();
+    const onRetry = vi.fn();
+    const onDismiss = vi.fn();
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "bad-key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-10"
+            metadataError={{ reason: "invalid_key", message: "Invalid API key" }}
+            onOpenSettings={onOpenSettings}
+            onRetryMetadata={onRetry}
+            onDismissMetadataError={onDismiss}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    const alert = container?.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("MDBList API key rejected");
+
+    const fixBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Fix in Settings")
+    );
+    const retryBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Retry")
+    );
+    const dismissBtn = container?.querySelector(
+      'button[aria-label="Dismiss ratings error"]'
+    ) as HTMLButtonElement;
+
+    act(() => {
+      fixBtn?.click();
+      retryBtn?.click();
+      dismissBtn?.click();
+    });
+
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});

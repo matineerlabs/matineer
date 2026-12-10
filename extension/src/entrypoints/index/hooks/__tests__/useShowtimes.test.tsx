@@ -10,9 +10,10 @@ vi.mock("../../api/client", () => ({
   subscribeMetadataStream: vi.fn(() => () => {}),
 }));
 
-import { fetchShowtimes } from "../../api/client";
+import { fetchShowtimes, subscribeMetadataStream } from "../../api/client";
 
 const mockedFetchShowtimes = vi.mocked(fetchShowtimes);
+const mockedSubscribeMetadata = vi.mocked(subscribeMetadataStream);
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void;
@@ -288,5 +289,74 @@ describe("useShowtimes", () => {
     });
 
     expect(hookResult!.isScraping).toBe(false);
+  });
+
+  it("skips subscribeMetadataStream when mdblistKeyInvalid is true", async () => {
+    mockedFetchShowtimes.mockResolvedValueOnce({
+      theater_id: "amc-1",
+      theater_name: "AMC Test",
+      date: "2026-11-28",
+      movies: [],
+      total_showings: 0,
+    });
+
+    function InvalidKeyHarness() {
+      hookResult = useShowtimes("amc-1", "2026-11-28", "bad-key", true, true);
+      return null;
+    }
+
+    await act(async () => {
+      root.render(<InvalidKeyHarness />);
+    });
+
+    expect(mockedSubscribeMetadata).not.toHaveBeenCalled();
+  });
+
+  it("handles METADATA_UPDATE error events and restarts on retryMetadataStream", async () => {
+    mockedFetchShowtimes.mockResolvedValueOnce({
+      theater_id: "amc-1",
+      theater_name: "AMC Test",
+      date: "2026-11-28",
+      movies: [],
+      total_showings: 0,
+    });
+
+    let streamCallback: ((evt: any) => void) | undefined;
+    mockedSubscribeMetadata.mockImplementation((_t, _d, _k, cb) => {
+      streamCallback = cb;
+      return () => {};
+    });
+
+    const onErrorSpy = vi.fn();
+
+    function ErrorHarness() {
+      hookResult = useShowtimes("amc-1", "2026-11-28", "bad-key", true, false, onErrorSpy);
+      return null;
+    }
+
+    await act(async () => {
+      root.render(<ErrorHarness />);
+    });
+
+    expect(mockedSubscribeMetadata).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      streamCallback?.({ type: "error", reason: "invalid_key", message: "Invalid API key" });
+    });
+
+    expect(hookResult!.metadataError).toEqual({
+      reason: "invalid_key",
+      message: "Invalid API key",
+    });
+    expect(onErrorSpy).toHaveBeenCalledWith("invalid_key");
+
+    // Retrying clears error and restarts metadata stream without reloading showtimes
+    act(() => {
+      hookResult!.retryMetadataStream();
+    });
+
+    expect(hookResult!.metadataError).toBeNull();
+    expect(mockedSubscribeMetadata).toHaveBeenCalledTimes(2);
+    expect(mockedFetchShowtimes).toHaveBeenCalledTimes(1);
   });
 });
