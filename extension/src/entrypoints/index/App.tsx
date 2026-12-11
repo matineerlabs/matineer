@@ -379,7 +379,7 @@ const AppContent: React.FC = () => {
                 <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar py-0.5">
                   <button
                     onClick={() => setActiveTab("movies")}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
+                    className={`px-3.5 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
                       activeTab === "movies"
                         ? "bg-brand-blue text-brand-text shadow-md"
                         : "bg-dark-surface hover:bg-dark-hover text-gray-300"
@@ -394,7 +394,7 @@ const AppContent: React.FC = () => {
 
                   <button
                     onClick={() => setActiveTab("schedules")}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
+                    className={`px-3.5 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
                       activeTab === "schedules"
                         ? "bg-brand-blue text-brand-text shadow-md"
                         : "bg-dark-surface hover:bg-dark-hover text-gray-300"
@@ -403,7 +403,7 @@ const AppContent: React.FC = () => {
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
                     {schedules.length > 0 && (
-                      <span className="bg-brand-blue/30 text-brand-text px-1.5 py-0.5 rounded-full text-[10px]">
+                      <span className="bg-brand-blue/30 text-brand-text inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none">
                         {schedules.length}
                       </span>
                     )}
@@ -420,7 +420,7 @@ const AppContent: React.FC = () => {
                         ? `Saved schedules (${savedSchedules.length})`
                         : "Saved schedules"
                     }
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="px-3 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     title="View saved schedules across dates and theaters"
                   >
                     <Bookmark
@@ -432,7 +432,7 @@ const AppContent: React.FC = () => {
                     />
                     <span>Saved</span>
                     {savedSchedules.length > 0 && (
-                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full text-[10px]">
+                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none">
                         {savedSchedules.length}
                       </span>
                     )}
