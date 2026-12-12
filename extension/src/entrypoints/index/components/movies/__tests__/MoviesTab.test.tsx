@@ -162,4 +162,28 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("renders QuickStartCard guiding the user to Select AMC Theater on the left when no theater is selected", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={DEFAULT_APP_SETTINGS}>
+          <MoviesTab
+            movies={[]}
+            selectedTheaterId=""
+            selectedDate=""
+            showQuickStart={true}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("Welcome to Matineer!");
+    expect(container?.textContent).toContain("Select AMC Theater");
+    expect(container?.textContent).toContain("Pick a theater on the left to get started");
+  });
 });

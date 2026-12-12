@@ -462,4 +462,20 @@ describe('fetchMetadataSingle', () => {
       reason: 'rate_limited',
     });
   });
+
+  it('throws MdblistApiError with rate_limited on 403 when body indicates quota limit', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+      json: async () => ({ error: 'API limit exceeded' }),
+    } as any);
+
+    await expect(
+      fetchMetadataSingle('Dune: Part Two', 166, 2026, 'valid_key')
+    ).rejects.toMatchObject({
+      name: 'MdblistApiError',
+      reason: 'rate_limited',
+    });
+  });
 });

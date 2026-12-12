@@ -74,6 +74,7 @@ describe('useSavedSchedules', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     if (root) {
       act(() => {
         root!.unmount();
@@ -122,20 +123,67 @@ describe('useSavedSchedules', () => {
     expect(hookState!.isScheduleSaved('amc-1', '2026-11-28', sched)).toBe(false);
   });
 
-  it('rolls back optimistic save, remove, and clear-past on API failure', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const existing: SavedSchedule = {
-      id: 'existing-past',
+  it('automatically prunes past schedules after 6am while keeping yesterday before 6am', async () => {
+    vi.useFakeTimers();
+    vi.mocked(client.clearPastSavedSchedules).mockResolvedValue({ status: 'ok', deleted_count: 1 });
+
+    const twoDaysAgo: SavedSchedule = {
+      id: 'old',
       theater_id: 'amc-1',
       theater_name: 'AMC 1',
-      date_str: '2026-11-20',
+      date_str: '2026-11-26',
       saved_at: 1000,
-      schedule: makeSchedule('Past Movie'),
+      schedule: makeSchedule('Old Movie'),
+    };
+    const yesterday: SavedSchedule = {
+      id: 'yesterday',
+      theater_id: 'amc-1',
+      theater_name: 'AMC 1',
+      date_str: '2026-11-27',
+      saved_at: 1000,
+      schedule: makeSchedule('Late Night Movie'),
+    };
+    const today: SavedSchedule = {
+      id: 'today',
+      theater_id: 'amc-1',
+      theater_name: 'AMC 1',
+      date_str: '2026-11-28',
+      saved_at: 1000,
+      schedule: makeSchedule('Today Movie'),
+    };
+    vi.mocked(client.fetchSavedSchedules).mockResolvedValue([twoDaysAgo, yesterday, today]);
+
+    // At 5:30 AM on Nov 28: Nov 27 is kept, Nov 26 is pruned
+    vi.setSystemTime(new Date(2026, 10, 28, 5, 30, 0));
+    await act(async () => {
+      root!.render(<Harness />);
+    });
+
+    expect(client.clearPastSavedSchedules).toHaveBeenCalledWith('2026-11-27');
+    expect(hookState!.savedSchedules.map((s) => s.id)).toEqual(['yesterday', 'today']);
+
+    // Advance past 6:00 AM -> Nov 27 is now pruned automatically
+    await act(async () => {
+      vi.advanceTimersByTime(31 * 60 * 1000);
+    });
+
+    expect(client.clearPastSavedSchedules).toHaveBeenCalledWith('2026-11-28');
+    expect(hookState!.savedSchedules.map((s) => s.id)).toEqual(['today']);
+  });
+
+  it('rolls back optimistic save and remove on API failure', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const existing: SavedSchedule = {
+      id: 'existing-today',
+      theater_id: 'amc-1',
+      theater_name: 'AMC 1',
+      date_str: '2099-11-20',
+      saved_at: 1000,
+      schedule: makeSchedule('Future Movie'),
     };
     vi.mocked(client.fetchSavedSchedules).mockResolvedValue([existing]);
     vi.mocked(client.saveSchedule).mockRejectedValue(new Error('save failed'));
     vi.mocked(client.deleteSavedSchedule).mockRejectedValue(new Error('delete failed'));
-    vi.mocked(client.clearPastSavedSchedules).mockRejectedValue(new Error('clear failed'));
 
     await act(async () => {
       root!.render(<Harness />);
@@ -144,23 +192,17 @@ describe('useSavedSchedules', () => {
 
     // Failed save rolls back
     await act(async () => {
-      await hookState!.handleToggleSaveSchedule('amc-1', 'AMC 1', '2026-11-28', makeSchedule('New Movie'));
+      await hookState!.handleToggleSaveSchedule('amc-1', 'AMC 1', '2099-11-28', makeSchedule('New Movie'));
     });
     expect(hookState!.savedSchedules).toHaveLength(1);
-    expect(hookState!.savedSchedules[0]!.id).toBe('existing-past');
+    expect(hookState!.savedSchedules[0]!.id).toBe('existing-today');
 
     // Failed remove restores item
     await act(async () => {
-      await hookState!.handleRemoveSavedSchedule('existing-past');
+      await hookState!.handleRemoveSavedSchedule('existing-today');
     });
     expect(hookState!.savedSchedules).toHaveLength(1);
-    expect(hookState!.savedSchedules[0]!.id).toBe('existing-past');
-
-    // Failed clear past restores items
-    await act(async () => {
-      await hookState!.handleClearPastSchedules('2026-11-28');
-    });
-    expect(hookState!.savedSchedules).toHaveLength(1);
+    expect(hookState!.savedSchedules[0]!.id).toBe('existing-today');
 
     errSpy.mockRestore();
   });

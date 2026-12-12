@@ -8,6 +8,7 @@ import {
 import type { SavedSchedule, Schedule } from "../types/api";
 import {
   dehydrateScheduleToRecord,
+  getSavedScheduleCutoffDateStr,
   getScheduleFingerprint,
   hydrateSavedSchedule,
 } from "../../../shared/utils/savedSchedules";
@@ -17,12 +18,23 @@ export function useSavedSchedules() {
   const savedSchedulesRef = useRef<SavedSchedule[]>(savedSchedules);
   savedSchedulesRef.current = savedSchedules;
 
+  const prunePastSchedules = useCallback((items: SavedSchedule[]): SavedSchedule[] => {
+    const cutoff = getSavedScheduleCutoffDateStr();
+    const hasExpired = items.some((s) => s.date_str < cutoff);
+    if (!hasExpired) return items;
+
+    clearPastSavedSchedules(cutoff).catch((err) => {
+      console.warn("[useSavedSchedules] Failed to prune past schedules:", err);
+    });
+    return items.filter((s) => s.date_str >= cutoff);
+  }, []);
+
   useEffect(() => {
     let active = true;
     fetchSavedSchedules()
       .then((items) => {
         if (active && Array.isArray(items)) {
-          setSavedSchedules(items);
+          setSavedSchedules(prunePastSchedules(items));
         }
       })
       .catch((err) => {
@@ -31,7 +43,43 @@ export function useSavedSchedules() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [prunePastSchedules]);
+
+  useEffect(() => {
+    const syncPrune = () => {
+      const cutoff = getSavedScheduleCutoffDateStr();
+      if (savedSchedulesRef.current.some((s) => s.date_str < cutoff)) {
+        setSavedSchedules((prev) => prunePastSchedules(prev));
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncPrune();
+      }
+    };
+
+    const now = new Date();
+    const next6Am = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getHours() < 6 ? now.getDate() : now.getDate() + 1,
+      6,
+      0,
+      0,
+      500
+    );
+    const timer = window.setTimeout(syncPrune, Math.max(1000, next6Am.getTime() - now.getTime()));
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", syncPrune);
+
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", syncPrune);
+    };
+  }, [prunePastSchedules]);
 
   const savedIds = useMemo(
     () => new Set(savedSchedules.map((s) => s.id)),
@@ -99,23 +147,10 @@ export function useSavedSchedules() {
     [savedIds, handleRemoveSavedSchedule]
   );
 
-  const handleClearPastSchedules = useCallback(async (todayStr: string): Promise<void> => {
-    if (!todayStr) return;
-    const previous = savedSchedulesRef.current;
-    setSavedSchedules((prev) => prev.filter((s) => s.date_str >= todayStr));
-    try {
-      await clearPastSavedSchedules(todayStr);
-    } catch (err) {
-      console.error("[useSavedSchedules] Failed to clear past schedules:", err);
-      setSavedSchedules(previous);
-    }
-  }, []);
-
   return {
     savedSchedules,
     isScheduleSaved,
     handleToggleSaveSchedule,
     handleRemoveSavedSchedule,
-    handleClearPastSchedules,
   };
 }

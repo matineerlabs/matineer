@@ -16,6 +16,7 @@ import {
   Settings,
   Sliders,
   Sparkles,
+  Star,
   X,
 } from "lucide-react";
 import { clearCache, verifyMdblistKey } from "../../api/client";
@@ -93,6 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const keyInputRef = useRef<HTMLInputElement>(null);
+  const verifyStatusRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef<boolean>(false);
   const clearFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -199,6 +201,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       return () => clearTimeout(timer);
     }
   }, [isOpen, activeTab]);
+
+  // Auto-scroll verification feedback into view on short viewports
+  useEffect(() => {
+    if (verifyStatus && isOpen) {
+      verifyStatusRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, [verifyStatus, isOpen]);
 
   // Handle escape key and click outside
   useClickOutside(modalRef, onClose, isOpen);
@@ -464,7 +473,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-gray-100">Scheduling Defaults</h3>
                   <p className="text-gray-400 mt-0.5 leading-relaxed">
-                    Default marathon rules applied when Matineer opens.
+                    Global trailer duration and default marathon rules applied when Matineer opens.
                   </p>
                 </div>
 
@@ -489,7 +498,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Trailer Duration */}
                 <div className="space-y-1.5 bg-dark-surface/60 border border-dark-border/60 rounded-lg p-3">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-300 font-medium">Default Trailer Duration:</span>
+                    <span className="text-gray-300 font-medium">Trailer Duration:</span>
                     <span className="text-blue-600 dark:text-blue-400 font-bold">
                       {draftTrailerMin}m
                     </span>
@@ -579,25 +588,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-gray-100">Browsing & Display</h3>
                   <p className="text-gray-400 mt-0.5 leading-relaxed">
-                    Control how movies and ratings appear in the catalog list.
+                    Control how movies are ordered in the catalog list.
                   </p>
                 </div>
 
                 <div className="divide-y divide-dark-border/60 border-t border-dark-border/60">
-                  <div className="flex items-start justify-between py-3.5 gap-4">
-                    <div className="space-y-0.5">
-                      <span className="font-medium text-gray-200">Display Ratings Data</span>
-                      <p className="text-gray-400 text-[11px] leading-relaxed">
-                        Fetch and display Rotten Tomatoes and IMDb badges on movie cards. When disabled, no ratings requests are sent.
-                      </p>
-                    </div>
-                    <Toggle
-                      checked={draftShowRatings}
-                      onChange={setDraftShowRatings}
-                      id="toggle-show-ratings"
-                    />
-                  </div>
-
                   <div className="flex items-start justify-between py-3.5 gap-4">
                     <div className="space-y-0.5">
                       <span className="font-medium text-gray-200">
@@ -618,7 +613,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
 
             {activeTab === "integrations" && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -643,6 +638,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       A free MDBList API key adds IMDb and Rotten Tomatoes scores to each movie, plus a hover detail card with genres, descriptions, and ratings.
                     </p>
                   </div>
+                </div>
+
+                {/* Display Ratings Toggle */}
+                <div className="flex items-start justify-between py-2 border-y border-dark-border/60 gap-4">
+                  <div className="space-y-0.5">
+                    <span className="font-medium text-gray-200">Display Ratings Data</span>
+                    <p className="text-gray-400 text-[11px] leading-relaxed">
+                      {hasDraftKey
+                        ? "Fetch and display Rotten Tomatoes and IMDb badges on movie cards. When disabled, no ratings requests are sent."
+                        : "Add an API key below to enable ratings on movie cards."}
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={hasDraftKey && draftShowRatings}
+                    disabled={!hasDraftKey}
+                    onChange={setDraftShowRatings}
+                    id="toggle-show-ratings"
+                  />
                 </div>
 
                 {/* Contextual Movie Card Preview */}
@@ -672,8 +685,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             🍿 96%
                           </span>
                           <span className="text-gray-600">|</span>
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                            ★ 8.3
+                          <span className="inline-flex items-center space-x-1">
+                            <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400 flex-shrink-0" />
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                              8.3
+                            </span>
                           </span>
                         </span>
                       </div>
@@ -699,7 +715,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Quick 3-step setup guide */}
-                <div className="bg-dark-surface/40 border border-dark-border/60 rounded-lg p-3 space-y-2">
+                <div className="bg-dark-surface/40 border border-dark-border/60 rounded-lg p-2.5 space-y-1.5">
                   <div className="text-[11px] font-semibold text-gray-200">
                     How to get your free key (~30 seconds)
                   </div>
@@ -726,7 +742,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </ol>
                 </div>
 
-                <div className="space-y-2.5 bg-dark-surface/50 border border-dark-border/60 rounded-lg p-3.5">
+                <div className="space-y-2 bg-dark-surface/50 border border-dark-border/60 rounded-lg p-3">
                   <div className="flex items-center justify-between">
                     <label htmlFor="settings-mdblist-key" className="font-medium text-gray-200">
                       API Key
@@ -750,7 +766,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type={showKey ? "text" : "password"}
                         value={inputKey}
                         onChange={(e) => {
-                          setInputKey(e.target.value);
+                          const nextVal = e.target.value;
+                          if (!inputKey.trim() && nextVal.trim()) {
+                            setDraftShowRatings(true);
+                          }
+                          setInputKey(nextVal);
                           setVerifyStatus(null);
                         }}
                         aria-label="MDBList API Key"
@@ -794,27 +814,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     )}
                   </div>
 
+                  {verifyStatus && (
+                    <div
+                      ref={verifyStatusRef}
+                      role="status"
+                      className={`text-xs p-2 rounded-lg flex items-center space-x-2 border transition ${
+                        verifyStatus.valid
+                          ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/40"
+                          : "bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800/40"
+                      }`}
+                    >
+                      {verifyStatus.valid ? (
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+                      )}
+                      <span className="leading-snug">{verifyStatus.message}</span>
+                    </div>
+                  )}
+
                   <p className="text-[10px] text-gray-500 leading-normal">
                     Stored locally in your browser and sent only to api.mdblist.com. Metadata fetched via your key is provided by MDBList.
                   </p>
                 </div>
-
-                {verifyStatus && (
-                  <div
-                    className={`text-xs p-2.5 rounded-lg flex items-center space-x-2 border transition ${
-                      verifyStatus.valid
-                        ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/40"
-                        : "bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800/40"
-                    }`}
-                  >
-                    {verifyStatus.valid ? (
-                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
-                    )}
-                    <span className="leading-snug">{verifyStatus.message}</span>
-                  </div>
-                )}
               </div>
             )}
 
@@ -828,189 +850,119 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  {/* 1. Reset Watched */}
-                  <div className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5">
-                    <div>
-                      <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
-                        <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Watched Movies</span>
-                      </div>
-                      <p className="text-[11px] text-gray-400 leading-snug">
-                        Clear all movies marked as seen.
-                      </p>
-                    </div>
-
-                    {confirmingReset === "seen" ? (
-                      <div className="flex items-center space-x-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={isResetting}
-                          onClick={() => handleResetMovieHistory(UserMovieStatus.SEEN)}
-                          className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
-                        >
-                          {isResetting ? "Resetting..." : "Confirm"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingReset(null)}
-                          className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingReset("seen")}
-                        className="w-full bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-blue-500/40 text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition"
+                  {[
+                    {
+                      id: "seen" as const,
+                      title: "Watched Movies",
+                      description: "Clear all movies marked as seen.",
+                      buttonLabel: "Reset Watched",
+                      Icon: Film,
+                      iconColor: "text-blue-600 dark:text-blue-400",
+                      hoverBorder: "hover:border-blue-500/40",
+                      disabled: isResetting,
+                      loading: isResetting,
+                      showSpinner: false,
+                      onConfirm: () => handleResetMovieHistory(UserMovieStatus.SEEN),
+                    },
+                    {
+                      id: "wont_watch" as const,
+                      title: "Won't Watch",
+                      description: "Clear all movies marked won't watch.",
+                      buttonLabel: "Reset Won't Watch",
+                      Icon: Ban,
+                      iconColor: "text-amber-600 dark:text-amber-400",
+                      hoverBorder: "hover:border-amber-500/40",
+                      disabled: isResetting,
+                      loading: isResetting,
+                      showSpinner: false,
+                      onConfirm: () => handleResetMovieHistory(UserMovieStatus.WONT_WATCH),
+                    },
+                    {
+                      id: "showtimes" as const,
+                      title: "Showtimes Cache",
+                      description: "Clear all cached AMC schedules.",
+                      buttonLabel: "Reset Showtimes",
+                      Icon: Calendar,
+                      iconColor: "text-blue-600 dark:text-blue-400",
+                      hoverBorder: "hover:border-blue-500/40",
+                      disabled: clearingTarget !== null,
+                      loading: clearingTarget === "showtimes",
+                      showSpinner: true,
+                      onConfirm: () => {
+                        setConfirmingReset(null);
+                        handleClearCache("showtimes");
+                      },
+                    },
+                    {
+                      id: "metadata" as const,
+                      title: "Ratings Cache",
+                      description: "Clear cached RT & IMDb scores.",
+                      buttonLabel: "Reset Ratings",
+                      Icon: Sparkles,
+                      iconColor: "text-purple-600 dark:text-purple-400",
+                      hoverBorder: "hover:border-purple-500/40",
+                      disabled: clearingTarget !== null,
+                      loading: clearingTarget === "metadata",
+                      showSpinner: true,
+                      onConfirm: () => {
+                        setConfirmingReset(null);
+                        handleClearCache("metadata");
+                      },
+                    },
+                  ].map((card) => {
+                    const CardIcon = card.Icon;
+                    const isConfirming = confirmingReset === card.id;
+                    return (
+                      <div
+                        key={card.id}
+                        className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5"
                       >
-                        <RotateCcw className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                        <span>Reset Watched</span>
-                      </button>
-                    )}
-                  </div>
+                        <div>
+                          <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
+                            <CardIcon className={`w-3.5 h-3.5 ${card.iconColor}`} />
+                            <span>{card.title}</span>
+                          </div>
+                          <p className="text-[11px] text-gray-400 leading-snug">
+                            {card.description}
+                          </p>
+                        </div>
 
-                  {/* 2. Reset Won't Watch */}
-                  <div className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5">
-                    <div>
-                      <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
-                        <Ban className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Won't Watch</span>
-                      </div>
-                      <p className="text-[11px] text-gray-400 leading-snug">
-                        Clear all movies marked won't watch.
-                      </p>
-                    </div>
-
-                    {confirmingReset === "wont_watch" ? (
-                      <div className="flex items-center space-x-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={isResetting}
-                          onClick={() => handleResetMovieHistory(UserMovieStatus.WONT_WATCH)}
-                          className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
-                        >
-                          {isResetting ? "Resetting..." : "Confirm"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingReset(null)}
-                          className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingReset("wont_watch")}
-                        className="w-full bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-amber-500/40 text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition"
-                      >
-                        <RotateCcw className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                        <span>Reset Won't Watch</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 3. Reset Showtimes Cache */}
-                  <div className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5">
-                    <div>
-                      <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
-                        <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Showtimes Cache</span>
-                      </div>
-                      <p className="text-[11px] text-gray-400 leading-snug">
-                        Clear all cached AMC schedules.
-                      </p>
-                    </div>
-
-                    {confirmingReset === "showtimes" ? (
-                      <div className="flex items-center space-x-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={clearingTarget !== null}
-                          onClick={() => {
-                            setConfirmingReset(null);
-                            handleClearCache("showtimes");
-                          }}
-                          className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
-                        >
-                          {clearingTarget === "showtimes" ? "Resetting..." : "Confirm"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingReset(null)}
-                          className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={clearingTarget !== null}
-                        onClick={() => setConfirmingReset("showtimes")}
-                        className="w-full bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-blue-500/40 text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition disabled:opacity-50"
-                      >
-                        {clearingTarget === "showtimes" ? (
-                          <Loader2 className="w-3 h-3 animate-spin text-blue-600 dark:text-blue-400" />
+                        {isConfirming ? (
+                          <div className="flex items-center space-x-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={card.disabled}
+                              onClick={card.onConfirm}
+                              className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
+                            >
+                              {card.loading ? "Resetting..." : "Confirm"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingReset(null)}
+                              className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
+                            >
+                              Cancel
+                            </button>
+                          </div>
                         ) : (
-                          <RotateCcw className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                          <button
+                            type="button"
+                            disabled={card.disabled}
+                            onClick={() => setConfirmingReset(card.id)}
+                            className={`w-full bg-dark-bg hover:bg-dark-hover border border-dark-border ${card.hoverBorder} text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition disabled:opacity-50`}
+                          >
+                            {card.showSpinner && card.loading ? (
+                              <Loader2 className={`w-3 h-3 animate-spin ${card.iconColor}`} />
+                            ) : (
+                              <RotateCcw className={`w-3 h-3 ${card.iconColor}`} />
+                            )}
+                            <span>{card.buttonLabel}</span>
+                          </button>
                         )}
-                        <span>Reset Showtimes</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 4. Reset Ratings Cache */}
-                  <div className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5">
-                    <div>
-                      <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
-                        <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                        <span>Ratings Cache</span>
                       </div>
-                      <p className="text-[11px] text-gray-400 leading-snug">
-                        Clear cached RT &amp; IMDb scores.
-                      </p>
-                    </div>
-
-                    {confirmingReset === "metadata" ? (
-                      <div className="flex items-center space-x-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={clearingTarget !== null}
-                          onClick={() => {
-                            setConfirmingReset(null);
-                            handleClearCache("metadata");
-                          }}
-                          className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
-                        >
-                          {clearingTarget === "metadata" ? "Resetting..." : "Confirm"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingReset(null)}
-                          className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={clearingTarget !== null}
-                        onClick={() => setConfirmingReset("metadata")}
-                        className="w-full bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-purple-500/40 text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition disabled:opacity-50"
-                      >
-                        {clearingTarget === "metadata" ? (
-                          <Loader2 className="w-3 h-3 animate-spin text-purple-600 dark:text-purple-400" />
-                        ) : (
-                          <RotateCcw className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                        )}
-                        <span>Reset Ratings</span>
-                      </button>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 {(resetFeedback || clearFeedback) && (

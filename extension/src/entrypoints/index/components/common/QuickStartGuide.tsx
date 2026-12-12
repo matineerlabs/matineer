@@ -88,10 +88,14 @@ const QuickStartSteps: React.FC = () => (
 );
 
 interface QuickStartCardProps {
+  selectedTheaterId?: string;
   onDismiss?: () => void;
 }
 
-export const QuickStartCard: React.FC<QuickStartCardProps> = ({ onDismiss }) => (
+export const QuickStartCard: React.FC<QuickStartCardProps> = ({
+  selectedTheaterId,
+  onDismiss,
+}) => (
   <div className="bg-dark-card border border-dark-border rounded-lg p-6 sm:p-8 my-4 shadow-sm max-w-2xl mx-auto space-y-5">
     <div className="flex items-start justify-between gap-4">
       <div className="flex items-center gap-3">
@@ -101,7 +105,15 @@ export const QuickStartCard: React.FC<QuickStartCardProps> = ({ onDismiss }) => 
         <div>
           <h3 className="text-base font-bold text-gray-100">Welcome to Matineer!</h3>
           <p className="text-xs text-gray-400">
-            Choose a date under <strong className="text-gray-200">Date Selection</strong> on the left to load showtimes.
+            {selectedTheaterId ? (
+              <>
+                Choose a date under <strong className="text-gray-200">Date Selection</strong> on the left to load showtimes.
+              </>
+            ) : (
+              <>
+                Click <strong className="text-gray-200">Select AMC Theater</strong> on the left to choose your theater.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -120,7 +132,7 @@ export const QuickStartCard: React.FC<QuickStartCardProps> = ({ onDismiss }) => 
 
     <div className="pt-3 border-t border-dashed border-dark-border/80 space-y-1">
       <p className="text-[11px] text-gray-400 text-center">
-        Pick a date on the left to get started, or <FullGuideLink /> for ratings setup and more tips.
+        {selectedTheaterId ? "Pick a date on the left to get started" : "Pick a theater on the left to get started"}, or <FullGuideLink /> for ratings setup and more tips.
       </p>
       <p className="text-[11px] text-gray-400 text-center">
         Questions or feedback? Reach out via <FeedbackLinks />.

@@ -47,6 +47,7 @@ describe("shared/types/breaks", () => {
     expect(resolveBreakDuration("Lunch", "30m")).toEqual([25, 45]);
     expect(resolveBreakDuration("Lunch", "45m")).toEqual([35, 60]);
     expect(resolveBreakDuration("Lunch", "90m")).toEqual([75, 110]);
+    expect(resolveBreakDuration("Intermission", "15m")).toEqual([10, 25]);
     expect(resolveBreakDuration("Intermission", "30m")).toEqual([20, 40]);
     expect(resolveBreakDuration("Intermission", "1h")).toEqual([50, 90]);
     expect(resolveBreakDuration("Intermission", "2h")).toEqual([105, 150]);

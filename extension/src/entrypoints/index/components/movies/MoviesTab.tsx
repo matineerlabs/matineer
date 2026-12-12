@@ -313,6 +313,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       : 0;
   }, [renderedProgress?.current, renderedProgress?.total]);
 
+  if (showQuickStart && (!selectedTheaterId || !selectedDate)) {
+    return (
+      <QuickStartCard
+        selectedTheaterId={selectedTheaterId}
+        onDismiss={onDismissQuickStart}
+      />
+    );
+  }
+
   if (!selectedTheaterId) {
     return (
       <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
@@ -334,9 +343,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   }
 
   if (!selectedDate) {
-    if (showQuickStart) {
-      return <QuickStartCard onDismiss={onDismissQuickStart} />;
-    }
     return (
       <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
         <Calendar className="w-12 h-12 text-brand-blue mx-auto opacity-70" />

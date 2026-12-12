@@ -177,7 +177,6 @@ export function useShowtimes(
         setLoadError(null);
         return;
       }
-      const keyToUse = keyOverride !== undefined ? keyOverride : mdblistApiKeyRef.current;
 
       // Abort previous showtimes fetch if in-flight
       if (abortControllerRef.current) {

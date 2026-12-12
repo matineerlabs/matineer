@@ -69,7 +69,6 @@ const AppContent: React.FC = () => {
     isScheduleSaved,
     handleToggleSaveSchedule,
     handleRemoveSavedSchedule,
-    handleClearPastSchedules,
   } = useSavedSchedules();
 
   // Remote status & version gate
@@ -161,7 +160,7 @@ const AppContent: React.FC = () => {
         setIsTheaterModalOpen(false);
         setShowQuickStart(false);
       } else {
-        setIsTheaterModalOpen(true);
+        setIsTheaterModalOpen(false);
         setShowQuickStart(!quickStartSeen);
       }
     });
@@ -645,8 +644,12 @@ const AppContent: React.FC = () => {
             isKeyInvalid={mdblistKeyInvalid}
             onKeyVerified={(verifiedKey) => {
               if (verifiedKey === settings.mdblistApiKey.trim()) {
+                const shouldRetry = mdblistKeyInvalid || Boolean(metadataError);
                 setKeyInvalidState(false);
                 dismissMetadataError();
+                if (shouldRetry) {
+                  handleRetryMetadata();
+                }
               }
             }}
             onHistoryReset={handleHistoryReset}
@@ -667,7 +670,6 @@ const AppContent: React.FC = () => {
             savedSchedules={savedSchedules}
             todayStr={todayStr}
             onRemoveSchedule={handleRemoveSavedSchedule}
-            onClearPastSchedules={() => handleClearPastSchedules(todayStr)}
             onOpenInPlanner={handleOpenSavedInPlanner}
             onBrowseSchedules={() => {
               setIsSavedModalOpen(false);

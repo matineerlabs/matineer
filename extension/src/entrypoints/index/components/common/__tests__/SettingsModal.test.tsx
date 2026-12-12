@@ -67,7 +67,6 @@ describe("SettingsModal", () => {
       displayTab.click();
     });
     expect(container?.textContent).toContain("Browsing & Display");
-    expect(container?.textContent).toContain("Display Ratings Data");
     expect(container?.textContent).toContain("Rank Non-A-List Movies Last");
 
     // Switch to Integrations
@@ -76,6 +75,7 @@ describe("SettingsModal", () => {
       integrationsTab.click();
     });
     expect(container?.textContent).toContain("MDBList API Key");
+    expect(container?.textContent).toContain("Display Ratings Data");
     expect(container?.textContent).toContain("Not configured");
 
     // Switch to Data & Reset
@@ -237,5 +237,32 @@ describe("SettingsModal", () => {
     });
 
     expect(container?.textContent).toContain("Invalid key");
+  });
+
+  it("disables Display Ratings Data when key is empty and auto-enables it when a key is entered", () => {
+    act(() => {
+      root!.render(
+        <SettingsProvider
+          initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "", showRatings: false }}
+        >
+          <SettingsModal isOpen={true} initialTab="integrations" onClose={vi.fn()} />
+        </SettingsProvider>
+      );
+    });
+
+    const toggle = container?.querySelector("#toggle-show-ratings") as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    const input = container?.querySelector('input[aria-label="MDBList API Key"]') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, "new-key");
+    act(() => {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
   });
 });

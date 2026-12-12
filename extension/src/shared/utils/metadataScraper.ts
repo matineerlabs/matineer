@@ -25,6 +25,15 @@ export class MdblistApiError extends Error {
 }
 
 function throwIfMdblistApiError(res: Response, data?: any): void {
+  const errText =
+    typeof data?.error === 'string'
+      ? data.error
+      : typeof data?.message === 'string' && !res.ok
+      ? data.message
+      : '';
+  if (errText && /limit|quota|too many/i.test(errText)) {
+    throw new MdblistApiError('rate_limited', errText, res.status);
+  }
   if (res.status === 401 || res.status === 403) {
     const msg =
       (typeof data?.error === 'string' && data.error) ||
@@ -39,19 +48,8 @@ function throwIfMdblistApiError(res: Response, data?: any): void {
       'MDBList daily request limit reached.';
     throw new MdblistApiError('rate_limited', msg, res.status);
   }
-  const errText =
-    typeof data?.error === 'string'
-      ? data.error
-      : typeof data?.message === 'string' && !res.ok
-      ? data.message
-      : '';
-  if (errText) {
-    if (/limit|quota|too many/i.test(errText)) {
-      throw new MdblistApiError('rate_limited', errText, res.status);
-    }
-    if (/invalid.*key|api\s*key|unauthorized/i.test(errText)) {
-      throw new MdblistApiError('invalid_key', errText, res.status);
-    }
+  if (errText && /invalid.*key|api\s*key|unauthorized/i.test(errText)) {
+    throw new MdblistApiError('invalid_key', errText, res.status);
   }
 }
 

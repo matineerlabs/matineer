@@ -59,10 +59,10 @@ export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
     windowStart: 0,
     windowEnd: 1800,
     defaultSize: "1h",
-    sizes: ["30m", "45m", "1h", "2h", "3h"],
+    sizes: ["15m", "30m", "1h", "2h", "3h"],
     sizeRanges: {
+      "15m": [10, 25],
       "30m": [20, 40],
-      "45m": [35, 60],
       "1h": [50, 90],
       "2h": [105, 150],
       "3h": [165, 210],

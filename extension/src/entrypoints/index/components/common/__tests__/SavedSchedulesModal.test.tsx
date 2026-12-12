@@ -93,7 +93,6 @@ describe('SavedSchedulesModal', () => {
           savedSchedules={[]}
           todayStr="2026-11-28"
           onRemoveSchedule={vi.fn()}
-          onClearPastSchedules={vi.fn()}
         />
       );
     });
@@ -117,7 +116,6 @@ describe('SavedSchedulesModal', () => {
           savedSchedules={items}
           todayStr="2026-11-28"
           onRemoveSchedule={vi.fn()}
-          onClearPastSchedules={vi.fn()}
         />
       );
     });
@@ -149,12 +147,10 @@ describe('SavedSchedulesModal', () => {
     expect(container!.textContent).toContain('AMC Lincoln Square');
   });
 
-  it('separates past itineraries into a collapsed section and supports expand, remove, and clear past', () => {
+  it('renders schedules without an upcoming pill or past section and requires two-step confirmation to remove', () => {
     const onRemove = vi.fn();
-    const onClearPast = vi.fn();
     const items: SavedSchedule[] = [
-      makeSavedSchedule('past-1', 'amc-empire', 'AMC Empire 25', '2026-11-25', 780, '1:00 PM'),
-      makeSavedSchedule('upcoming-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM'),
+      makeSavedSchedule('sched-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM'),
     ];
 
     act(() => {
@@ -165,31 +161,19 @@ describe('SavedSchedulesModal', () => {
           savedSchedules={items}
           todayStr="2026-11-28"
           onRemoveSchedule={onRemove}
-          onClearPastSchedules={onClearPast}
         />
       );
     });
 
-    expect(container!.textContent).toContain('1 upcoming');
-    expect(container!.textContent).toContain('Past Itineraries (1)');
-    expect(container!.textContent).toContain('Movie upcoming-1');
-    // Past item is collapsed initially
-    expect(container!.textContent).not.toContain('Movie past-1');
+    expect(container!.textContent).not.toContain('upcoming');
+    expect(container!.textContent).not.toContain('Past Itineraries');
+    expect(container!.textContent).toContain('Movie sched-1');
 
-    // Expand past itineraries
-    const expandBtn = Array.from(container!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Past Itineraries (1)')
-    );
-    act(() => {
-      expandBtn!.click();
-    });
-    expect(container!.textContent).toContain('Movie past-1');
-
-    // Remove upcoming schedule requires two-step confirmation
+    // Remove schedule requires two-step confirmation
     const removeButtons = Array.from(container!.querySelectorAll('button')).filter(
       (b) => b.getAttribute('aria-label') === 'Remove saved schedule'
     );
-    expect(removeButtons.length).toBe(2);
+    expect(removeButtons.length).toBe(1);
     act(() => {
       removeButtons[0]!.click();
     });
@@ -202,25 +186,7 @@ describe('SavedSchedulesModal', () => {
     act(() => {
       confirmRemoveBtn!.click();
     });
-    expect(onRemove).toHaveBeenCalledWith('upcoming-1');
-
-    // Clear past schedules requires two-step confirmation
-    const clearPastBtn = Array.from(container!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Clear Past')
-    );
-    act(() => {
-      clearPastBtn!.click();
-    });
-    expect(onClearPast).not.toHaveBeenCalled();
-
-    const confirmBtn = Array.from(container!.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === 'Confirm'
-    );
-    expect(confirmBtn).toBeDefined();
-    act(() => {
-      confirmBtn!.click();
-    });
-    expect(onClearPast).toHaveBeenCalledTimes(1);
+    expect(onRemove).toHaveBeenCalledWith('sched-1');
   });
 
   it('shows saved-ago label, Open in planner per subgroup for upcoming only, and guards Escape when booking menu is open', () => {
@@ -243,7 +209,6 @@ describe('SavedSchedulesModal', () => {
           savedSchedules={[pastItem, upcomingItem1, upcomingItem2]}
           todayStr="2026-11-28"
           onRemoveSchedule={vi.fn()}
-          onClearPastSchedules={vi.fn()}
           onOpenInPlanner={onOpenInPlanner}
         />
       );
