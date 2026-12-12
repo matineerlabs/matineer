@@ -101,10 +101,12 @@ describe('SavedSchedulesModal', () => {
     expect(container!.textContent).toContain('No saved schedules yet');
   });
 
-  it('groups by date by default and toggles to group by theater', () => {
+  it('groups by date -> theater and toggles to theater -> date with consecutive same-theater cards', () => {
     const items: SavedSchedule[] = [
-      makeSavedSchedule('s1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM'),
-      makeSavedSchedule('s2', 'amc-lincoln', 'AMC Lincoln Square', '2026-11-29', 840, '2:00 PM'),
+      makeSavedSchedule('s1', 'amc-west', 'AMC Westminster Promenade 24', '2026-11-28', 780, '1:00 PM'),
+      makeSavedSchedule('s2', 'amc-empire', 'AMC Empire 25', '2026-11-28', 810, '1:30 PM'),
+      makeSavedSchedule('s3', 'amc-west', 'AMC Westminster Promenade 24', '2026-11-28', 900, '3:00 PM'),
+      makeSavedSchedule('s4', 'amc-lincoln', 'AMC Lincoln Square', '2026-11-29', 840, '2:00 PM'),
     ];
 
     act(() => {
@@ -120,11 +122,17 @@ describe('SavedSchedulesModal', () => {
       );
     });
 
-    // By Date shows Today / Tomorrow section headers and theater context badges
+    // By Date shows Today / Tomorrow section headers and untruncated theater subheaders
     expect(container!.textContent).toContain('Today');
     expect(container!.textContent).toContain('Tomorrow');
+    expect(container!.textContent).toContain('AMC Westminster Promenade 24');
     expect(container!.textContent).toContain('AMC Empire 25');
     expect(container!.textContent).toContain('AMC Lincoln Square');
+
+    // Same-theater schedules are grouped consecutively under one theater subheader (AMC Empire 25 sorts before AMC Westminster Promenade 24)
+    const text = container!.textContent || '';
+    expect(text.indexOf('Movie s2')).toBeLessThan(text.indexOf('Movie s1'));
+    expect(text.indexOf('Movie s1')).toBeLessThan(text.indexOf('Movie s3'));
 
     const byTheaterBtn = Array.from(container!.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('By Theater')
@@ -136,6 +144,7 @@ describe('SavedSchedulesModal', () => {
     });
 
     expect(byTheaterBtn!.getAttribute('aria-pressed')).toBe('true');
+    expect(container!.textContent).toContain('AMC Westminster Promenade 24');
     expect(container!.textContent).toContain('AMC Empire 25');
     expect(container!.textContent).toContain('AMC Lincoln Square');
   });
@@ -214,13 +223,14 @@ describe('SavedSchedulesModal', () => {
     expect(onClearPast).toHaveBeenCalledTimes(1);
   });
 
-  it('shows saved-ago label, Load in Planner for upcoming only, and guards Escape when booking menu is open', () => {
+  it('shows saved-ago label, Open in planner per subgroup for upcoming only, and guards Escape when booking menu is open', () => {
     const onClose = vi.fn();
     const onOpenInPlanner = vi.fn();
     const pastItem = makeSavedSchedule('past-1', 'amc-empire', 'AMC Empire 25', '2026-11-25', 780, '1:00 PM');
-    const upcomingItem = makeSavedSchedule('upcoming-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM');
-    upcomingItem.saved_at = Date.now() - 2 * 24 * 60 * 60 * 1000;
-    upcomingItem.schedule.timeline_items[0]!.showing!.booking_urls = [
+    const upcomingItem1 = makeSavedSchedule('upcoming-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM');
+    const upcomingItem2 = makeSavedSchedule('upcoming-2', 'amc-empire', 'AMC Empire 25', '2026-11-28', 900, '3:00 PM');
+    upcomingItem1.saved_at = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    upcomingItem1.schedule.timeline_items[0]!.showing!.booking_urls = [
       'https://example.com/a1',
       'https://example.com/a2',
     ];
@@ -230,7 +240,7 @@ describe('SavedSchedulesModal', () => {
         <SavedSchedulesModal
           isOpen={true}
           onClose={onClose}
-          savedSchedules={[pastItem, upcomingItem]}
+          savedSchedules={[pastItem, upcomingItem1, upcomingItem2]}
           todayStr="2026-11-28"
           onRemoveSchedule={vi.fn()}
           onClearPastSchedules={vi.fn()}
@@ -242,9 +252,9 @@ describe('SavedSchedulesModal', () => {
     expect(container!.textContent).toContain('Saved 2d ago');
     expect(container!.textContent).toContain('Select Seats (2)');
 
-    // Load in Planner is rendered for upcoming schedule
-    const openBtns = Array.from(container!.querySelectorAll('button')).filter(
-      (b) => b.getAttribute('aria-label') === 'Load in Planner'
+    // Open in planner is rendered once per upcoming subgroup
+    const openBtns = Array.from(container!.querySelectorAll('button')).filter((b) =>
+      b.textContent?.includes('Open in planner')
     );
     expect(openBtns).toHaveLength(1);
     act(() => {

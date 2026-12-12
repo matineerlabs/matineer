@@ -1,7 +1,7 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
 import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import React, { useState } from "react";
-import { ArrowUpRight, Bookmark, Clock, Film, Pause, Sparkles, Trash2, Utensils, Zap } from "lucide-react";
+import { Bookmark, Clock, Film, Pause, Sparkles, Trash2, Utensils, Zap } from "lucide-react";
 import { Schedule } from "../../types/api";
 import { TimelineBar, getTimelineItemKey } from "./TimelineBar";
 import { AuditoriumDropdown } from "./AuditoriumDropdown";
@@ -10,22 +10,18 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 interface ScheduleCardProps {
   schedule: Schedule;
   rank?: number;
-  contextBadge?: string;
   savedAtLabel?: string | null;
   isSaved?: boolean;
   onToggleSave?: () => void;
-  onOpenInPlanner?: () => void;
   onRemove?: () => void;
 }
 
 export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   schedule,
   rank,
-  contextBadge,
   savedAtLabel,
   isSaved = false,
   onToggleSave,
-  onOpenInPlanner,
   onRemove,
 }) => {
   const [openBookingDropdownIdx, setOpenBookingDropdownIdx] = useState<number | null>(null);
@@ -49,7 +45,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   const startWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "start");
   const endWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "end");
   const omittedBreakRels = relaxations.filter((r) => r.type === "break_omitted");
-  const hasActions = Boolean(onToggleSave || onOpenInPlanner || onRemove);
+  const hasActions = Boolean(onToggleSave || onRemove);
 
   return (
     <div
@@ -69,14 +65,6 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               } font-black text-xs px-2.5 py-0.5 rounded shadow flex-shrink-0`}
             >
               #{rank}
-            </span>
-          )}
-          {contextBadge && (
-            <span
-              title={contextBadge}
-              className="bg-dark-surface text-gray-200 border border-dark-border font-bold text-xs px-2.5 py-0.5 rounded shadow-sm truncate max-w-[200px]"
-            >
-              {contextBadge}
             </span>
           )}
           <div className="flex items-baseline space-x-2">
@@ -146,18 +134,6 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                     }`}
                   />
                   <span>{isSaved ? "Saved" : "Save"}</span>
-                </button>
-              )}
-
-              {onOpenInPlanner && (
-                <button
-                  type="button"
-                  onClick={onOpenInPlanner}
-                  aria-label="Load in Planner"
-                  title="Load this theater and date in the planner"
-                  className="p-1.5 rounded-md bg-dark-bg hover:bg-dark-hover border border-dark-border hover:border-blue-500/60 text-gray-200 hover:text-blue-700 dark:hover:text-blue-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               )}
 

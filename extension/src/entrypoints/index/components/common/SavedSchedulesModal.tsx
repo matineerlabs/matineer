@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   Bookmark,
   Calendar,
   ChevronDown,
@@ -25,10 +26,19 @@ export interface SavedSchedulesModalProps {
 
 type GroupByMode = "date" | "theater";
 
+interface ScheduleSubgroup {
+  key: string;
+  title: string;
+  theaterId: string;
+  dateStr: string;
+  items: SavedSchedule[];
+}
+
 interface ScheduleGroup {
   key: string;
   title: string;
-  items: SavedSchedule[];
+  count: number;
+  subgroups: ScheduleSubgroup[];
 }
 
 function parseLocalDate(dateStr: string): Date | null {
@@ -82,7 +92,10 @@ function groupSchedules(
   todayStr: string,
   isPast: boolean
 ): ScheduleGroup[] {
-  const map = new Map<string, ScheduleGroup>();
+  const map = new Map<
+    string,
+    { key: string; title: string; count: number; subMap: Map<string, ScheduleSubgroup> }
+  >();
 
   for (const item of items) {
     const key = groupBy === "date" ? item.date_str : item.theater_id;
@@ -91,40 +104,59 @@ function groupSchedules(
         ? formatSavedDateLabel(item.date_str, todayStr)
         : item.theater_name || item.theater_id;
 
+    const subKey = groupBy === "date" ? item.theater_id : item.date_str;
+    const subTitle =
+      groupBy === "date"
+        ? item.theater_name || item.theater_id
+        : formatSavedDateShort(item.date_str, todayStr);
+
     let group = map.get(key);
     if (!group) {
-      group = { key, title, items: [] };
+      group = { key, title, count: 0, subMap: new Map() };
       map.set(key, group);
     }
-    group.items.push(item);
+    group.count += 1;
+
+    let subgroup = group.subMap.get(subKey);
+    if (!subgroup) {
+      subgroup = {
+        key: subKey,
+        title: subTitle,
+        theaterId: item.theater_id,
+        dateStr: item.date_str,
+        items: [],
+      };
+      group.subMap.set(subKey, subgroup);
+    }
+    subgroup.items.push(item);
   }
 
-  const groups = Array.from(map.values());
+  const groups: ScheduleGroup[] = Array.from(map.values()).map((g) => {
+    const subgroups = Array.from(g.subMap.values());
+    if (groupBy === "date") {
+      subgroups.sort((a, b) => a.title.localeCompare(b.title));
+    } else {
+      subgroups.sort((a, b) =>
+        isPast ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)
+      );
+    }
+    for (const sg of subgroups) {
+      sg.items.sort((a, b) => a.schedule.start_min - b.schedule.start_min);
+    }
+    return {
+      key: g.key,
+      title: g.title,
+      count: g.count,
+      subgroups,
+    };
+  });
 
   if (groupBy === "date") {
     groups.sort((a, b) =>
       isPast ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)
     );
-    for (const g of groups) {
-      g.items.sort((a, b) => {
-        if (a.schedule.start_min !== b.schedule.start_min) {
-          return a.schedule.start_min - b.schedule.start_min;
-        }
-        return (a.theater_name || "").localeCompare(b.theater_name || "");
-      });
-    }
   } else {
     groups.sort((a, b) => a.title.localeCompare(b.title));
-    for (const g of groups) {
-      g.items.sort((a, b) => {
-        if (a.date_str !== b.date_str) {
-          return isPast
-            ? b.date_str.localeCompare(a.date_str)
-            : a.date_str.localeCompare(b.date_str);
-        }
-        return a.schedule.start_min - b.schedule.start_min;
-      });
-    }
   }
 
   return groups;
@@ -246,41 +278,63 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
 
   const renderGroupList = (groups: ScheduleGroup[]) =>
     groups.map((group) => (
-      <section key={group.key} className="space-y-3">
-        <div className="flex items-center justify-between border-b border-dark-border/70 pb-1.5">
-          <div className="flex items-center space-x-2 text-xs font-bold text-gray-200">
+      <section key={group.key} className="space-y-2.5">
+        <div className="sticky top-0 z-20 h-7 bg-dark-card flex items-center justify-between border-b border-dark-border/70">
+          <div className="flex items-center space-x-2 text-xs font-bold text-gray-200 min-w-0">
             {groupBy === "date" ? (
               <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
             ) : (
               <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
             )}
-            <h3 className="font-bold text-xs text-gray-200">{group.title}</h3>
-            <span className="bg-dark-surface border border-dark-border text-gray-300 px-1.5 py-0.5 rounded-full text-[10px] font-semibold">
-              {group.items.length}
+            <h3 className="font-bold text-xs text-gray-200 truncate">{group.title}</h3>
+            <span className="bg-dark-surface border border-dark-border text-gray-300 px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none flex-shrink-0">
+              {group.count}
             </span>
           </div>
         </div>
 
-        <div className="space-y-3">
-          {group.items.map((item) => {
-            const isUpcoming = !todayStr || item.date_str >= todayStr;
+        <div className="space-y-3.5">
+          {group.subgroups.map((subgroup) => {
+            const isUpcoming = !todayStr || subgroup.dateStr >= todayStr;
+
             return (
-              <ScheduleCard
-                key={item.id}
-                schedule={item.schedule}
-                contextBadge={
-                  groupBy === "date"
-                    ? item.theater_name || item.theater_id
-                    : formatSavedDateShort(item.date_str, todayStr)
-                }
-                savedAtLabel={formatSavedAgo(item.saved_at)}
-                onOpenInPlanner={
-                  onOpenInPlanner && isUpcoming
-                    ? () => onOpenInPlanner(item.theater_id, item.date_str)
-                    : undefined
-                }
-                onRemove={() => onRemoveSchedule(item.id)}
-              />
+              <div key={subgroup.key} className="space-y-2">
+                <div className="sticky top-7 z-10 min-h-8 py-1 bg-dark-card flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center space-x-1.5 text-xs font-semibold text-gray-300 min-w-0">
+                    {groupBy === "date" ? (
+                      <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                    ) : (
+                      <Calendar className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                    )}
+                    <h4 className="font-semibold text-xs text-gray-200 break-words">
+                      {subgroup.title}
+                    </h4>
+                  </div>
+
+                  {isUpcoming && onOpenInPlanner && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenInPlanner(subgroup.theaterId, subgroup.dateStr)}
+                      title="Switch planner to this theater and date"
+                      className="px-2 py-0.5 rounded-md bg-dark-surface hover:bg-dark-hover border border-dark-border hover:border-blue-500/60 text-[11px] font-semibold text-gray-200 hover:text-blue-600 dark:hover:text-blue-300 inline-flex items-center space-x-1 transition flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    >
+                      <span>Open in planner</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {subgroup.items.map((item) => (
+                    <ScheduleCard
+                      key={item.id}
+                      schedule={item.schedule}
+                      savedAtLabel={formatSavedAgo(item.saved_at)}
+                      onRemove={() => onRemoveSchedule(item.id)}
+                    />
+                  ))}
+                </div>
+              </div>
             );
           })}
         </div>
