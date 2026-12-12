@@ -42,6 +42,35 @@ describe('parseAmcTitle', () => {
     expect(res2.primaryQuery).toBe('The Matrix');
     expect(res2.inferredYear).toBe(2001);
     expect(res2.isReRelease).toBe(true);
+
+    const res3 = parseAmcTitle('Mars Attacks! - 30th Anniversary', 2026);
+    expect(res3.primaryQuery).toBe('Mars Attacks!');
+    expect(res3.fallbackQuery).toBeNull();
+    expect(res3.inferredYear).toBe(1996);
+    expect(res3.isReRelease).toBe(true);
+
+    const res4 = parseAmcTitle('The Holiday - 20th Anniversary', 2026);
+    expect(res4.primaryQuery).toBe('The Holiday');
+    expect(res4.fallbackQuery).toBeNull();
+    expect(res4.inferredYear).toBe(2006);
+    expect(res4.isReRelease).toBe(true);
+
+    const res5 = parseAmcTitle('Mars Attacks! - 30th Anniversary Edition', 2026);
+    expect(res5.primaryQuery).toBe('Mars Attacks!');
+    expect(res5.inferredYear).toBe(1996);
+    expect(res5.isReRelease).toBe(true);
+  });
+
+  it('strips short alphanumeric series codes and falls back on unrecognized trailing parens', () => {
+    const res1 = parseAmcTitle('Love Actually (HFS26)', 2026);
+    expect(res1.primaryQuery).toBe('Love Actually');
+    expect(res1.fallbackQuery).toBeNull();
+    expect(res1.inferredYear).toBeNull();
+    expect(res1.isReRelease).toBe(true);
+
+    const res2 = parseAmcTitle('Some Movie (VIP)', 2026);
+    expect(res2.primaryQuery).toBe('Some Movie (VIP)');
+    expect(res2.fallbackQuery).toBe('Some Movie');
   });
 
   it('extracts explicit release years in parens/brackets', () => {

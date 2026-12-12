@@ -117,6 +117,9 @@ const PAREN_TAG_REGEX =
 const TRAILING_TAG_REGEX =
   /\s*[:\-–]\s*(?:studio\s+ghibli\s+fest(?:\s+\d{4})?|fathom\s+events?|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|re-?release|live\s+q&a|q&a|fan\s+event|early\s+access|anniversary|extended\s+cut|director'?s\s+cut|encore|bonus\s+content|an?\s+imax\s+experience|imax|dolby|reald\s*3d|3d|laser|xl|prime|\d{4})\s*$/gi;
 
+// Short alphanumeric theater/series codes in parens/brackets, e.g. (HFS26), (AMC25), [FATHOM26]
+const SERIES_CODE_PAREN_REGEX = /[\(\[]\s*[A-Za-z]{2,6}\d{2,4}\s*[\)\]]/g;
+
 export function parseAmcTitle(
   rawTitle: string,
   showingYear?: number,
@@ -156,6 +159,7 @@ export function parseAmcTitle(
   // Re-release / classic indicators
   if (
     RE_RELEASE_INDICATOR_REGEX.test(rawTitle) ||
+    new RegExp(SERIES_CODE_PAREN_REGEX.source).test(rawTitle) ||
     (promoProgram && RE_RELEASE_INDICATOR_REGEX.test(promoProgram))
   ) {
     isReRelease = true;
@@ -173,11 +177,20 @@ export function parseAmcTitle(
   // Strip parenthetical/bracketed format & event tags
   cleaned = cleaned.replace(PAREN_TAG_REGEX, ' ').trim();
 
-  // Strip anniversary pattern outside parens if still present
-  cleaned = cleaned.replace(/\b\d{1,3}\s*(?:st|nd|rd|th)\s+anniv(?:ersary)?\b/gi, ' ').trim();
+  // Strip short alphanumeric theater/series codes (e.g. (HFS26))
+  cleaned = cleaned.replace(SERIES_CODE_PAREN_REGEX, ' ').trim();
 
-  // Strip trailing dash/colon tags
+  // Strip anniversary pattern (and optional preceding separator / trailing edition word) outside parens
+  cleaned = cleaned
+    .replace(
+      /(?:\s*[:\-–]\s*)?\b\d{1,3}\s*(?:st|nd|rd|th)\s+anniv(?:ersary)?(?:\s+(?:edition|re-?release|restoration|cut))?\b/gi,
+      ' '
+    )
+    .trim();
+
+  // Strip trailing dash/colon tags and any dangling separator left behind by stripped tags
   cleaned = cleaned.replace(TRAILING_TAG_REGEX, ' ').trim();
+  cleaned = cleaned.replace(/\s+[:\-–]+\s*$/, '').trim();
 
   // Clean empty brackets and normalize spaces
   cleaned = cleaned.replace(/[\(\[]\s*[\)\]]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -210,6 +223,17 @@ export function parseAmcTitle(
     const possessiveMatch = primaryQuery.match(/^.{2,}?(?:'s|\u2019s|s'|s\u2019)\s+(.+)$/i);
     if (possessiveMatch && possessiveMatch[1]) {
       const stripped = possessiveMatch[1].trim();
+      if (stripped.length >= 3) {
+        fallbackQuery = stripped;
+      }
+    }
+  }
+
+  if (!fallbackQuery) {
+    // Strip trailing unrecognized parenthetical/bracketed tag (e.g. "Movie (VIP)") as a safe fallback
+    const trailingParenMatch = primaryQuery.match(/^(.+?)\s*[\(\[][^)\]]+[\)\]]\s*$/);
+    if (trailingParenMatch && trailingParenMatch[1]) {
+      const stripped = trailingParenMatch[1].trim();
       if (stripped.length >= 3) {
         fallbackQuery = stripped;
       }
