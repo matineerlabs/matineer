@@ -109,7 +109,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               </div>
 
               {/* Right column: Times pills */}
-              <div className="flex-1 flex flex-wrap gap-2">
+              <div className="flex-1 grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-2">
                 {showList.map((s, idx) => {
                   const showingKey = `${fmtName}-${s.time}-${idx}`;
                   const fmtNameNorm =
@@ -147,11 +147,11 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                     return (
                       <div
                         key={showingKey}
-                        className="inline-flex items-stretch rounded border shadow-sm text-xs transition relative z-auto bg-dark-surface/50 border-dark-border/50 text-gray-500 opacity-60 cursor-not-allowed"
+                        className="flex w-full items-stretch rounded border shadow-sm text-xs transition relative z-auto bg-dark-surface/50 border-dark-border/50 text-gray-500 opacity-60 cursor-not-allowed"
                         title="Sold Out"
                       >
-                        <div className="px-2.5 py-1 font-medium flex items-center space-x-1.5 rounded-l line-through">
-                          <span>{s.time}</span>
+                        <div className="flex-1 px-2 py-1 font-medium flex items-center space-x-1.5 rounded-l line-through">
+                          <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                         </div>
                       </div>
                     );
@@ -160,7 +160,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                   return (
                     <div
                       key={showingKey}
-                      className={`inline-flex items-stretch rounded border shadow-sm text-xs transition relative ${
+                      className={`flex w-full items-stretch rounded border shadow-sm text-xs transition relative ${
                         isDropdownOpen ? "z-30" : "z-auto"
                       } ${
                         isThisPinned
@@ -170,7 +170,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                     >
                       {/* Left: Showtime or Multi-screening Dropdown */}
                       {hasMultipleScreenings ? (
-                        <div className="relative" data-screening-menu={dropdownKey}>
+                        <div className="relative flex-1 min-w-0" data-screening-menu={dropdownKey}>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -178,15 +178,12 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                               e.stopPropagation();
                               onToggleScreeningDropdown(dropdownKey);
                             }}
-                            className="px-2 py-1 hover:bg-dark-hover font-medium flex items-center space-x-1 transition group rounded-l"
+                            className="w-full h-full px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
                             title={`${urls.length} screenings available at ${s.time}. Click to select auditorium.`}
                           >
-                            <span>{s.time}</span>
-                            <span className="text-[10px] text-blue-700 dark:text-blue-400 font-bold bg-blue-100 dark:bg-blue-950/80 px-1 py-0.2 rounded border border-blue-300 dark:border-blue-800/60 leading-none">
-                              ({urls.length})
-                            </span>
+                            <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                             <ChevronDown
-                              className={`w-3 h-3 text-blue-600 dark:text-blue-400 transition-transform ${
+                              className={`w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400 transition-transform ${
                                 isDropdownOpen ? "rotate-180" : ""
                               }`}
                             />
@@ -220,16 +217,16 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                           href={s.url || urls[0] || "#"}
                           target={s.url || urls[0] ? "_blank" : undefined}
                           rel="noopener noreferrer"
-                          className="px-2.5 py-1 hover:bg-dark-hover font-medium flex items-center space-x-1.5 transition group rounded-l"
+                          className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
                           title={
                             s.url || urls[0]
                               ? `Open AMC tickets for ${s.time}`
                               : `${s.time} showtime`
                           }
                         >
-                          <span>{s.time}</span>
+                          <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                           {(s.url || urls[0]) && (
-                            <Ticket className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
+                            <Ticket className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
                           )}
                         </a>
                       )}
@@ -249,7 +246,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                               onSelectAnchor(movie, fmtName, s);
                             }
                           }}
-                          className={`px-2 py-1 border-l transition flex items-center justify-center rounded-r group/pin ${
+                          className={`px-2 py-1 border-l shrink-0 transition flex items-center justify-center rounded-r group/pin ${
                             isThisPinned
                               ? "bg-brand-accent text-brand-text border-blue-400/50 hover:bg-rose-600 hover:text-white"
                               : "bg-dark-surface hover:bg-brand-blue/30 text-gray-400 hover:text-brand-accent border-dark-border"
