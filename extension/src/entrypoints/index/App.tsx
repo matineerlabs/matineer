@@ -20,6 +20,10 @@ import {
   setStorageItem,
   STORAGE_KEYS,
 } from "../../shared/utils/storage";
+import {
+  resolveFavoriteTheaterIds,
+  resolveTheaterId,
+} from "../../shared/utils/theaterAliases";
 
 const AppContent: React.FC = () => {
   const { settings, updateSettings } = useSettings();
@@ -152,11 +156,24 @@ const AppContent: React.FC = () => {
       getStorageItem<boolean>(STORAGE_KEYS.QUICK_START_SEEN, false),
       fetchTheaters(),
     ]).then(([savedTheaterId, savedFavorites, quickStartSeen, th]) => {
-      setTheaters(th);
-      setFavoriteTheaterIds(savedFavorites);
+      const resolvedTheaterId = resolveTheaterId(savedTheaterId);
+      const resolvedFavorites = resolveFavoriteTheaterIds(savedFavorites);
 
-      if (savedTheaterId && th.some((t) => t.id === savedTheaterId)) {
-        setTheaterId(savedTheaterId);
+      if (resolvedTheaterId && resolvedTheaterId !== savedTheaterId) {
+        setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTheaterId);
+      }
+      if (
+        resolvedFavorites.length !== savedFavorites.length ||
+        resolvedFavorites.some((id, idx) => id !== savedFavorites[idx])
+      ) {
+        setStorageItem(STORAGE_KEYS.FAVORITE_THEATERS, resolvedFavorites);
+      }
+
+      setTheaters(th);
+      setFavoriteTheaterIds(resolvedFavorites);
+
+      if (resolvedTheaterId && th.some((t) => t.id === resolvedTheaterId)) {
+        setTheaterId(resolvedTheaterId);
         setIsTheaterModalOpen(false);
         setShowQuickStart(false);
       } else {

@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -142,7 +142,127 @@ function loadExistingCatalog(outPath) {
   }
 }
 
-function buildDiffSummary(existingById, records) {
+function loadExistingAliases(aliasesPath) {
+  if (!fs.existsSync(aliasesPath)) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(aliasesPath, 'utf-8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function normalizeAddress(addr) {
+  return typeof addr === 'string' ? addr.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+}
+
+export function isSamePhysicalTheater(prev, next) {
+  if (!prev || !next || prev.state_code !== next.state_code) {
+    return false;
+  }
+
+  const prevAddr = normalizeAddress(prev.address);
+  const nextAddr = normalizeAddress(next.address);
+  if (prevAddr && nextAddr && prevAddr === nextAddr) {
+    if (!prev.postal_code || !next.postal_code || prev.postal_code === next.postal_code) {
+      return true;
+    }
+  }
+
+  const prevLat = Number(prev.latitude);
+  const prevLon = Number(prev.longitude);
+  const nextLat = Number(next.latitude);
+  const nextLon = Number(next.longitude);
+  if (
+    Number.isFinite(prevLat) &&
+    Number.isFinite(prevLon) &&
+    Number.isFinite(nextLat) &&
+    Number.isFinite(nextLon) &&
+    prev.latitude !== null &&
+    next.latitude !== null &&
+    Math.abs(prevLat - nextLat) < 0.001 &&
+    Math.abs(prevLon - nextLon) < 0.001
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function updateAliases(existingAliases, existingById, records) {
+  const nextById = new Map(records.map(r => [r.id, r]));
+  const removed = [];
+  const added = [];
+
+  for (const [id, prev] of existingById.entries()) {
+    if (!nextById.has(id)) {
+      removed.push(prev);
+    }
+  }
+  for (const r of records) {
+    if (!existingById.has(r.id)) {
+      added.push(r);
+    }
+  }
+
+  // Only accept unambiguous 1-to-1 physical theater matches (rebrands/slug changes)
+  const candidateByPrev = new Map();
+  const targetHitCount = new Map();
+  for (const prev of removed) {
+    const matches = added.filter(next => isSamePhysicalTheater(prev, next));
+    if (matches.length === 1) {
+      const targetId = matches[0].id;
+      candidateByPrev.set(prev.id, targetId);
+      targetHitCount.set(targetId, (targetHitCount.get(targetId) || 0) + 1);
+    }
+  }
+
+  const renames = new Map();
+  for (const [oldId, newId] of candidateByPrev.entries()) {
+    if (targetHitCount.get(newId) === 1) {
+      renames.set(oldId, newId);
+    }
+  }
+
+  const nextAliases = { ...existingAliases };
+  const newAliases = [];
+
+  // Flatten any existing aliases pointing to a newly renamed theater
+  for (const [aliasKey, targetId] of Object.entries(nextAliases)) {
+    if (renames.has(targetId)) {
+      nextAliases[aliasKey] = renames.get(targetId);
+    }
+  }
+
+  for (const [oldId, newId] of renames.entries()) {
+    if (nextAliases[oldId] !== newId) {
+      newAliases.push({ from: oldId, to: newId });
+    }
+    nextAliases[oldId] = newId;
+  }
+
+  // If a previously aliased ID is active again, remove the stale alias
+  for (const aliasKey of Object.keys(nextAliases)) {
+    if (nextById.has(aliasKey)) {
+      delete nextAliases[aliasKey];
+    }
+  }
+
+  const sortedAliases = Object.fromEntries(
+    Object.keys(nextAliases)
+      .sort((a, b) => a.localeCompare(b))
+      .map(k => [k, nextAliases[k]])
+  );
+
+  return { sortedAliases, newAliases };
+}
+
+function buildDiffSummary(existingById, records, newAliases = []) {
   const nextById = new Map(records.map(r => [r.id, r]));
   const added = [];
   const removed = [];
@@ -170,6 +290,7 @@ function buildDiffSummary(existingById, records) {
     `- **Added:** ${added.length}`,
     `- **Removed:** ${removed.length}`,
     `- **Updated:** ${updated.length}`,
+    `- **Aliases added:** ${newAliases.length}`,
     `- **Unknown state entries:** ${unknownStates.length}`,
   ];
 
@@ -185,6 +306,10 @@ function buildDiffSummary(existingById, records) {
     lines.push('', '#### Updated', ...updated.slice(0, 25).map(({ next }) => `- ${next.name} (${next.city || next.city_slug}, ${next.state_code}) [\`${next.id}\`]`));
     if (updated.length > 25) lines.push(`- ...and ${updated.length - 25} more`);
   }
+  if (newAliases.length > 0) {
+    lines.push('', '#### Aliases Added', ...newAliases.slice(0, 25).map(({ from, to }) => `- \`${from}\` → \`${to}\``));
+    if (newAliases.length > 25) lines.push(`- ...and ${newAliases.length - 25} more`);
+  }
   if (unknownStates.length > 0) {
     lines.push('', '#### ⚠️ Unknown States (add to `EXPLICIT_METRO_TO_STATE` if needed)', ...unknownStates.map(r => `- ${r.name} (\`${r.city_slug}\` / \`${r.id}\`)`));
   }
@@ -195,7 +320,9 @@ function buildDiffSummary(existingById, records) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const outPath = path.resolve(__dirname, '../src/shared/data/amc_theaters.json');
+  const aliasesPath = path.resolve(__dirname, '../src/shared/data/theater_aliases.json');
   const { existingById, existingCityToState } = loadExistingCatalog(outPath);
+  const existingAliases = loadExistingAliases(aliasesPath);
 
   console.log('Fetching cities sitemap...');
   const citiesXml = await fetchXml('https://www.amctheatres.com/sitemaps/sitemap-cities.xml');
@@ -326,10 +453,12 @@ async function main() {
     return a.id.localeCompare(b.id);
   });
 
-  const summary = buildDiffSummary(existingById, records);
+  const { sortedAliases, newAliases } = updateAliases(existingAliases, existingById, records);
+  const summary = buildDiffSummary(existingById, records, newAliases);
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(records, null, 2), 'utf-8');
+  fs.writeFileSync(aliasesPath, `${JSON.stringify(sortedAliases, null, 2)}\n`, 'utf-8');
 
   if (args.summaryFile) {
     fs.mkdirSync(path.dirname(path.resolve(args.summaryFile)), { recursive: true });
@@ -344,14 +473,16 @@ async function main() {
   }
 }
 
-main().catch(err => {
-  const args = parseArgs(process.argv.slice(2));
-  if (args.softFailWaf && err instanceof WafOrTransientError) {
-    const msg = `⚠️ Skipping theater catalog sync due to WAF/transient AMC response: ${err.message}`;
-    console.warn(msg);
-    appendStepSummary(msg);
-    process.exit(0);
-  }
-  console.error('Error generating theaters catalog:', err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch(err => {
+    const args = parseArgs(process.argv.slice(2));
+    if (args.softFailWaf && err instanceof WafOrTransientError) {
+      const msg = `⚠️ Skipping theater catalog sync due to WAF/transient AMC response: ${err.message}`;
+      console.warn(msg);
+      appendStepSummary(msg);
+      process.exit(0);
+    }
+    console.error('Error generating theaters catalog:', err);
+    process.exit(1);
+  });
+}
