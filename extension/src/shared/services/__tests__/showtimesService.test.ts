@@ -161,4 +161,28 @@ describe('getShowtimesService', () => {
     expect(res.showtimes_url).toContain('date=2026-12-25');
     expect(saveSpy).not.toHaveBeenCalled();
   });
+
+  it('resolves aliased theater_id before cache and catalog lookup', async () => {
+    const theaterAliases = await import('../../utils/theaterAliases');
+    const resolveSpy = vi
+      .spyOn(theaterAliases, 'resolveTheaterId')
+      .mockReturnValue('amc-westminster-promenade-24');
+
+    const getSpy = vi.spyOn(cacheRepo, 'getShowtimes').mockResolvedValue({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date: '2026-12-25',
+      movies: [{ title: 'Cached Film', showtimes: ['12:00 PM'] }],
+    } as any);
+
+    const res = await getShowtimesService({
+      theater_id: 'amc-old-westminster-24',
+      date_str: '2026-12-25',
+    });
+
+    expect(resolveSpy).toHaveBeenCalledWith('amc-old-westminster-24');
+    expect(getSpy).toHaveBeenCalledWith('amc', 'amc-westminster-promenade-24', '2026-12-25');
+    expect(res.theater_id).toBe('amc-westminster-promenade-24');
+    expect(res.showtimes_url).toContain('amc-westminster-promenade-24/showtimes?date=2026-12-25');
+  });
 });

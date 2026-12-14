@@ -5,13 +5,14 @@ import { preferencesRepo } from '../db/repositories/preferencesRepo';
 import { ScheduleOptimizer, createMovieShowing, MovieShowing, serializeSchedule } from '../utils/scheduleSolver';
 import { evaluateConfiguredBreaks } from '../utils/breaks';
 import { parseMarathonTime, ActivityBreak } from '../utils/time';
+import { resolveTheaterId } from '../utils/theaterAliases';
 import type { MovieResponse, ScheduleResponse, SolveSchedulesRequest } from '../types/schemas';
 
 export async function solveSchedulesService(
   req: SolveSchedulesRequest
 ): Promise<ScheduleResponse[]> {
   const providerId = 'amc';
-  const theaterId = req.theater_id || '';
+  const theaterId = resolveTheaterId(req.theater_id || '');
   const dateStr = req.date;
 
   const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theaterId, dateStr);

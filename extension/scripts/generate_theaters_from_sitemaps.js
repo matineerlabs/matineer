@@ -174,17 +174,15 @@ export function isSamePhysicalTheater(prev, next) {
     }
   }
 
-  const prevLat = Number(prev.latitude);
-  const prevLon = Number(prev.longitude);
-  const nextLat = Number(next.latitude);
-  const nextLon = Number(next.longitude);
+  const prevLat = Number.parseFloat(prev.latitude);
+  const prevLon = Number.parseFloat(prev.longitude);
+  const nextLat = Number.parseFloat(next.latitude);
+  const nextLon = Number.parseFloat(next.longitude);
   if (
     Number.isFinite(prevLat) &&
     Number.isFinite(prevLon) &&
     Number.isFinite(nextLat) &&
     Number.isFinite(nextLon) &&
-    prev.latitude !== null &&
-    next.latitude !== null &&
     Math.abs(prevLat - nextLat) < 0.001 &&
     Math.abs(prevLon - nextLon) < 0.001
   ) {

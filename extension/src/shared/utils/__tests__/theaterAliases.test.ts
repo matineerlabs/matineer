@@ -4,8 +4,13 @@ import { resolveFavoriteTheaterIds, resolveTheaterId } from '../theaterAliases';
 import { isSamePhysicalTheater, updateAliases } from '../../../../scripts/generate_theaters_from_sitemaps.js';
 
 describe('theaterAliases', () => {
-  it('resolves known rebrand aliases including default catalog alias', () => {
-    expect(resolveTheaterId('amc-classic-south-hills-village-10')).toBe('amc-south-hills-village-10');
+  it('resolves known rebrand aliases and passes unknown IDs through unchanged', () => {
+    const aliases = {
+      'amc-classic-south-hills-village-10': 'amc-south-hills-village-10',
+    };
+    expect(resolveTheaterId('amc-classic-south-hills-village-10', aliases)).toBe(
+      'amc-south-hills-village-10'
+    );
     expect(resolveTheaterId('amc-empire-25')).toBe('amc-empire-25');
   });
 
@@ -71,6 +76,25 @@ describe('sync script alias detection', () => {
         longitude: '-81.000000',
       })
     ).toBe(false);
+    expect(
+      isSamePhysicalTheater(
+        { ...oldTheater, address: '', latitude: '', longitude: '' },
+        { ...newTheater, address: '', latitude: undefined, longitude: undefined }
+      )
+    ).toBe(false);
+  });
+
+  it('skips ambiguous 2-to-1 and 1-to-2 physical matches', () => {
+    const existingById = new Map([
+      ['old-1', oldTheater],
+      ['old-2', { ...oldTheater, id: 'old-2' }],
+    ]);
+    const records2to1 = [newTheater];
+    expect(updateAliases({}, existingById, records2to1).newAliases).toEqual([]);
+
+    const singleOld = new Map([['old-1', oldTheater]]);
+    const records1to2 = [newTheater, { ...newTheater, id: 'new-2' }];
+    expect(updateAliases({}, singleOld, records1to2).newAliases).toEqual([]);
   });
 
   it('records new aliases, flattens chains, and removes reverted active IDs', () => {
