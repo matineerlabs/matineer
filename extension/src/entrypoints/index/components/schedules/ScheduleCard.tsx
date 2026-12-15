@@ -214,60 +214,79 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                 ? "border-blue-500 border-l-2 border-l-blue-400 ring-1 ring-inset ring-blue-500/50"
                 : "border-dark-border/60 border-l-2 border-l-blue-500/70";
 
-              return (
-                <div
-                  key={itemKey}
-                  className={`bg-dark-surface/60 border rounded-md p-2.5 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap transition-all duration-150 ${cardBorderClass} ${
-                    openBookingDropdownIdx === idx ? "relative z-20" : "relative z-0"
-                  }`}
-                >
-                  <div className="flex items-center space-x-3 min-w-0 flex-1">
-                    {/* Poster thumbnail */}
-                    <div className="w-8 h-8 rounded-full overflow-hidden bg-dark-bg border border-dark-border flex-shrink-0 flex items-center justify-center">
-                      {s.poster_url ? (
-                        <img src={s.poster_url} alt={s.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <Film className="w-4 h-4 text-gray-500" />
-                      )}
-                    </div>
+              const prevItem = idx > 0 ? schedule.timeline_items[idx - 1] : null;
+              const zeroGapMinWaitRel =
+                prevItem?.item_type === TimelineItemType.MOVIE
+                  ? relaxations.find(
+                      (r) => r.type === "min_wait" && r.target === s.title
+                    )
+                  : undefined;
 
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-gray-200 flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
-                        <span className="truncate">{s.title}</span>
-                        <span
-                          className={`text-[11px] font-semibold whitespace-nowrap inline-flex items-center space-x-1 ${
-                            isPrem ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"
-                          }`}
-                        >
-                          {isPrem && <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400 inline-block flex-shrink-0" />}
-                          <span>[{fmtName}]</span>
+              return (
+                <React.Fragment key={itemKey}>
+                  {zeroGapMinWaitRel && (
+                    <div className="text-[11px] pl-4 py-0.5 border-l-2 my-0.5 flex items-center space-x-1 border-l-amber-500/60 dark:border-l-amber-400/60 text-amber-900 dark:text-amber-100 font-medium">
+                      <span>
+                        Back-to-back (0m wait)
+                        <span className="text-amber-700 dark:text-amber-400">
+                          {" "}· {zeroGapMinWaitRel.note || zeroGapMinWaitRel.description}
                         </span>
-                        {s.is_format_fallback && (
-                          <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
-                            · unselected format
-                          </span>
+                      </span>
+                    </div>
+                  )}
+                  <div
+                    className={`bg-dark-surface/60 border rounded-md p-2.5 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap transition-all duration-150 ${cardBorderClass} ${
+                      openBookingDropdownIdx === idx ? "relative z-20" : "relative z-0"
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3 min-w-0 flex-1">
+                      {/* Poster thumbnail */}
+                      <div className="w-8 h-8 rounded-full overflow-hidden bg-dark-bg border border-dark-border flex-shrink-0 flex items-center justify-center">
+                        {s.poster_url ? (
+                          <img src={s.poster_url} alt={s.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <Film className="w-4 h-4 text-gray-500" />
                         )}
                       </div>
-                      <div className="text-[11px] text-gray-400 truncate mt-0.5">
-                        <span>Showtime <strong className="text-gray-100 font-bold text-xs">{s.start_time_str}</strong></span>
-                        <span className="text-gray-600 mx-1.5">·</span>
-                        <span>Feature {s.feature_start_str} – {s.end_time_str}</span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-gray-200 flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                          <span className="truncate">{s.title}</span>
+                          <span
+                            className={`text-[11px] font-semibold whitespace-nowrap inline-flex items-center space-x-1 ${
+                              isPrem ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"
+                            }`}
+                          >
+                            {isPrem && <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400 inline-block flex-shrink-0" />}
+                            <span>[{fmtName}]</span>
+                          </span>
+                          {s.is_format_fallback && (
+                            <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
+                              · unselected format
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-gray-400 truncate mt-0.5">
+                          <span>Showtime <strong className="text-gray-100 font-bold text-xs">{s.start_time_str}</strong></span>
+                          <span className="text-gray-600 mx-1.5">·</span>
+                          <span>Feature {s.feature_start_str} – {s.end_time_str}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                {/* Booking link button */}
-                <AuditoriumDropdown
-                  urls={s.booking_urls && s.booking_urls.length > 0 ? s.booking_urls : (s.booking_url ? [s.booking_url] : [])}
-                  movieTitle={s.title}
-                  startTimeStr={s.start_time_str}
-                  isOpen={openBookingDropdownIdx === idx}
-                  onToggle={() => setOpenBookingDropdownIdx((prev) => (prev === idx ? null : idx))}
-                  onClose={() => setOpenBookingDropdownIdx(null)}
-                  menuIndex={idx}
-                />
-              </div>
-            );
+                    {/* Booking link button */}
+                    <AuditoriumDropdown
+                      urls={s.booking_urls && s.booking_urls.length > 0 ? s.booking_urls : (s.booking_url ? [s.booking_url] : [])}
+                      movieTitle={s.title}
+                      startTimeStr={s.start_time_str}
+                      isOpen={openBookingDropdownIdx === idx}
+                      onToggle={() => setOpenBookingDropdownIdx((prev) => (prev === idx ? null : idx))}
+                      onClose={() => setOpenBookingDropdownIdx(null)}
+                      menuIndex={idx}
+                    />
+                  </div>
+                </React.Fragment>
+              );
           } else if (item.item_type === TimelineItemType.BREAK) {
             const isMeal = /lunch|dinner/i.test(item.label);
             const isBreather = /quick|breather/i.test(item.label);
@@ -276,7 +295,8 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               .filter(
                 (r) =>
                   (r.type === "break_added" || r.type === "break_resized" || r.type === "break_window") &&
-                  r.target === item.label
+                  r.target === item.label &&
+                  (r.start_min === undefined || r.start_min === item.start_min)
               )
               .map((r) => r.note || r.description);
 

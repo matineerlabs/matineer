@@ -178,6 +178,7 @@ export interface ScheduleRelaxation {
   description: string;
   target?: string;
   note?: string;
+  start_min?: number;
 }
 
 export interface TimelineItemResponse {

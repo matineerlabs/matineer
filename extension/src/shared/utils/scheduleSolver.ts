@@ -276,6 +276,12 @@ export class Schedule {
   }
 }
 
+interface StrictGapOption {
+  matched_break: [ActivityBreak, number, number] | null;
+  wasted_wait: number;
+  net_wait: number;
+}
+
 interface RelaxedGapEvaluation {
   is_valid: boolean;
   matched_break: [ActivityBreak, number, number] | null;
@@ -285,6 +291,10 @@ interface RelaxedGapEvaluation {
   net_wait: number;
   penalty: number;
   relaxations: ScheduleRelaxation[];
+}
+
+function breakConfigKey(brk: ActivityBreak): string {
+  return `${brk.name}|${brk.window_start_min}|${brk.window_end_min}|${brk.min_duration_min}|${brk.max_duration_min ?? 'null'}`;
 }
 
 // Maximum relaxation constants
@@ -340,7 +350,8 @@ export class ScheduleOptimizer {
     this.earliest_start_min = options.earliest_start_min ?? null;
     this.latest_end_min = options.latest_end_min ?? null;
     this.min_consecutive_wait_min = options.min_consecutive_wait_min ?? 5;
-    this.max_consecutive_wait_min = options.max_consecutive_wait_min ?? 45;
+    this.max_consecutive_wait_min =
+      options.max_consecutive_wait_min === undefined ? 45 : options.max_consecutive_wait_min;
     this.require_all_breaks = options.require_all_breaks ?? false;
   }
 
@@ -381,54 +392,80 @@ export class ScheduleOptimizer {
     });
   }
 
-  _evaluate_gap(
+  _match_strict_break(
+    gap_start: number,
+    gap_end: number,
+    available_breaks: ActivityBreak[]
+  ): [ActivityBreak, number, number] | null {
+    if (gap_end <= gap_start) return null;
+    for (const brk of available_breaks) {
+      const effective_dur = brk.evaluateGap(gap_start, gap_end);
+      if (effective_dur !== null) {
+        // Fold any pre-window or post-window gap into the break so users never see a wait around a break.
+        return [brk, gap_start, gap_end];
+      }
+    }
+    return null;
+  }
+
+  _evaluate_gap_options(
     first: MovieShowing,
     second: MovieShowing,
     available_breaks: ActivityBreak[]
-  ): [boolean, [ActivityBreak, number, number] | null, number, number] {
+  ): StrictGapOption[] {
     if (second.start_min < first.start_min + first.runtime_min) {
-      return [false, null, 0, 0];
+      return [];
     }
     if (second.feature_start_min < first.end_min) {
-      return [false, null, 0, 0];
+      return [];
     }
 
     const gap_start = first.end_min;
     const gap_end = second.start_min;
     const total_gap = gap_end - gap_start;
 
-    let matched_break: [ActivityBreak, number, number] | null = null;
+    const options: StrictGapOption[] = [];
+
     if (total_gap > 0) {
+      const seenKeys = new Set<string>();
       for (const brk of available_breaks) {
-        const effective_dur = brk.evaluateGap(gap_start, gap_end);
-        if (effective_dur !== null) {
-          // Fold any pre-window gap into the break so users never see a wait before a break.
-          const b_start = gap_start;
-          const b_end = Math.max(gap_start, brk.window_start_min) + effective_dur;
-          matched_break = [brk, b_start, b_end];
-          break;
+        const key = breakConfigKey(brk);
+        if (seenKeys.has(key)) continue;
+        if (brk.evaluateGap(gap_start, gap_end) !== null) {
+          seenKeys.add(key);
+          // Fold any pre-window or post-window gap into the break so users never see a wait around a break.
+          options.push({
+            matched_break: [brk, gap_start, gap_end],
+            wasted_wait: 0,
+            net_wait: total_gap,
+          });
         }
       }
     }
 
-    if (matched_break) {
-      const wait_after = gap_end - matched_break[2];
-      if (wait_after < 0 || (this.max_consecutive_wait_min !== null && wait_after > this.max_consecutive_wait_min)) {
-        return [false, null, 0, 0];
-      }
-      return [true, matched_break, wait_after, total_gap];
+    if (
+      total_gap >= this.min_consecutive_wait_min &&
+      (this.max_consecutive_wait_min === null || total_gap <= this.max_consecutive_wait_min)
+    ) {
+      options.push({
+        matched_break: null,
+        wasted_wait: Math.max(0, total_gap),
+        net_wait: total_gap,
+      });
     }
 
-    if (total_gap < this.min_consecutive_wait_min) {
-      return [false, null, 0, 0];
-    }
+    return options;
+  }
 
-    if (this.max_consecutive_wait_min !== null && total_gap > this.max_consecutive_wait_min) {
-      return [false, null, 0, 0];
-    }
-
-    const wasted_gap = Math.max(0, total_gap);
-    return [true, null, wasted_gap, total_gap];
+  _evaluate_gap(
+    first: MovieShowing,
+    second: MovieShowing,
+    available_breaks: ActivityBreak[]
+  ): [boolean, [ActivityBreak, number, number] | null, number, number] {
+    const options = this._evaluate_gap_options(first, second, available_breaks);
+    const best = options[0];
+    if (!best) return [false, null, 0, 0];
+    return [true, best.matched_break, best.wasted_wait, best.net_wait];
   }
 
   _get_intent_duration_bounds(brk: ActivityBreak): [number, number] {
@@ -445,149 +482,55 @@ export class ScheduleOptimizer {
     return [Math.max(15, brk.min_duration_min - 15), (brk.max_duration_min ?? 90) + 30];
   }
 
-  _evaluate_gap_relaxed(
+  _evaluate_gap_relaxed_options(
     first: MovieShowing,
     second: MovieShowing,
     available_breaks: ActivityBreak[],
     used_break_names: Set<string>,
     auto_breaks_used: number,
     max_auto_breaks: number
-  ): RelaxedGapEvaluation {
-    const invalid: RelaxedGapEvaluation = {
-      is_valid: false,
-      matched_break: null,
-      consumed_configured_break: null,
-      is_auto_break: false,
-      wasted_wait: 0,
-      net_wait: 0,
-      penalty: 0,
-      relaxations: [],
-    };
-
+  ): RelaxedGapEvaluation[] {
     // Physical non-overlap invariants (never relaxed)
-    if (second.start_min < first.start_min + first.runtime_min) return invalid;
-    if (second.feature_start_min < first.end_min) return invalid;
+    if (second.start_min < first.start_min + first.runtime_min) return [];
+    if (second.feature_start_min < first.end_min) return [];
 
     const gap_start = first.end_min;
     const gap_end = second.start_min;
     const total_gap = gap_end - gap_start;
 
     const strictMinWait = this.min_consecutive_wait_min;
-    const strictMaxWait = this.max_consecutive_wait_min ?? 45;
+    const strictMaxWait = this.max_consecutive_wait_min ?? Infinity;
     const relaxedMinWait = Math.max(-second.trailer_min, strictMinWait - RELAX_MIN_WAIT_DELTA_MIN);
-    const relaxedMaxWait = Math.min(60, strictMaxWait + RELAX_MAX_WAIT_DELTA_MIN);
+    const relaxedMaxWait = Number.isFinite(strictMaxWait)
+      ? Math.max(strictMaxWait, Math.min(60, strictMaxWait + RELAX_MAX_WAIT_DELTA_MIN))
+      : Infinity;
+    const breakLeftoverCap = Number.isFinite(relaxedMaxWait) ? relaxedMaxWait : 60;
 
-    // 1. Try strict configured break match first (0 penalty)
+    const options: RelaxedGapEvaluation[] = [];
+    const strictMatchedKeys = new Set<string>();
+
+    // 1. Strict configured break matches (0 penalty)
     if (total_gap > 0) {
       for (const brk of available_breaks) {
-        const effective_dur = brk.evaluateGap(gap_start, gap_end);
-        if (effective_dur !== null) {
-          // Fold any pre-window gap into the break so users never see a wait before a break.
-          const b_start = gap_start;
-          const b_end = Math.max(gap_start, brk.window_start_min) + effective_dur;
-          const wait_after = gap_end - b_end;
-          if (wait_after >= 0 && wait_after <= strictMaxWait) {
-            return {
-              is_valid: true,
-              matched_break: [brk, b_start, b_end],
-              consumed_configured_break: brk,
-              is_auto_break: false,
-              wasted_wait: wait_after,
-              net_wait: total_gap,
-              penalty: 0,
-              relaxations: [],
-            };
-          }
-        }
-      }
-
-      // 2. Try relaxed configured break match (resized duration, shifted window, or extra buffer)
-      for (const brk of available_breaks) {
-        const isWindowed = brk.window_end_min - brk.window_start_min < 600;
-        const wStart = isWindowed
-          ? Math.max(0, brk.window_start_min - RELAX_BREAK_WINDOW_DELTA_MIN)
-          : brk.window_start_min;
-        const wEnd = isWindowed
-          ? brk.window_end_min + RELAX_BREAK_WINDOW_DELTA_MIN
-          : brk.window_end_min;
-
-        const [intentMinDur, intentMaxDur] = this._get_intent_duration_bounds(brk);
-        const overlapStart = Math.max(gap_start, wStart);
-        const overlapEnd = Math.min(gap_end, wEnd);
-        const overlapDur = overlapEnd - overlapStart;
-
-        if (overlapDur >= intentMinDur && total_gap >= intentMinDur) {
-          const preBreakGap = overlapStart - gap_start;
-          const b_dur = Math.min(overlapDur + preBreakGap, intentMaxDur);
-          const b_start = gap_start;
-          const b_end = b_start + b_dur;
-          const leftoverWait = total_gap - b_dur;
-
-          if (leftoverWait >= 0 && leftoverWait <= relaxedMaxWait) {
-            let penalty = 0;
-            const relaxations: ScheduleRelaxation[] = [];
-
-            const brkDisplayName = getBreakDisplayName(brk.name);
-            if (b_dur < brk.min_duration_min) {
-              const diff = brk.min_duration_min - b_dur;
-              penalty += 8 + diff * 0.5;
-              relaxations.push({
-                type: 'break_resized',
-                description: `${brkDisplayName} shortened to ${b_dur}m`,
-                target: brk.name,
-                note: 'shorter break',
-              });
-            } else if (brk.max_duration_min !== null && b_dur > brk.max_duration_min) {
-              const diff = b_dur - brk.max_duration_min;
-              penalty += 8 + diff * 0.5;
-              relaxations.push({
-                type: 'break_resized',
-                description: `${brkDisplayName} extended to ${b_dur}m`,
-                target: brk.name,
-                note: 'longer break',
-              });
-            }
-
-            if (b_start < brk.window_start_min || b_end > brk.window_end_min) {
-              const shiftMin =
-                Math.max(0, brk.window_start_min - b_start) +
-                Math.max(0, b_end - brk.window_end_min);
-              penalty += 5 + shiftMin * 1.0;
-              relaxations.push({
-                type: 'break_window',
-                description: `${brkDisplayName} shifted (${minutesToTimeStr(b_start)}–${minutesToTimeStr(b_end)})`,
-                target: brk.name,
-                note: 'outside usual window',
-              });
-            }
-
-            if (leftoverWait > strictMaxWait) {
-              const extraWait = leftoverWait - strictMaxWait;
-              penalty += extraWait * 1.5;
-              relaxations.push({
-                type: 'max_wait',
-                description: `+${extraWait}m extra wait around ${brkDisplayName}`,
-                target: second.title,
-                note: `+${extraWait}m over max wait`,
-              });
-            }
-
-            return {
-              is_valid: true,
-              matched_break: [brk, b_start, b_end],
-              consumed_configured_break: brk,
-              is_auto_break: false,
-              wasted_wait: leftoverWait,
-              net_wait: total_gap,
-              penalty,
-              relaxations,
-            };
-          }
+        const key = breakConfigKey(brk);
+        if (strictMatchedKeys.has(key)) continue;
+        if (brk.evaluateGap(gap_start, gap_end) !== null) {
+          strictMatchedKeys.add(key);
+          options.push({
+            is_valid: true,
+            matched_break: [brk, gap_start, gap_end],
+            consumed_configured_break: brk,
+            is_auto_break: false,
+            wasted_wait: 0,
+            net_wait: total_gap,
+            penalty: 0,
+            relaxations: [],
+          });
         }
       }
     }
 
-    // 3. Direct connection without a break (strict or relaxed wait)
+    // 2. Direct connection without a break (strict or relaxed wait)
     if (total_gap >= relaxedMinWait && total_gap <= relaxedMaxWait) {
       let penalty = 0;
       const relaxations: ScheduleRelaxation[] = [];
@@ -612,7 +555,7 @@ export class ScheduleOptimizer {
         });
       }
 
-      return {
+      options.push({
         is_valid: true,
         matched_break: null,
         consumed_configured_break: null,
@@ -621,12 +564,103 @@ export class ScheduleOptimizer {
         net_wait: total_gap,
         penalty,
         relaxations,
-      };
+      });
+    }
+
+    // 3. Relaxed configured break matches (resized duration, shifted window, or extra buffer)
+    if (total_gap > 0) {
+      const relaxedSeenKeys = new Set<string>(strictMatchedKeys);
+      for (const brk of available_breaks) {
+        const key = breakConfigKey(brk);
+        if (relaxedSeenKeys.has(key)) continue;
+
+        const isWindowed = brk.window_end_min - brk.window_start_min < 600;
+        const wStart = isWindowed
+          ? Math.max(0, brk.window_start_min - RELAX_BREAK_WINDOW_DELTA_MIN)
+          : brk.window_start_min;
+        const wEnd = isWindowed
+          ? brk.window_end_min + RELAX_BREAK_WINDOW_DELTA_MIN
+          : brk.window_end_min;
+
+        const [intentMinDur, intentMaxDur] = this._get_intent_duration_bounds(brk);
+        const overlapStart = Math.max(gap_start, wStart);
+        const overlapEnd = Math.min(gap_end, wEnd);
+        const overlapDur = overlapEnd - overlapStart;
+
+        if (overlapDur >= intentMinDur && total_gap >= intentMinDur) {
+          const preBreakGap = overlapStart - gap_start;
+          const cappedDur = Math.min(overlapDur + preBreakGap, intentMaxDur);
+          const leftoverWait = total_gap - cappedDur;
+
+          if (leftoverWait >= 0 && leftoverWait <= breakLeftoverCap) {
+            relaxedSeenKeys.add(key);
+            // Encompass the entire gap in the break so there is never a wait after a break.
+            const b_start = gap_start;
+            const b_end = gap_end;
+            const b_dur = total_gap;
+            let penalty = 0;
+            const relaxations: ScheduleRelaxation[] = [];
+
+            const brkDisplayName = getBreakDisplayName(brk.name);
+            if (b_dur < brk.min_duration_min) {
+              const diff = brk.min_duration_min - b_dur;
+              penalty += 8 + diff * 0.5;
+              relaxations.push({
+                type: 'break_resized',
+                description: `${brkDisplayName} shortened to ${b_dur}m`,
+                target: brk.name,
+                note: 'shorter break',
+                start_min: b_start,
+              });
+            } else if (brk.max_duration_min !== null && b_dur > brk.max_duration_min) {
+              const diff = b_dur - brk.max_duration_min;
+              penalty += 8 + diff * 0.5;
+              relaxations.push({
+                type: 'break_resized',
+                description: `${brkDisplayName} extended to ${b_dur}m`,
+                target: brk.name,
+                note: 'longer break',
+                start_min: b_start,
+              });
+            }
+
+            if (b_start < brk.window_start_min || b_end > brk.window_end_min) {
+              const shiftMin =
+                Math.max(0, brk.window_start_min - b_start) +
+                Math.max(0, b_end - brk.window_end_min);
+              penalty += 5 + shiftMin * 1.0;
+              relaxations.push({
+                type: 'break_window',
+                description: `${brkDisplayName} shifted (${minutesToTimeStr(b_start)}–${minutesToTimeStr(b_end)})`,
+                target: brk.name,
+                note: 'outside usual window',
+                start_min: b_start,
+              });
+            }
+
+            options.push({
+              is_valid: true,
+              matched_break: [brk, b_start, b_end],
+              consumed_configured_break: brk,
+              is_auto_break: false,
+              wasted_wait: 0,
+              net_wait: total_gap,
+              penalty,
+              relaxations,
+            });
+          }
+        }
+      }
     }
 
     // 4. Auto-add an unrequested break to rescue a larger gap (> relaxedMaxWait)
-    if (total_gap > relaxedMaxWait && auto_breaks_used < max_auto_breaks) {
+    if (
+      strictMatchedKeys.size === 0 &&
+      total_gap > relaxedMaxWait &&
+      auto_breaks_used < max_auto_breaks
+    ) {
       // Check Meal windows first (Lunch: 11:00am-2:30pm, Dinner: 5:00pm-8:30pm)
+      let addedMeal = false;
       const mealCandidates: Array<'Lunch' | 'Dinner'> = ['Lunch', 'Dinner'];
       for (const mealIntent of mealCandidates) {
         if (used_break_names.has(mealIntent)) continue;
@@ -639,11 +673,13 @@ export class ScheduleOptimizer {
 
         if (overlapDur >= 30 && total_gap <= 110 + strictMaxWait) {
           const preBreakGap = overlapStart - gap_start;
-          const b_dur = Math.min(overlapDur + preBreakGap, 110);
-          const b_start = gap_start;
-          const b_end = b_start + b_dur;
-          const leftoverWait = total_gap - b_dur;
+          const cappedDur = Math.min(overlapDur + preBreakGap, 110);
+          const leftoverWait = total_gap - cappedDur;
           if (leftoverWait >= 0 && leftoverWait <= strictMaxWait) {
+            // Encompass the entire gap in the break so there is never a wait after a break.
+            const b_start = gap_start;
+            const b_end = gap_end;
+            const b_dur = total_gap;
             const synthBreak = new ActivityBreak(
               mealIntent,
               def.windowStart,
@@ -651,12 +687,12 @@ export class ScheduleOptimizer {
               b_dur,
               b_dur
             );
-            return {
+            options.push({
               is_valid: true,
               matched_break: [synthBreak, b_start, b_end],
               consumed_configured_break: null,
               is_auto_break: true,
-              wasted_wait: leftoverWait,
+              wasted_wait: 0,
               net_wait: total_gap,
               penalty: 25,
               relaxations: [
@@ -665,17 +701,20 @@ export class ScheduleOptimizer {
                   description: `Added ${b_dur}m ${mealIntent} break`,
                   target: mealIntent,
                   note: 'auto-added',
+                  start_min: b_start,
                 },
               ],
-            };
+            });
+            addedMeal = true;
+            break;
           }
         }
       }
 
       // Auto Break (20m - 180m)
-      if (total_gap >= 20 && total_gap <= 180) {
+      if (!addedMeal && total_gap >= 20 && total_gap <= 180) {
         const synthBreak = new ActivityBreak('Intermission', 0, 1800, total_gap, total_gap);
-        return {
+        options.push({
           is_valid: true,
           matched_break: [synthBreak, gap_start, gap_end],
           consumed_configured_break: null,
@@ -689,13 +728,45 @@ export class ScheduleOptimizer {
               description: `Added ${total_gap}m Break`,
               target: 'Intermission',
               note: 'auto-added',
+              start_min: gap_start,
             },
           ],
-        };
+        });
       }
     }
 
-    return invalid;
+    options.sort((a, b) => a.penalty - b.penalty);
+    return options;
+  }
+
+  _evaluate_gap_relaxed(
+    first: MovieShowing,
+    second: MovieShowing,
+    available_breaks: ActivityBreak[],
+    used_break_names: Set<string>,
+    auto_breaks_used: number,
+    max_auto_breaks: number
+  ): RelaxedGapEvaluation {
+    const options = this._evaluate_gap_relaxed_options(
+      first,
+      second,
+      available_breaks,
+      used_break_names,
+      auto_breaks_used,
+      max_auto_breaks
+    );
+    return (
+      options[0] ?? {
+        is_valid: false,
+        matched_break: null,
+        consumed_configured_break: null,
+        is_auto_break: false,
+        wasted_wait: 0,
+        net_wait: 0,
+        penalty: 0,
+        relaxations: [],
+      }
+    );
   }
 
   _determine_pattern(schedule_showings: MovieShowing[], breaks: [ActivityBreak, number, number][]): string {
@@ -736,7 +807,7 @@ export class ScheduleOptimizer {
 
   findSchedules(topN: number = 20): Schedule[] {
     const candidates = this._filter_candidate_showings(false);
-    const valid_schedules: Schedule[] = [];
+    const bestBySignature = new Map<string, Schedule>();
 
     if (this.pinned_showing && !candidates.some(s => this._is_same_showing(s, this.pinned_showing!))) {
       return [];
@@ -793,7 +864,7 @@ export class ScheduleOptimizer {
         }
         const pattern = this._determine_pattern(current_showings, used_breaks);
 
-        valid_schedules.push(new Schedule(
+        const sched = new Schedule(
           [...current_showings],
           [...used_breaks],
           total_wasted,
@@ -804,7 +875,20 @@ export class ScheduleOptimizer {
           false,
           0,
           []
-        ));
+        );
+
+        const sig = sched.signature;
+        const existing = bestBySignature.get(sig);
+        if (
+          !existing ||
+          sched.total_wasted_wait_min < existing.total_wasted_wait_min ||
+          (sched.total_wasted_wait_min === existing.total_wasted_wait_min &&
+            (sched.net_wait_min < existing.net_wait_min ||
+              (sched.net_wait_min === existing.net_wait_min &&
+                sched.breaks.length > existing.breaks.length)))
+        ) {
+          bestBySignature.set(sig, sched);
+        }
         return;
       }
 
@@ -829,20 +913,31 @@ export class ScheduleOptimizer {
         if (used_movie_keys.has(s_key)) continue;
 
         if (last_showing) {
-          const [is_valid, matched_break, wasted, net] = this._evaluate_gap(last_showing, s, remaining_breaks);
-          if (!is_valid) continue;
-
-          const new_used_breaks = [...used_breaks];
-          const new_remaining_breaks = [...remaining_breaks];
-          if (matched_break !== null) {
-            new_used_breaks.push(matched_break);
-            const r_idx = new_remaining_breaks.indexOf(matched_break[0]);
-            if (r_idx > -1) new_remaining_breaks.splice(r_idx, 1);
-          }
+          const gapOptions = this._evaluate_gap_options(last_showing, s, remaining_breaks);
+          if (gapOptions.length === 0) continue;
 
           current_showings.push(s);
           used_movie_keys.add(s_key);
-          backtrack(i + 1, current_showings, used_movie_keys, new_used_breaks, new_remaining_breaks, total_wasted + wasted, total_net + net);
+          for (const opt of gapOptions) {
+            if (steps > MAX_BACKTRACK_STEPS) break;
+            const new_used_breaks = opt.matched_break ? [...used_breaks, opt.matched_break] : used_breaks;
+            let new_remaining_breaks = remaining_breaks;
+            if (opt.matched_break !== null) {
+              new_remaining_breaks = [...remaining_breaks];
+              const r_idx = new_remaining_breaks.indexOf(opt.matched_break[0]);
+              if (r_idx > -1) new_remaining_breaks.splice(r_idx, 1);
+            }
+
+            backtrack(
+              i + 1,
+              current_showings,
+              used_movie_keys,
+              new_used_breaks,
+              new_remaining_breaks,
+              total_wasted + opt.wasted_wait,
+              total_net + opt.net_wait
+            );
+          }
           current_showings.pop();
           used_movie_keys.delete(s_key);
         } else {
@@ -857,16 +952,19 @@ export class ScheduleOptimizer {
 
     backtrack(0, [], new Set(), [], [...this.activity_breaks], 0, 0);
 
+    const valid_schedules = Array.from(bestBySignature.values());
     if (this.prefer_premium_formats) {
       valid_schedules.sort((a, b) => {
         if (a.matched_required_count !== b.matched_required_count) return b.matched_required_count - a.matched_required_count;
         if (a.premium_showing_count !== b.premium_showing_count) return b.premium_showing_count - a.premium_showing_count;
+        if (a.total_wasted_wait_min !== b.total_wasted_wait_min) return a.total_wasted_wait_min - b.total_wasted_wait_min;
         if (a.net_wait_min !== b.net_wait_min) return a.net_wait_min - b.net_wait_min;
         return a.end_min - b.end_min;
       });
     } else {
       valid_schedules.sort((a, b) => {
         if (a.matched_required_count !== b.matched_required_count) return b.matched_required_count - a.matched_required_count;
+        if (a.total_wasted_wait_min !== b.total_wasted_wait_min) return a.total_wasted_wait_min - b.total_wasted_wait_min;
         if (a.net_wait_min !== b.net_wait_min) return a.net_wait_min - b.net_wait_min;
         return a.end_min - b.end_min;
       });
@@ -1002,7 +1100,14 @@ export class ScheduleOptimizer {
         if (excludeSignatures.has(sig)) return;
 
         const existing = bestBySignature.get(sig);
-        if (!existing || sched.penalty_score < existing.penalty_score) {
+        if (
+          !existing ||
+          sched.penalty_score < existing.penalty_score ||
+          (sched.penalty_score === existing.penalty_score &&
+            (sched.total_wasted_wait_min < existing.total_wasted_wait_min ||
+              (sched.total_wasted_wait_min === existing.total_wasted_wait_min &&
+                sched.net_wait_min < existing.net_wait_min)))
+        ) {
           bestBySignature.set(sig, sched);
         }
         return;
@@ -1043,7 +1148,7 @@ export class ScheduleOptimizer {
         }
 
         if (last_showing) {
-          const gapEval = this._evaluate_gap_relaxed(
+          const gapOptions = this._evaluate_gap_relaxed_options(
             last_showing,
             s,
             remaining_breaks,
@@ -1051,40 +1156,38 @@ export class ScheduleOptimizer {
             auto_breaks_used,
             maxAutoBreaks
           );
-          if (!gapEval.is_valid) continue;
-
-          const new_used_breaks = [...used_breaks];
-          const new_used_names = new Set(used_break_names);
-          const new_remaining_breaks = [...remaining_breaks];
-          let next_auto_used = auto_breaks_used;
-
-          if (gapEval.matched_break !== null) {
-            new_used_breaks.push(gapEval.matched_break);
-            new_used_names.add(gapEval.matched_break[0].name);
-            if (gapEval.consumed_configured_break) {
-              const r_idx = new_remaining_breaks.indexOf(gapEval.consumed_configured_break);
-              if (r_idx > -1) new_remaining_breaks.splice(r_idx, 1);
-            }
-            if (gapEval.is_auto_break) {
-              next_auto_used++;
-            }
-          }
+          if (gapOptions.length === 0) continue;
 
           current_showings.push(s);
           used_movie_keys.add(s_key);
-          backtrack(
-            i + 1,
-            current_showings,
-            used_movie_keys,
-            new_used_breaks,
-            new_used_names,
-            new_remaining_breaks,
-            next_auto_used,
-            total_wasted + gapEval.wasted_wait,
-            total_net + gapEval.net_wait,
-            running_penalty + step_penalty + gapEval.penalty,
-            [...running_relaxations, ...gapEval.relaxations, ...step_relaxations]
-          );
+          for (const gapEval of gapOptions) {
+            if (steps > MAX_BACKTRACK_STEPS) break;
+            const new_used_breaks = gapEval.matched_break ? [...used_breaks, gapEval.matched_break] : used_breaks;
+            const new_used_names = gapEval.matched_break
+              ? new Set([...used_break_names, gapEval.matched_break[0].name])
+              : used_break_names;
+            let new_remaining_breaks = remaining_breaks;
+            if (gapEval.consumed_configured_break) {
+              new_remaining_breaks = [...remaining_breaks];
+              const r_idx = new_remaining_breaks.indexOf(gapEval.consumed_configured_break);
+              if (r_idx > -1) new_remaining_breaks.splice(r_idx, 1);
+            }
+            const next_auto_used = gapEval.is_auto_break ? auto_breaks_used + 1 : auto_breaks_used;
+
+            backtrack(
+              i + 1,
+              current_showings,
+              used_movie_keys,
+              new_used_breaks,
+              new_used_names,
+              new_remaining_breaks,
+              next_auto_used,
+              total_wasted + gapEval.wasted_wait,
+              total_net + gapEval.net_wait,
+              running_penalty + step_penalty + gapEval.penalty,
+              [...running_relaxations, ...gapEval.relaxations, ...step_relaxations]
+            );
+          }
           current_showings.pop();
           used_movie_keys.delete(s_key);
         } else {
