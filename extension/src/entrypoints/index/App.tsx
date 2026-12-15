@@ -20,6 +20,7 @@ import {
   setStorageItem,
   STORAGE_KEYS,
 } from "../../shared/utils/storage";
+import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 
 const AppContent: React.FC = () => {
   const { settings, updateSettings } = useSettings();
@@ -152,11 +153,39 @@ const AppContent: React.FC = () => {
       getStorageItem<boolean>(STORAGE_KEYS.QUICK_START_SEEN, false),
       fetchTheaters(),
     ]).then(([savedTheaterId, savedFavorites, quickStartSeen, th]) => {
-      setTheaters(th);
-      setFavoriteTheaterIds(savedFavorites);
+      const catalogIds = new Set(th.map((t) => t.id));
+      const candidateTheaterId = resolveTheaterId(savedTheaterId);
+      const effectiveTheaterId =
+        candidateTheaterId && catalogIds.has(candidateTheaterId)
+          ? candidateTheaterId
+          : savedTheaterId;
 
-      if (savedTheaterId && th.some((t) => t.id === savedTheaterId)) {
-        setTheaterId(savedTheaterId);
+      if (effectiveTheaterId && effectiveTheaterId !== savedTheaterId) {
+        setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveTheaterId);
+      }
+
+      const resolvedFavorites = Array.from(
+        new Set(
+          savedFavorites
+            .map((id) => {
+              const resolved = resolveTheaterId(id);
+              return catalogIds.has(resolved) ? resolved : id;
+            })
+            .filter(Boolean)
+        )
+      );
+      if (
+        resolvedFavorites.length !== savedFavorites.length ||
+        resolvedFavorites.some((id, idx) => id !== savedFavorites[idx])
+      ) {
+        setStorageItem(STORAGE_KEYS.FAVORITE_THEATERS, resolvedFavorites);
+      }
+
+      setTheaters(th);
+      setFavoriteTheaterIds(resolvedFavorites);
+
+      if (effectiveTheaterId && catalogIds.has(effectiveTheaterId)) {
+        setTheaterId(effectiveTheaterId);
         setIsTheaterModalOpen(false);
         setShowQuickStart(false);
       } else {
@@ -257,14 +286,16 @@ const AppContent: React.FC = () => {
 
   const handleSelectTheater = (newTheaterId: string) => {
     if (isScraping) return;
+    const resolvedId = resolveTheaterId(newTheaterId);
+    const effectiveId = theaters.some((t) => t.id === resolvedId) ? resolvedId : newTheaterId;
     setActiveTab("movies");
     handleUnpinShowing();
-    if (newTheaterId === theaterId) {
+    if (effectiveId === theaterId) {
       setIsTheaterModalOpen(false);
       return;
     }
-    setTheaterId(newTheaterId);
-    setStorageItem(STORAGE_KEYS.THEATER_ID, newTheaterId);
+    setTheaterId(effectiveId);
+    setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId);
     setIsTheaterModalOpen(false);
     setMovies([]);
     setSchedules([]);

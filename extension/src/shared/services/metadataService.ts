@@ -6,6 +6,7 @@ import {
   MdblistApiError,
 } from '../utils/metadataScraper';
 import { normalizeMovieKey, normalizeMpaRating } from '../utils/movie';
+import { resolveTheaterId } from '../utils/theaterAliases';
 import type { MovieResponse } from '../types/schemas';
 
 export interface MetadataStreamParams {
@@ -36,7 +37,8 @@ function safeSendMessage(message: any) {
 
 export async function streamMetadataService(params: MetadataStreamParams): Promise<void> {
   const sessionId = ++activeSessionId;
-  const { theater_id, date_str } = params;
+  const theater_id = resolveTheaterId(params.theater_id);
+  const { date_str } = params;
   const providerId = 'amc';
   const apiKey = (params.mdblist_api_key ?? params.omdb_api_key ?? '').trim();
   const hasApiKey = Boolean(apiKey);

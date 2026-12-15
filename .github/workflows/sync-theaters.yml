@@ -30,8 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet extension/src/shared/data/amc_theaters.json; then
-            echo "No changes to amc_theaters.json." >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet extension/src/shared/data/amc_theaters.json extension/src/shared/data/theater_aliases.json; then
+            echo "No changes to amc_theaters.json or theater_aliases.json." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -42,8 +42,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git checkout -B "$BRANCH"
-          git add extension/src/shared/data/amc_theaters.json
+          git add extension/src/shared/data/amc_theaters.json extension/src/shared/data/theater_aliases.json
           git commit -m "chore(data): sync amc_theaters.json from AMC sitemaps"
+          git fetch origin "$BRANCH" || true
           git push --force-with-lease origin "$BRANCH"
 
           EXISTING_PR=$(gh pr list --head "$BRANCH" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')

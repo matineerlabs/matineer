@@ -1,6 +1,7 @@
 import { MovieDayStatus, UserMovieStatus, isPremiumFormat } from '../types/movie';
 import { resolveAllowedFormats } from '../types/formats';
 import { normalizeMpaRating } from '../utils/movie';
+import { resolveTheaterId } from '../utils/theaterAliases';
 import theaters from '../data/amc_theaters.json';
 import { cacheRepo } from '../db/repositories/cacheRepo';
 import { preferencesRepo } from '../db/repositories/preferencesRepo';
@@ -111,7 +112,8 @@ export async function getShowtimesService(
   params: FetchShowtimesParams
 ): Promise<ShowtimesResponse> {
   const providerId = 'amc';
-  const { theater_id, date_str, force_refresh } = params;
+  const theater_id = resolveTheaterId(params.theater_id);
+  const { date_str, force_refresh } = params;
 
   const theaterObj = theaters.find((t: any) => t.id === theater_id);
   let baseUrl = theaterObj?.showtimes_url;
