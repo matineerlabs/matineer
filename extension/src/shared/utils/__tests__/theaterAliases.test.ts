@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveFavoriteTheaterIds, resolveTheaterId } from '../theaterAliases';
+import { resolveTheaterId } from '../theaterAliases';
 // @ts-expect-error ESM JS script without .d.ts
 import { isSamePhysicalTheater, updateAliases } from '../../../../scripts/generate_theaters_from_sitemaps.js';
 
@@ -24,19 +24,6 @@ describe('theaterAliases', () => {
 
     expect(resolveTheaterId('old-a', aliases)).toBe('new-c');
     expect(resolveTheaterId('cycle-1', aliases)).toBe('cycle-1');
-  });
-
-  it('resolves and deduplicates favorite theater IDs while preserving order', () => {
-    const aliases = {
-      'amc-classic-south-hills-village-10': 'amc-south-hills-village-10',
-    };
-
-    expect(
-      resolveFavoriteTheaterIds(
-        ['amc-empire-25', 'amc-classic-south-hills-village-10', 'amc-south-hills-village-10'],
-        aliases
-      )
-    ).toEqual(['amc-empire-25', 'amc-south-hills-village-10']);
   });
 });
 

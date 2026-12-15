@@ -20,22 +20,3 @@ export function resolveTheaterId(
   }
   return current;
 }
-
-/**
- * Resolves and deduplicates a list of favorite theater IDs, preserving order.
- */
-export function resolveFavoriteTheaterIds(
-  ids: string[],
-  aliases: Record<string, string> = ALIAS_MAP
-): string[] {
-  const seen = new Set<string>();
-  const resolved: string[] = [];
-  for (const id of ids) {
-    const canonical = resolveTheaterId(id, aliases);
-    if (canonical && !seen.has(canonical)) {
-      seen.add(canonical);
-      resolved.push(canonical);
-    }
-  }
-  return resolved;
-}

@@ -20,10 +20,7 @@ import {
   setStorageItem,
   STORAGE_KEYS,
 } from "../../shared/utils/storage";
-import {
-  resolveFavoriteTheaterIds,
-  resolveTheaterId,
-} from "../../shared/utils/theaterAliases";
+import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 
 const AppContent: React.FC = () => {
   const { settings, updateSettings } = useSettings();
@@ -167,11 +164,15 @@ const AppContent: React.FC = () => {
         setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveTheaterId);
       }
 
-      const resolvedFavorites = resolveFavoriteTheaterIds(
-        savedFavorites.map((id) => {
-          const resolved = resolveTheaterId(id);
-          return catalogIds.has(resolved) ? resolved : id;
-        })
+      const resolvedFavorites = Array.from(
+        new Set(
+          savedFavorites
+            .map((id) => {
+              const resolved = resolveTheaterId(id);
+              return catalogIds.has(resolved) ? resolved : id;
+            })
+            .filter(Boolean)
+        )
       );
       if (
         resolvedFavorites.length !== savedFavorites.length ||
