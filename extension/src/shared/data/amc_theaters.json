@@ -5740,20 +5740,6 @@
     "showtimes_url": "https://www.amctheatres.com/movie-theatres/wilkes-barre-pa/amc-classic-selinsgrove-12/showtimes"
   },
   {
-    "id": "amc-classic-south-hills-village-10",
-    "name": "AMC CLASSIC South Hills Village 10",
-    "address": "700 Ft. Couch Rd S. Hills",
-    "city": "Pittsburgh",
-    "state": "Pennsylvania",
-    "state_code": "PA",
-    "postal_code": "15241",
-    "latitude": "40.343244",
-    "longitude": "-80.054246",
-    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=AMC%20CLASSIC%20South%20Hills%20Village%2010%2C%20700%20Ft.%20Couch%20Rd%20S.%20Hills%2C%20Pittsburgh%2C%20PA%2C%2015241",
-    "city_slug": "pittsburgh",
-    "showtimes_url": "https://www.amctheatres.com/movie-theatres/pittsburgh/amc-classic-south-hills-village-10/showtimes"
-  },
-  {
     "id": "amc-classic-williamsport-11",
     "name": "AMC CLASSIC Williamsport 11",
     "address": "300 W. Fourth St.",
@@ -5934,6 +5920,20 @@
     "google_maps_url": "https://www.google.com/maps/search/?api=1&query=AMC%20Pottsgrove%2012%2C%20110%20Upland%20Square%20Dr.%2C%20Pottsgrove%2C%20PA%2C%2019464",
     "city_slug": "philadelphia",
     "showtimes_url": "https://www.amctheatres.com/movie-theatres/philadelphia/amc-pottsgrove-12/showtimes"
+  },
+  {
+    "id": "amc-south-hills-village-10",
+    "name": "AMC South Hills Village 10",
+    "address": "700 Ft. Couch Rd S. Hills",
+    "city": "Pittsburgh",
+    "state": "Pennsylvania",
+    "state_code": "PA",
+    "postal_code": "15241",
+    "latitude": "40.343244",
+    "longitude": "-80.054246",
+    "google_maps_url": "https://www.google.com/maps/search/?api=1&query=AMC%20South%20Hills%20Village%2010%2C%20700%20Ft.%20Couch%20Rd%20S.%20Hills%2C%20Pittsburgh%2C%20PA%2C%2015241",
+    "city_slug": "pittsburgh",
+    "showtimes_url": "https://www.amctheatres.com/movie-theatres/pittsburgh/amc-south-hills-village-10/showtimes"
   },
   {
     "id": "amc-tilghman-square-8",
