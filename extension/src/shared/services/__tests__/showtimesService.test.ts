@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getShowtimesService } from '../showtimesService';
+import { AMC_QUEUE_ERROR_MESSAGE } from '../../utils/amcQueue';
 import { cacheRepo } from '../../db/repositories/cacheRepo';
 
 vi.mock('../../utils/offscreenSetup', () => ({
@@ -184,5 +185,80 @@ describe('getShowtimesService', () => {
     expect(getSpy).toHaveBeenCalledWith('amc', 'amc-westminster-promenade-24', '2026-12-25');
     expect(res.theater_id).toBe('amc-westminster-promenade-24');
     expect(res.showtimes_url).toContain('amc-westminster-promenade-24/showtimes?date=2026-12-25');
+  });
+
+  it('throws a queue error when fetch redirects to queue.amctheatres.com', async () => {
+    const sendMessageSpy = vi.fn();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      url: 'https://queue.amctheatres.com/?c=amctheatres&e=globalsafetynetweb&enqueuetoken=abc',
+      text: async () => '<html><body>Please wait</body></html>',
+    } as any);
+    (globalThis as any).chrome = {
+      runtime: { sendMessage: sendMessageSpy },
+    };
+
+    const saveSpy = vi.spyOn(cacheRepo, 'saveShowtimes').mockResolvedValue(undefined);
+
+    await expect(
+      getShowtimesService({
+        theater_id: 'amc-westminster-promenade-24',
+        date_str: '2026-12-17',
+        force_refresh: true,
+      })
+    ).rejects.toThrow(AMC_QUEUE_ERROR_MESSAGE);
+
+    expect(sendMessageSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('throws a queue error when HTML contains Queue-it markers without a queue response URL', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      url: 'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes',
+      text: async () => '<html><body><script src="https://static.queue-it.net/script.js"></script></body></html>',
+    } as any);
+
+    await expect(
+      getShowtimesService({
+        theater_id: 'amc-westminster-promenade-24',
+        date_str: '2026-12-17',
+        force_refresh: true,
+      })
+    ).rejects.toThrow(AMC_QUEUE_ERROR_MESSAGE);
+  });
+
+  it('does not treat normal AMC showtimes HTML with Turnstile preload as a queue page', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      url: 'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17',
+      text: async () =>
+        '<html><head><link rel="preload" href="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" as="script"/></head><body>Showtimes</body></html>',
+    } as any);
+
+    (globalThis as any).chrome = {
+      runtime: {
+        sendMessage: vi.fn().mockResolvedValue({
+          success: true,
+          movies: [
+            {
+              title: 'Dune',
+              all_formats: ['IMAX'],
+              showings_by_format: { IMAX: [{ time: '7:00pm' }] },
+            },
+          ],
+        }),
+      },
+    };
+    vi.spyOn(cacheRepo, 'saveShowtimes').mockResolvedValue(undefined);
+
+    const res = await getShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      date_str: '2026-12-17',
+      force_refresh: true,
+    });
+
+    expect(res.movies).toHaveLength(1);
+    expect(res.movies[0]!.title).toBe('Dune');
   });
 });

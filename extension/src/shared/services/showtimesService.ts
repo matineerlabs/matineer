@@ -7,6 +7,11 @@ import { cacheRepo } from '../db/repositories/cacheRepo';
 import { preferencesRepo } from '../db/repositories/preferencesRepo';
 import { setupOffscreenDocument } from '../utils/offscreenSetup';
 import type { MovieResponse, ShowtimesResponse } from '../types/schemas';
+import {
+  AMC_QUEUE_ERROR_MESSAGE,
+  isAmcQueueHtml,
+  isAmcQueueUrl,
+} from '../utils/amcQueue';
 
 export async function enrichMoviesWithPreferences(
   rawMovies: MovieResponse[],
@@ -154,10 +159,18 @@ export async function getShowtimesService(
     },
   });
 
+  if (isAmcQueueUrl(res.url)) {
+    throw new Error(AMC_QUEUE_ERROR_MESSAGE);
+  }
+
   if (!res.ok) {
     throw new Error(`AMC returned HTTP ${res.status}`);
   }
   const html = await res.text();
+
+  if (isAmcQueueHtml(html)) {
+    throw new Error(AMC_QUEUE_ERROR_MESSAGE);
+  }
 
   if (html.includes('Incapsula') || html.includes('distil_') || html.includes('captcha')) {
     throw new Error('AMC returned a bot challenge / block page');

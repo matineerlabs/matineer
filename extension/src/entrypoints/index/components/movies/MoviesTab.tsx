@@ -1,13 +1,14 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie';
 import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
-import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
 import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
 import { QuickStartCard } from "../common/QuickStartGuide";
 import { useOptionalSettings } from "../../context/SettingsContext";
 import { getStorageItem, setStorageItem, STORAGE_KEYS } from "../../../../shared/utils/storage";
+import { isAmcQueueError } from "../../../../shared/utils/amcQueue";
 
 interface MoviesTabProps {
   movies: Movie[];
@@ -188,6 +189,48 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     title: string;
     key: string;
   } | null>(null);
+  const [awaitingQueueReturn, setAwaitingQueueReturn] = useState(false);
+  const queueOpenedAtRef = useRef<number>(0);
+  const onRefreshShowtimesRef = useRef(onRefreshShowtimes);
+  onRefreshShowtimesRef.current = onRefreshShowtimes;
+  const isQueueError = isAmcQueueError(loadError);
+
+  useEffect(() => {
+    setAwaitingQueueReturn(false);
+  }, [loadError, selectedDate, selectedTheaterId]);
+
+  useEffect(() => {
+    if (!isQueueError || !awaitingQueueReturn) {
+      return;
+    }
+
+    let triggered = false;
+    const triggerRefresh = () => {
+      if (triggered || !onRefreshShowtimesRef.current) return;
+      triggered = true;
+      setAwaitingQueueReturn(false);
+      onRefreshShowtimesRef.current();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        triggerRefresh();
+      }
+    };
+
+    const handleFocus = () => {
+      if (Date.now() - queueOpenedAtRef.current > 300) {
+        triggerRefresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [isQueueError, awaitingQueueReturn]);
 
   // Close context menu on outside click or Escape
   useClickOutside({
@@ -365,6 +408,56 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   }
 
   if (loadError) {
+    if (isQueueError) {
+      return (
+        <div className="bg-dark-card border border-amber-500/35 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
+          <Clock className="w-10 h-10 text-amber-400 mx-auto opacity-90" />
+          <h3 className="text-sm font-bold text-gray-200">
+            AMC waiting room check required
+          </h3>
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <p className="text-xs text-gray-300 leading-relaxed">
+              {awaitingQueueReturn
+                ? "Waiting for you to return from AMC... Showtimes will refresh automatically once you switch back to this tab."
+                : "AMC redirected this request to its waiting room. Open the AMC showtimes page in a new tab to clear the queue, then switch back and Matineer will refresh automatically."}
+            </p>
+            <p className="text-[11px] text-gray-500">
+              AMC sometimes enables a brief waiting room when tickets are in high demand or when refreshing your browser session.
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            {showtimesUrl && (
+              <a
+                href={showtimesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  queueOpenedAtRef.current = Date.now();
+                  setAwaitingQueueReturn(true);
+                }}
+                className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
+              >
+                <span>Open AMC Page</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+            {onRefreshShowtimes && (
+              <button
+                onClick={() => {
+                  setAwaitingQueueReturn(false);
+                  onRefreshShowtimes();
+                }}
+                className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Try Again</span>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     const isNetworkError = /failed to fetch|networkerror/i.test(loadError);
     const friendlyMessage = isNetworkError
       ? "Could not connect to AMCTheatres.com. Please check your internet connection or try again in a moment."

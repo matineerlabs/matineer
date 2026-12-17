@@ -6,6 +6,7 @@ import { SettingsProvider } from "../../../context/SettingsContext";
 import { DEFAULT_APP_SETTINGS } from "../../../../../shared/types/settings";
 import { MovieDayStatus, UserMovieStatus } from "../../../../../shared/types/movie";
 import * as storageUtils from "../../../../../shared/utils/storage";
+import { AMC_QUEUE_ERROR_MESSAGE } from "../../../../../shared/utils/amcQueue";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -185,5 +186,53 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(container?.textContent).toContain("Welcome to Matineer!");
     expect(container?.textContent).toContain("Select AMC Theater");
     expect(container?.textContent).toContain("Pick a theater on the left to get started");
+  });
+
+  it("renders AMC waiting room prompt and auto-refreshes when returning to the tab after opening AMC", async () => {
+    const onRefreshShowtimes = vi.fn();
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={DEFAULT_APP_SETTINGS}>
+          <MoviesTab
+            movies={[]}
+            selectedTheaterId="amc-westminster-promenade-24"
+            selectedDate="2026-12-17"
+            loadError={AMC_QUEUE_ERROR_MESSAGE}
+            showtimesUrl="https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17"
+            onRefreshShowtimes={onRefreshShowtimes}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC waiting room check required");
+    const openLink = container?.querySelector(
+      'a[href="https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17"]'
+    ) as HTMLAnchorElement;
+    expect(openLink).toBeTruthy();
+    expect(openLink.textContent).toContain("Open AMC Page");
+
+    // Clicking "Open AMC Page" arms the auto-refresh listener
+    act(() => {
+      openLink.click();
+    });
+
+    expect(container?.textContent).toContain("Waiting for you to return from AMC");
+    expect(onRefreshShowtimes).not.toHaveBeenCalled();
+
+    // Returning to the tab triggers a single automatic refresh
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
   });
 });
