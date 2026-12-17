@@ -1,5 +1,5 @@
 {
   "min_version": "1.2.2",
-  "update_available": false,
-  "message": "High ticket demand may trigger AMC's waiting room and cause showtimes to appear empty. If you see \"No showtimes found\", open the theater page on AMCTheatres.com in a new tab to clear the queue, then refresh Matineer. Improved queue detection is rolling out in v1.2.2."
+  "update_available": true,
+  "message": "Matineer v1.2.2 is now available with improved waiting room detection when tickets are in high demand. Update now to ensure showtimes load reliably."
 }
