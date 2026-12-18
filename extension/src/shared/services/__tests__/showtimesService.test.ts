@@ -1,6 +1,10 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getShowtimesService, ingestShowtimesService } from '../showtimesService';
+import {
+  getCachedShowtimesService,
+  getShowtimesService,
+  ingestShowtimesService,
+} from '../showtimesService';
 import { AMC_QUEUE_ERROR_MESSAGE } from '../../utils/amcQueue';
 import { cacheRepo } from '../../db/repositories/cacheRepo';
 
@@ -349,5 +353,48 @@ describe('ingestShowtimesService', () => {
     expect(saveSpy).not.toHaveBeenCalled();
     expect(res.movies).toEqual([]);
     expect(res.total_showings).toBe(0);
+  });
+});
+
+describe('getCachedShowtimesService', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns null on cache miss', async () => {
+    vi.spyOn(cacheRepo, 'getShowtimes').mockResolvedValue(null);
+    const res = await getCachedShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      date_str: '2026-12-18',
+    });
+    expect(res).toBeNull();
+  });
+
+  it('returns enriched ShowtimesResponse on cache hit', async () => {
+    vi.spyOn(cacheRepo, 'getShowtimes').mockResolvedValue({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date: '2026-12-18',
+      movies: [
+        {
+          title: 'Dune',
+          runtime_min: 155,
+          runtime_str: '2h35m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '4:00pm' }] },
+        },
+      ],
+    });
+    vi.spyOn(cacheRepo, 'getMovieMetadata').mockResolvedValue(null);
+
+    const res = await getCachedShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      date_str: '2026-12-18',
+    });
+
+    expect(res).not.toBeNull();
+    expect(res!.movies).toHaveLength(1);
+    expect(res!.movies[0]!.title).toBe('Dune');
+    expect(res!.total_showings).toBe(1);
   });
 });

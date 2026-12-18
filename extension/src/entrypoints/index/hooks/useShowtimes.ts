@@ -364,7 +364,10 @@ export function useShowtimes(
       if (showRatingsRef.current && theaterId && selectedDate && sanitizedMovies.length > 0) {
         startMetadataStream();
       }
+      return;
     }
+
+    setIsScraping(false);
   }, [
     externalEnabled,
     externalSync?.isLoading,

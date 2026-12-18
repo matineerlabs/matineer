@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
 import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, Moon, Sun, X } from "lucide-react";
-import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState } from "./api/client";
+import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState, fetchCachedShowtimes } from "./api/client";
 import type { RemoteStatusResponse, ShowtimesResponse } from "../../shared/types/schemas";
 import type { MatineerHostToIframeMessage, MatineerIframeToHostMessage } from "../../shared/types/overlay";
 import { HeaderBanner } from "./components/layout/HeaderBanner";
@@ -85,7 +85,7 @@ const AppContent: React.FC = () => {
   const [isUpdatingExtension, setIsUpdatingExtension] = useState<boolean>(false);
   const [updateFeedback, setUpdateFeedback] = useState<string>("");
 
-  // Overlay sync state (used only when ?mode=overlay)
+  // Overlay / launcher cache-first sync state
   const [overlayState, setOverlayState] = useState<{
     isLoading: boolean;
     showtimes: ShowtimesResponse | null;
@@ -99,6 +99,13 @@ const AppContent: React.FC = () => {
     amcFiltersActive: false,
     theaterName: "",
   });
+
+  const hostPageContextRef = useRef<{ theaterId: string; dateStr: string }>({
+    theaterId: "",
+    dateStr: "",
+  });
+  const cachedViewTargetRef = useRef<{ theaterId: string; dateStr: string } | null>(null);
+  const cacheLookupSeqRef = useRef<number>(0);
 
   const postToHost = (msg: MatineerIframeToHostMessage) => {
     if (!isOverlayMode || window.parent === window) return;
@@ -163,14 +170,40 @@ const AppContent: React.FC = () => {
           isLoading: overlayState.isLoading,
           showtimes: overlayState.showtimes,
           error: overlayState.error,
-          onRequestResync: () => postToHost({ type: "MATINEER_REQUEST_RESYNC" }),
+          onRequestResync: () => {
+            if (!theaterId || !selectedDate) {
+              postToHost({ type: "MATINEER_REQUEST_RESYNC" });
+              return;
+            }
+            cachedViewTargetRef.current = null;
+            const host = hostPageContextRef.current;
+            if (host.theaterId === theaterId && host.dateStr === selectedDate) {
+              postToHost({ type: "MATINEER_REQUEST_RESYNC" });
+              return;
+            }
+            const url = buildAmcShowtimesUrl(theaterId, selectedDate);
+            if (url) {
+              setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
+              postToHost({
+                type: "MATINEER_NAVIGATE_AMC",
+                payload: { theaterId, dateStr: selectedDate, url },
+              });
+            }
+          },
         }
       : launcherTargetUrl
       ? {
           enabled: true,
-          isLoading: true,
-          showtimes: null,
-          error: null,
+          isLoading: overlayState.isLoading,
+          showtimes: overlayState.showtimes,
+          error: overlayState.error,
+          onRequestResync: () => {
+            void (async () => {
+              await setStorageItem(STORAGE_KEYS.THEATER_ID, theaterId).catch(() => {});
+              await setTabOverlayState(true).catch(() => {});
+              window.location.href = launcherTargetUrl;
+            })();
+          },
         }
       : undefined
   );
@@ -291,6 +324,17 @@ const AppContent: React.FC = () => {
         error,
       } = msg.payload;
 
+      hostPageContextRef.current = { theaterId: nextTheaterId, dateStr: nextDateStr };
+
+      const cachedTarget = cachedViewTargetRef.current;
+      if (
+        cachedTarget &&
+        (nextTheaterId !== cachedTarget.theaterId || nextDateStr !== cachedTarget.dateStr)
+      ) {
+        return;
+      }
+      cachedViewTargetRef.current = null;
+
       const theaterChanged =
         Boolean(prevOverlayTheaterIdRef.current) &&
         Boolean(nextTheaterId) &&
@@ -324,11 +368,30 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener("message", handleMessage);
   }, [isOverlayMode, handleUnpinShowing, setSchedules]);
 
-  // Launcher mode: when theater + date are selected with a valid AMC URL, enable tab overlay and redirect
+  // Launcher mode: serve 1h cached showtimes immediately if available; otherwise enable tab overlay and redirect to AMC
   useEffect(() => {
     if (isOverlayMode || !theaterId || !selectedDate || !launcherTargetUrl) return;
     let cancelled = false;
+    setOverlayState({
+      isLoading: true,
+      showtimes: null,
+      error: null,
+      amcFiltersActive: false,
+      theaterName: currentTheater?.name || "",
+    });
     (async () => {
+      const cached = await fetchCachedShowtimes(theaterId, selectedDate).catch(() => null);
+      if (cancelled) return;
+      if (cached && cached.movies && cached.movies.length > 0) {
+        setOverlayState({
+          isLoading: false,
+          showtimes: cached,
+          error: null,
+          amcFiltersActive: false,
+          theaterName: cached.theater_name || currentTheater?.name || "",
+        });
+        return;
+      }
       await setStorageItem(STORAGE_KEYS.THEATER_ID, theaterId).catch(() => {});
       await setTabOverlayState(true).catch(() => {});
       if (!cancelled) {
@@ -338,7 +401,42 @@ const AppContent: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl]);
+  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl, currentTheater?.name]);
+
+  const navigateOrLoadCachedOverlay = (targetTheaterId: string, targetDateStr: string) => {
+    const seq = ++cacheLookupSeqRef.current;
+    void (async () => {
+      const cached = await fetchCachedShowtimes(targetTheaterId, targetDateStr).catch(() => null);
+      if (seq !== cacheLookupSeqRef.current) return;
+      if (cached && cached.movies && cached.movies.length > 0) {
+        cachedViewTargetRef.current = { theaterId: targetTheaterId, dateStr: targetDateStr };
+        prevOverlayTheaterIdRef.current = targetTheaterId;
+        prevOverlayDateRef.current = targetDateStr;
+        handleUnpinShowing();
+        setSchedules([]);
+        setTheaterId(targetTheaterId);
+        setSelectedDate(targetDateStr);
+        setOverlayState({
+          isLoading: false,
+          showtimes: cached,
+          error: null,
+          amcFiltersActive: false,
+          theaterName: cached.theater_name || "",
+        });
+        return;
+      }
+
+      cachedViewTargetRef.current = null;
+      const url = buildAmcShowtimesUrl(targetTheaterId, targetDateStr);
+      if (url) {
+        setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
+        postToHost({
+          type: "MATINEER_NAVIGATE_AMC",
+          payload: { theaterId: targetTheaterId, dateStr: targetDateStr, url },
+        });
+      }
+    })();
+  };
 
   // Check remote status on startup, when theater/date changes, and when the tab regains focus
   useEffect(() => {
@@ -445,13 +543,7 @@ const AppContent: React.FC = () => {
     setScrapeStatus("");
 
     if (isOverlayMode) {
-      const url = buildAmcShowtimesUrl(effectiveId, selectedDate);
-      if (url) {
-        postToHost({
-          type: "MATINEER_NAVIGATE_AMC",
-          payload: { theaterId: effectiveId, dateStr: selectedDate, url },
-        });
-      }
+      navigateOrLoadCachedOverlay(effectiveId, selectedDate);
       return;
     }
 
@@ -470,17 +562,7 @@ const AppContent: React.FC = () => {
         if (resolvedTargetId && resolvedTargetId !== theaterId) {
           setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTargetId);
         }
-        const url = buildAmcShowtimesUrl(resolvedTargetId, effectiveDate);
-        if (url) {
-          postToHost({
-            type: "MATINEER_NAVIGATE_AMC",
-            payload: {
-              theaterId: resolvedTargetId,
-              dateStr: effectiveDate,
-              url,
-            },
-          });
-        }
+        navigateOrLoadCachedOverlay(resolvedTargetId, effectiveDate);
       }
       setIsSavedModalOpen(false);
       return;
@@ -542,13 +624,7 @@ const AppContent: React.FC = () => {
       setActiveTab("movies");
       setSchedules([]);
       setScrapeStatus("");
-      const url = buildAmcShowtimesUrl(theaterId, dateStr);
-      if (url) {
-        postToHost({
-          type: "MATINEER_NAVIGATE_AMC",
-          payload: { theaterId, dateStr, url },
-        });
-      }
+      navigateOrLoadCachedOverlay(theaterId, dateStr);
       return;
     }
 

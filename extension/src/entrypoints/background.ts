@@ -4,7 +4,11 @@ import type { IpcMessage } from '../shared/types/ipc';
 import { preferencesRepo } from '../shared/db/repositories/preferencesRepo';
 import { cacheRepo } from '../shared/db/repositories/cacheRepo';
 import { savedSchedulesRepo } from '../shared/db/repositories/savedSchedulesRepo';
-import { getShowtimesService, ingestShowtimesService } from '../shared/services/showtimesService';
+import {
+  getCachedShowtimesService,
+  getShowtimesService,
+  ingestShowtimesService,
+} from '../shared/services/showtimesService';
 import {
   getOpenOverlayTabIds,
   getTabOverlayState,
@@ -18,6 +22,7 @@ import { getRemoteStatus } from '../shared/config/remoteStatus';
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
   'GET_SHOWTIMES',
+  'GET_CACHED_SHOWTIMES',
   'INGEST_AMC_SHOWTIMES',
   'SOLVE_SCHEDULES',
   'SUBSCRIBE_METADATA',
@@ -80,6 +85,12 @@ export default defineBackground(() => {
 
           case 'GET_SHOWTIMES': {
             const data = await getShowtimesService(message.payload);
+            sendResponse(data);
+            break;
+          }
+
+          case 'GET_CACHED_SHOWTIMES': {
+            const data = await getCachedShowtimesService(message.payload);
             sendResponse(data);
             break;
           }

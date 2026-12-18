@@ -213,6 +213,42 @@ export async function getShowtimesService(
   };
 }
 
+export interface GetCachedShowtimesParams {
+  theater_id: string;
+  date_str: string;
+}
+
+export async function getCachedShowtimesService(
+  params: GetCachedShowtimesParams
+): Promise<ShowtimesResponse | null> {
+  const providerId = 'amc';
+  const theater_id = resolveTheaterId(params.theater_id);
+  const { date_str } = params;
+  if (!theater_id || !date_str) return null;
+
+  const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theater_id, date_str);
+  if (!cachedShowtimes || !Array.isArray(cachedShowtimes.movies) || cachedShowtimes.movies.length === 0) {
+    return null;
+  }
+
+  const theaterObj = theaters.find((t: any) => t.id === theater_id);
+  let baseUrl = theaterObj?.showtimes_url;
+  if (!baseUrl && theaterObj?.city_slug) {
+    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theater_id}/showtimes`;
+  }
+  const cleanCachedBase = baseUrl ? baseUrl.split('?')[0] : undefined;
+
+  const enriched = await enrichMoviesWithPreferences(cachedShowtimes.movies, date_str);
+  return {
+    theater_id: cachedShowtimes.theater_id || theater_id,
+    theater_name: cachedShowtimes.theater_name || theaterObj?.name || 'AMC Theatre',
+    date: cachedShowtimes.date || date_str,
+    movies: enriched.movies,
+    total_showings: enriched.total_showings,
+    showtimes_url: cleanCachedBase ? `${cleanCachedBase}?date=${date_str}` : undefined,
+  };
+}
+
 export interface IngestShowtimesParams {
   theater_id: string;
   theater_name: string;

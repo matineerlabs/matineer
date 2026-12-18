@@ -19,6 +19,8 @@ const FAST_PATH_FALLBACK_MS = 2000;
 const OVERLAY_HOST_ID = 'matineer-amc-overlay-host';
 const EARLY_MASK_STYLE_ID = 'matineer-early-mask-style';
 const OVERLAY_SUPPRESS_STYLE_ID = 'matineer-overlay-suppress-style';
+const MATINEER_FAVICON_ID = 'matineer-tab-favicon';
+const MATINEER_TAB_TITLE = 'Matineer';
 const SESSION_OPEN_KEY = 'matineer_overlay_open';
 
 export default defineContentScript({
@@ -43,6 +45,7 @@ export default defineContentScript({
     let overlayHost: HTMLElement | null = null;
     let iframeEl: HTMLIFrameElement | null = null;
     let domObserver: MutationObserver | null = null;
+    let headObserver: MutationObserver | null = null;
 
     function getSessionOverlayFlag(): boolean {
       try {
@@ -137,11 +140,69 @@ export default defineContentScript({
       prevHtmlOverflow = null;
     }
 
+    function applyMatineerTabBranding() {
+      if (!isOverlayOpen) return;
+      if (document.title !== MATINEER_TAB_TITLE) {
+        document.title = MATINEER_TAB_TITLE;
+      }
+      const head = document.head;
+      if (!head) return;
+
+      const matineerIconUrl = chrome.runtime.getURL('icon/32.png');
+      const existingIcons = head.querySelectorAll<HTMLLinkElement>('link[rel*="icon" i]');
+      if (existingIcons.length > 0) {
+        for (const link of existingIcons) {
+          if (link.href !== matineerIconUrl) {
+            link.href = matineerIconUrl;
+          }
+        }
+        return;
+      }
+
+      const iconLink = document.createElement('link');
+      iconLink.id = MATINEER_FAVICON_ID;
+      iconLink.rel = 'icon';
+      iconLink.type = 'image/png';
+      iconLink.href = matineerIconUrl;
+      head.appendChild(iconLink);
+    }
+
+    function startTabBrandingGuard() {
+      applyMatineerTabBranding();
+      const observeHead = () => {
+        if (!isOverlayOpen || !document.head || headObserver) return;
+        applyMatineerTabBranding();
+        headObserver = new MutationObserver(() => {
+          applyMatineerTabBranding();
+        });
+        headObserver.observe(document.head, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      };
+
+      if (document.head) {
+        observeHead();
+      } else {
+        document.addEventListener('DOMContentLoaded', observeHead, { once: true });
+      }
+    }
+
+    function stopTabBrandingGuard() {
+      if (headObserver) {
+        headObserver.disconnect();
+        headObserver = null;
+      }
+      document.getElementById(MATINEER_FAVICON_ID)?.remove();
+    }
+
     function openOverlay() {
       if (isOverlayOpen) return;
       isOverlayOpen = true;
       lockHostScroll();
       installOverlaySuppressStyle();
+      startTabBrandingGuard();
 
       if (!overlayHost) {
         overlayHost = document.createElement('div');
@@ -192,6 +253,7 @@ export default defineContentScript({
     function closeOverlay() {
       removeEarlyMask();
       removeOverlaySuppressStyle();
+      stopTabBrandingGuard();
       if (!isOverlayOpen) return;
       isOverlayOpen = false;
       restoreHostScroll();
@@ -372,6 +434,15 @@ export default defineContentScript({
       }
 
       const currentCtx = extractAmcPageContext(document, window.location);
+      if (
+        theaterId &&
+        theaterId === currentCtx.theaterId &&
+        (!dateStr || dateStr === currentCtx.dateStr)
+      ) {
+        void syncShowtimes({ force: true, ignoreLoading: false });
+        return;
+      }
+
       const isDateOnlySwitch = Boolean(theaterId && theaterId === currentCtx.theaterId && dateStr);
       const isTheaterOnlySwitch = Boolean(
         theaterId && theaterId !== currentCtx.theaterId && (!dateStr || dateStr === currentCtx.dateStr)

@@ -252,21 +252,24 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       : undefined,
   });
 
-  // Load-in animation control: only runs when loading/reloading a day
+  // Load-in animation control: only runs when loading/reloading a day or switching theater
   const [shouldAnimate, setShouldAnimate] = useState(false);
   const prevLoadingRef = useRef(isLoading);
   const prevDateRef = useRef(selectedDate);
+  const prevTheaterRef = useRef(selectedTheaterId);
   const hasInitialAnimated = useRef(false);
 
   useLayoutEffect(() => {
     const dateChanged = prevDateRef.current !== selectedDate;
+    const theaterChanged = prevTheaterRef.current !== selectedTheaterId;
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
     const initialLoad = !hasInitialAnimated.current && !isLoading && movies.length > 0;
 
     prevDateRef.current = selectedDate;
+    prevTheaterRef.current = selectedTheaterId;
     prevLoadingRef.current = isLoading;
 
-    if ((dateChanged || justFinishedLoading || initialLoad) && !isLoading && movies.length > 0) {
+    if ((dateChanged || theaterChanged || justFinishedLoading || initialLoad) && !isLoading && movies.length > 0) {
       hasInitialAnimated.current = true;
       setShouldAnimate(true);
       const timer = setTimeout(() => {
@@ -274,7 +277,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       }, 650);
       return () => clearTimeout(timer);
     }
-  }, [selectedDate, isLoading, movies.length]);
+  }, [selectedDate, selectedTheaterId, isLoading, movies.length]);
 
   useEffect(() => {
     if (metadataProgress?.isOpen && metadataProgress.status !== "idle") {

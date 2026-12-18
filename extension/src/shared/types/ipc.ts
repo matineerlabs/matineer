@@ -31,6 +31,15 @@ export type GetShowtimesMessage = {
 };
 export type GetShowtimesResponse = ShowtimesResponse;
 
+export type GetCachedShowtimesMessage = {
+  action: 'GET_CACHED_SHOWTIMES';
+  payload: {
+    theater_id: string;
+    date_str: string;
+  };
+};
+export type GetCachedShowtimesResponse = ShowtimesResponse | null;
+
 export type IngestAmcShowtimesMessage = {
   action: 'INGEST_AMC_SHOWTIMES';
   payload: {
@@ -173,6 +182,7 @@ export type GetTabOverlayStateResponse = { open: boolean };
 export type IpcMessage =
   | GetTheatersMessage
   | GetShowtimesMessage
+  | GetCachedShowtimesMessage
   | IngestAmcShowtimesMessage
   | SubscribeMetadataMessage
   | CancelMetadataStreamMessage
@@ -196,6 +206,7 @@ export type IpcMessage =
 export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'GET_THEATERS' ? GetTheatersResponse :
   T extends 'GET_SHOWTIMES' ? GetShowtimesResponse :
+  T extends 'GET_CACHED_SHOWTIMES' ? GetCachedShowtimesResponse :
   T extends 'INGEST_AMC_SHOWTIMES' ? IngestAmcShowtimesResponse :
   T extends 'SUBSCRIBE_METADATA' ? SubscribeMetadataResponse :
   T extends 'CANCEL_METADATA_STREAM' ? CancelMetadataStreamResponse :

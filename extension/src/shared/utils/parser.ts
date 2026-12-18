@@ -110,6 +110,8 @@ export class AmcHtmlParser {
   private _extractPosterUrl(card: Element): string | null {
     const img = card.querySelector('img');
     if (img) {
+      const currentSrc = (img as HTMLImageElement).currentSrc;
+      if (currentSrc && currentSrc.startsWith('http')) return currentSrc;
       const src = img.getAttribute('src') || img.getAttribute('data-src');
       if (src && src.startsWith('http')) return src;
     }

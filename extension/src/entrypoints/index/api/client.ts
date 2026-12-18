@@ -21,6 +21,16 @@ export async function setTabOverlayState(
   return sendCommand("SET_TAB_OVERLAY_STATE", { open });
 }
 
+export async function fetchCachedShowtimes(
+  theaterId: string,
+  date: string
+): Promise<ShowtimesResponse | null> {
+  return sendCommand("GET_CACHED_SHOWTIMES", {
+    theater_id: theaterId,
+    date_str: date,
+  });
+}
+
 export async function fetchShowtimes(
   theaterId: string,
   date: string,
