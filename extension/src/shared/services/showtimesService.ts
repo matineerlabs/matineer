@@ -212,3 +212,46 @@ export async function getShowtimesService(
     showtimes_url: url,
   };
 }
+
+export interface IngestShowtimesParams {
+  theater_id: string;
+  theater_name: string;
+  date_str: string;
+  showtimes_url: string;
+  movies: MovieResponse[];
+  amc_filters_active?: boolean;
+}
+
+export async function ingestShowtimesService(
+  params: IngestShowtimesParams
+): Promise<ShowtimesResponse> {
+  const providerId = 'amc';
+  const theater_id = resolveTheaterId(params.theater_id);
+  const { date_str, showtimes_url, amc_filters_active } = params;
+  const rawMovies: MovieResponse[] = params.movies || [];
+
+  const theaterObj = theaters.find((t: any) => t.id === theater_id);
+  const theater_name = params.theater_name || theaterObj?.name || 'AMC Theatre';
+
+  // Only persist non-empty, unfiltered schedules into IndexedDB so filtered AMC views
+  // or unposted future dates never overwrite a full-day cache.
+  if (rawMovies.length > 0 && !amc_filters_active) {
+    await cacheRepo.saveShowtimes(providerId, theater_id, date_str, {
+      theater_id,
+      theater_name,
+      date: date_str,
+      movies: rawMovies,
+    });
+  }
+
+  const enriched = await enrichMoviesWithPreferences(rawMovies, date_str);
+
+  return {
+    theater_id,
+    theater_name,
+    date: date_str,
+    movies: enriched.movies,
+    total_showings: enriched.total_showings,
+    showtimes_url,
+  };
+}

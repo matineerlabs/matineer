@@ -4,7 +4,13 @@ import type { IpcMessage } from '../shared/types/ipc';
 import { preferencesRepo } from '../shared/db/repositories/preferencesRepo';
 import { cacheRepo } from '../shared/db/repositories/cacheRepo';
 import { savedSchedulesRepo } from '../shared/db/repositories/savedSchedulesRepo';
-import { getShowtimesService } from '../shared/services/showtimesService';
+import { getShowtimesService, ingestShowtimesService } from '../shared/services/showtimesService';
+import {
+  getOpenOverlayTabIds,
+  getTabOverlayState,
+  removeTabOverlayState,
+  setTabOverlayStateForTab,
+} from '../shared/services/tabOverlayService';
 import { solveSchedulesService } from '../shared/services/solverService';
 import { streamMetadataService, cancelMetadataStream } from '../shared/services/metadataService';
 import { getRemoteStatus } from '../shared/config/remoteStatus';
@@ -12,6 +18,7 @@ import { getRemoteStatus } from '../shared/config/remoteStatus';
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
   'GET_SHOWTIMES',
+  'INGEST_AMC_SHOWTIMES',
   'SOLVE_SCHEDULES',
   'SUBSCRIBE_METADATA',
   'CANCEL_METADATA_STREAM',
@@ -27,6 +34,8 @@ const BACKGROUND_ACTIONS = new Set<string>([
   'SAVE_SCHEDULE',
   'DELETE_SAVED_SCHEDULE',
   'CLEAR_PAST_SAVED_SCHEDULES',
+  'SET_TAB_OVERLAY_STATE',
+  'GET_TAB_OVERLAY_STATE',
 ]);
 
 export default defineBackground(() => {
@@ -44,6 +53,12 @@ export default defineBackground(() => {
       }
     });
   }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onRemoved) {
+    chrome.tabs.onRemoved.addListener((tabId) => {
+      removeTabOverlayState(tabId).catch(() => {});
+    });
+  }
+
   // IPC Message Router
   chrome.runtime.onMessage.addListener((message: any, sender, sendResponse) => {
     // If explicitly directed to another target (e.g. 'offscreen'), ignore
@@ -65,6 +80,12 @@ export default defineBackground(() => {
 
           case 'GET_SHOWTIMES': {
             const data = await getShowtimesService(message.payload);
+            sendResponse(data);
+            break;
+          }
+
+          case 'INGEST_AMC_SHOWTIMES': {
+            const data = await ingestShowtimesService(message.payload);
             sendResponse(data);
             break;
           }
@@ -202,6 +223,21 @@ export default defineBackground(() => {
             sendResponse({ status: 'ok', deleted_count: deletedCount });
             break;
           }
+
+          case 'SET_TAB_OVERLAY_STATE': {
+            const res = await setTabOverlayStateForTab(
+              sender.tab?.id,
+              Boolean(message.payload?.open)
+            );
+            sendResponse(res);
+            break;
+          }
+
+          case 'GET_TAB_OVERLAY_STATE': {
+            const res = await getTabOverlayState(sender.tab?.id);
+            sendResponse(res);
+            break;
+          }
         }
       } catch (err: any) {
         console.error(`Error processing action ${message.action}:`, err);
@@ -213,21 +249,38 @@ export default defineBackground(() => {
     return true;
   });
 
-  // Open or focus the standalone index.html app when the extension icon is clicked
+  // Open or focus an active Matineer tab (standalone index.html or AMC overlay tab)
   chrome.action.onClicked.addListener(async () => {
     const appUrl = chrome.runtime.getURL('index.html');
-    const tabs = await chrome.tabs.query({ url: `${appUrl}*` });
+    const standaloneTabs = await chrome.tabs.query({ url: `${appUrl}*` });
 
-    if (tabs.length > 0) {
-      let targetTab = tabs[0];
+    const candidateTabs: chrome.tabs.Tab[] = [...standaloneTabs];
+
+    if (candidateTabs.length === 0) {
+      const overlayTabIds = await getOpenOverlayTabIds();
+      for (const tabId of overlayTabIds) {
+        try {
+          const tab = await chrome.tabs.get(tabId);
+          if (tab?.id !== undefined) {
+            candidateTabs.push(tab);
+          }
+        } catch {
+          // Tab no longer exists; prune stale entry
+          await removeTabOverlayState(tabId);
+        }
+      }
+    }
+
+    if (candidateTabs.length > 0) {
+      let targetTab = candidateTabs[0];
       try {
         const currentWindow = await chrome.windows.getLastFocused();
-        const sameWindowTab = tabs.find((t) => t.windowId === currentWindow.id);
+        const sameWindowTab = candidateTabs.find((t) => t.windowId === currentWindow.id);
         if (sameWindowTab) {
           targetTab = sameWindowTab;
         }
       } catch {
-        // Fall back to tabs[0] if no focused window is available
+        // Fall back to candidateTabs[0] if no focused window is available
       }
 
       if (targetTab?.id !== undefined) {

@@ -38,6 +38,8 @@ interface MoviesTabProps {
   onRefreshShowtimes?: () => void;
   showQuickStart?: boolean;
   onDismissQuickStart?: () => void;
+  isOverlayMode?: boolean;
+  amcFiltersActive?: boolean;
 }
 
 const MovieCardSkeleton: React.FC = () => (
@@ -151,6 +153,8 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   onRefreshShowtimes,
   showQuickStart = false,
   onDismissQuickStart,
+  isOverlayMode = false,
+  amcFiltersActive = false,
 }) => {
   const settingsContext = useOptionalSettings();
   const rankNonAListLast = settingsContext?.settings?.rankNonAListLast ?? false;
@@ -356,7 +360,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       : 0;
   }, [renderedProgress?.current, renderedProgress?.total]);
 
-  if (showQuickStart && (!selectedTheaterId || !selectedDate)) {
+  if (!isOverlayMode && showQuickStart && (!selectedTheaterId || !selectedDate)) {
     return (
       <QuickStartCard
         selectedTheaterId={selectedTheaterId}
@@ -365,7 +369,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     );
   }
 
-  if (!selectedTheaterId) {
+  if (!isOverlayMode && !selectedTheaterId) {
     return (
       <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
         <MapPin className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
@@ -385,7 +389,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     );
   }
 
-  if (!selectedDate) {
+  if (!isOverlayMode && !selectedDate) {
     return (
       <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
         <Calendar className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
@@ -397,7 +401,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     );
   }
 
-  if (isLoading) {
+  if (isLoading || (isOverlayMode && (!selectedTheaterId || !selectedDate))) {
     return (
       <MoviesTabSkeleton
         selectedDate={selectedDate}
@@ -505,6 +509,16 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
 
   return (
     <div className={`space-y-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
+      {isOverlayMode && amcFiltersActive && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-2 text-xs border bg-blue-950/35 border-blue-500/35 text-blue-100"
+        >
+          <span>
+            AMC page filters (Movie or Format) are active on the AMC page (click X to adjust) and may limit the showtimes shown here.
+          </span>
+        </div>
+      )}
       {metadataError && (
         <div
           role="alert"

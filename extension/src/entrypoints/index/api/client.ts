@@ -15,6 +15,12 @@ export async function fetchTheaters(): Promise<TheaterResponse[]> {
   return sendCommand("GET_THEATERS");
 }
 
+export async function setTabOverlayState(
+  open: boolean
+): Promise<{ success: boolean; open: boolean }> {
+  return sendCommand("SET_TAB_OVERLAY_STATE", { open });
+}
+
 export async function fetchShowtimes(
   theaterId: string,
   date: string,

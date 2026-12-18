@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, Moon, Sun, X } from "lucide-react";
-import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate } from "./api/client";
-import type { RemoteStatusResponse } from "../../shared/types/schemas";
+import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState } from "./api/client";
+import type { RemoteStatusResponse, ShowtimesResponse } from "../../shared/types/schemas";
+import type { MatineerHostToIframeMessage, MatineerIframeToHostMessage } from "../../shared/types/overlay";
 import { HeaderBanner } from "./components/layout/HeaderBanner";
 import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsModal, SettingsTab } from "./components/common/SettingsModal";
@@ -22,8 +23,14 @@ import {
 } from "../../shared/utils/storage";
 import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 
+const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
+
 const AppContent: React.FC = () => {
   const { settings, updateSettings } = useSettings();
+  const isOverlayMode = useMemo(
+    () => new URLSearchParams(window.location.search).get("mode") === "overlay",
+    []
+  );
   // Navigation
   const [activeTab, setActiveTab] = useState<"movies" | "schedules">("movies");
 
@@ -78,6 +85,51 @@ const AppContent: React.FC = () => {
   const [isUpdatingExtension, setIsUpdatingExtension] = useState<boolean>(false);
   const [updateFeedback, setUpdateFeedback] = useState<string>("");
 
+  // Overlay sync state (used only when ?mode=overlay)
+  const [overlayState, setOverlayState] = useState<{
+    isLoading: boolean;
+    showtimes: ShowtimesResponse | null;
+    error: string | null;
+    amcFiltersActive: boolean;
+    theaterName: string;
+  }>({
+    isLoading: isOverlayMode,
+    showtimes: null,
+    error: null,
+    amcFiltersActive: false,
+    theaterName: "",
+  });
+
+  const postToHost = (msg: MatineerIframeToHostMessage) => {
+    if (!isOverlayMode || window.parent === window) return;
+    window.parent.postMessage(msg, AMC_HOST_ORIGIN);
+  };
+
+  const currentTheater = useMemo(() => {
+    return theaters.find((t) => t.id === theaterId);
+  }, [theaters, theaterId]);
+
+  const buildAmcShowtimesUrl = (targetTheaterId: string, targetDateStr?: string): string => {
+    const resolvedId = resolveTheaterId(targetTheaterId);
+    const targetTheater = theaters.find((t) => t.id === resolvedId);
+    let baseUrl =
+      targetTheater?.showtimes_url ||
+      (targetTheater?.city_slug
+        ? `${AMC_HOST_ORIGIN}/movie-theatres/${targetTheater.city_slug}/${targetTheater.id}/showtimes`
+        : "");
+    if (!baseUrl && resolvedId && resolvedId === resolveTheaterId(theaterId)) {
+      baseUrl = overlayState.showtimes?.showtimes_url || "";
+    }
+    if (!baseUrl) return "";
+    const cleanBase = baseUrl.split("?")[0] ?? baseUrl;
+    return targetDateStr ? `${cleanBase}?date=${targetDateStr}` : cleanBase;
+  };
+
+  const launcherTargetUrl = useMemo(() => {
+    if (isOverlayMode || !theaterId || !selectedDate) return "";
+    return buildAmcShowtimesUrl(theaterId, selectedDate);
+  }, [isOverlayMode, theaterId, selectedDate, theaters, overlayState.showtimes?.showtimes_url]);
+
   // 1. Hook: Showtime fetching, caching, and RT/IMDb live streaming
   const {
     movies,
@@ -104,7 +156,23 @@ const AppContent: React.FC = () => {
       if (reason === "invalid_key") {
         setKeyInvalidState(true);
       }
-    }
+    },
+    isOverlayMode
+      ? {
+          enabled: true,
+          isLoading: overlayState.isLoading,
+          showtimes: overlayState.showtimes,
+          error: overlayState.error,
+          onRequestResync: () => postToHost({ type: "MATINEER_REQUEST_RESYNC" }),
+        }
+      : launcherTargetUrl
+      ? {
+          enabled: true,
+          isLoading: true,
+          showtimes: null,
+          error: null,
+        }
+      : undefined
   );
 
   // 2. Hook: Movie preferences, format toggling, seen / won't watch, optimistic sync & pinning
@@ -184,6 +252,10 @@ const AppContent: React.FC = () => {
       setTheaters(th);
       setFavoriteTheaterIds(resolvedFavorites);
 
+      if (isOverlayMode) {
+        return;
+      }
+
       if (effectiveTheaterId && catalogIds.has(effectiveTheaterId)) {
         setTheaterId(effectiveTheaterId);
         setIsTheaterModalOpen(false);
@@ -193,7 +265,106 @@ const AppContent: React.FC = () => {
         setShowQuickStart(!quickStartSeen);
       }
     });
-  }, []);
+  }, [isOverlayMode]);
+
+  const prevOverlayTheaterIdRef = useRef<string>("");
+  const prevOverlayDateRef = useRef<string>("");
+
+  // Overlay mode: listen for MATINEER_SYNC_STATE from content script & notify readiness
+  useEffect(() => {
+    if (!isOverlayMode) return;
+
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== AMC_HOST_ORIGIN) return;
+      if (event.source !== window.parent) return;
+
+      const msg = event.data as MatineerHostToIframeMessage | undefined;
+      if (!msg || msg.type !== "MATINEER_SYNC_STATE") return;
+
+      const {
+        theaterId: nextTheaterId,
+        theaterName: nextTheaterName,
+        dateStr: nextDateStr,
+        isLoading,
+        amcFiltersActive,
+        showtimes,
+        error,
+      } = msg.payload;
+
+      const theaterChanged =
+        Boolean(prevOverlayTheaterIdRef.current) &&
+        Boolean(nextTheaterId) &&
+        prevOverlayTheaterIdRef.current !== nextTheaterId;
+      const dateChanged =
+        Boolean(prevOverlayDateRef.current) &&
+        Boolean(nextDateStr) &&
+        prevOverlayDateRef.current !== nextDateStr;
+
+      if (theaterChanged || dateChanged) {
+        handleUnpinShowing();
+        setSchedules([]);
+      }
+
+      prevOverlayTheaterIdRef.current = nextTheaterId;
+      prevOverlayDateRef.current = nextDateStr;
+
+      setTheaterId(nextTheaterId);
+      setSelectedDate(nextDateStr);
+      setOverlayState({
+        isLoading,
+        showtimes,
+        error: error ?? null,
+        amcFiltersActive,
+        theaterName: nextTheaterName,
+      });
+    };
+
+    window.addEventListener("message", handleMessage);
+    postToHost({ type: "MATINEER_IFRAME_READY" });
+    return () => window.removeEventListener("message", handleMessage);
+  }, [isOverlayMode, handleUnpinShowing, setSchedules]);
+
+  // Launcher mode: when theater + date are selected with a valid AMC URL, enable tab overlay and redirect
+  useEffect(() => {
+    if (isOverlayMode || !theaterId || !selectedDate || !launcherTargetUrl) return;
+    let cancelled = false;
+    (async () => {
+      await setStorageItem(STORAGE_KEYS.THEATER_ID, theaterId).catch(() => {});
+      await setTabOverlayState(true).catch(() => {});
+      if (!cancelled) {
+        window.location.href = launcherTargetUrl;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl]);
+
+  // Overlay mode: Escape key closes overlay when no modal is open
+  useEffect(() => {
+    if (!isOverlayMode) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !isSettingsModalOpen &&
+        !isAboutModalOpen &&
+        !isQuickStartModalOpen &&
+        !isSavedModalOpen &&
+        !isTheaterModalOpen
+      ) {
+        postToHost({ type: "MATINEER_CLOSE_OVERLAY" });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isOverlayMode,
+    isSettingsModalOpen,
+    isAboutModalOpen,
+    isQuickStartModalOpen,
+    isSavedModalOpen,
+    isTheaterModalOpen,
+  ]);
 
   // Check remote status on startup, when theater/date changes, and when the tab regains focus
   useEffect(() => {
@@ -232,12 +403,22 @@ const AppContent: React.FC = () => {
   // If the calendar day rolls over past the currently selected date, advance to today
   useEffect(() => {
     if (selectedDate && selectedDate < todayStr) {
-      setSelectedDate(todayStr);
       handleUnpinShowing();
-      setMovies([]);
       setSchedules([]);
+      if (isOverlayMode) {
+        const url = buildAmcShowtimesUrl(theaterId, todayStr);
+        if (url) {
+          postToHost({
+            type: "MATINEER_NAVIGATE_AMC",
+            payload: { theaterId, dateStr: todayStr, url },
+          });
+        }
+        return;
+      }
+      setSelectedDate(todayStr);
+      setMovies([]);
     }
-  }, [todayStr, selectedDate, handleUnpinShowing, setMovies, setSchedules]);
+  }, [todayStr, selectedDate, isOverlayMode, theaterId, theaters, overlayState.showtimes?.showtimes_url, handleUnpinShowing, setMovies, setSchedules]);
 
   const handleTriggerUpdate = async () => {
     setIsUpdatingExtension(true);
@@ -268,21 +449,11 @@ const AppContent: React.FC = () => {
     });
   };
 
-  const currentTheater = useMemo(() => {
-    return theaters.find((t) => t.id === theaterId);
-  }, [theaters, theaterId]);
-
   const effectiveShowtimesUrl = useMemo(() => {
     if (showtimesUrl) return showtimesUrl;
-    if (!currentTheater || !selectedDate) return "";
-    const base =
-      currentTheater.showtimes_url ||
-      (currentTheater.city_slug
-        ? `https://www.amctheatres.com/movie-theatres/${currentTheater.city_slug}/${currentTheater.id}/showtimes`
-        : "");
-    if (!base) return "";
-    return `${base.split("?")[0]}?date=${selectedDate}`;
-  }, [showtimesUrl, currentTheater, selectedDate]);
+    if (!theaterId || !selectedDate) return "";
+    return buildAmcShowtimesUrl(theaterId, selectedDate);
+  }, [showtimesUrl, theaterId, selectedDate, theaters, overlayState.showtimes?.showtimes_url]);
 
   const handleSelectTheater = (newTheaterId: string) => {
     if (isScraping) return;
@@ -294,15 +465,53 @@ const AppContent: React.FC = () => {
       setIsTheaterModalOpen(false);
       return;
     }
-    setTheaterId(effectiveId);
     setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId);
     setIsTheaterModalOpen(false);
-    setMovies([]);
     setSchedules([]);
     setScrapeStatus("");
+
+    if (isOverlayMode) {
+      const url = buildAmcShowtimesUrl(effectiveId, selectedDate);
+      if (url) {
+        postToHost({
+          type: "MATINEER_NAVIGATE_AMC",
+          payload: { theaterId: effectiveId, dateStr: selectedDate, url },
+        });
+      }
+      return;
+    }
+
+    setTheaterId(effectiveId);
+    setMovies([]);
   };
 
   const handleOpenSavedInPlanner = (targetTheaterId: string, targetDateStr: string) => {
+    if (isOverlayMode) {
+      const resolvedTargetId = targetTheaterId ? resolveTheaterId(targetTheaterId) : theaterId;
+      const effectiveDate = targetDateStr || selectedDate;
+      const needsNavigation =
+        (resolvedTargetId && resolvedTargetId !== theaterId) ||
+        (effectiveDate && effectiveDate !== selectedDate);
+      if (needsNavigation) {
+        if (resolvedTargetId && resolvedTargetId !== theaterId) {
+          setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTargetId);
+        }
+        const url = buildAmcShowtimesUrl(resolvedTargetId, effectiveDate);
+        if (url) {
+          postToHost({
+            type: "MATINEER_NAVIGATE_AMC",
+            payload: {
+              theaterId: resolvedTargetId,
+              dateStr: effectiveDate,
+              url,
+            },
+          });
+        }
+      }
+      setIsSavedModalOpen(false);
+      return;
+    }
+
     if (isScraping) return;
     if (targetDateStr && targetDateStr >= todayStr && targetDateStr !== selectedDate) {
       handleSelectDate(targetDateStr);
@@ -352,8 +561,24 @@ const AppContent: React.FC = () => {
 
   const handleSelectDate = (dateStr: string) => {
     if (isScraping) return;
-    setSelectedDate(dateStr);
     handleUnpinShowing();
+
+    if (isOverlayMode) {
+      if (!dateStr || dateStr === selectedDate) return;
+      setActiveTab("movies");
+      setSchedules([]);
+      setScrapeStatus("");
+      const url = buildAmcShowtimesUrl(theaterId, dateStr);
+      if (url) {
+        postToHost({
+          type: "MATINEER_NAVIGATE_AMC",
+          payload: { theaterId, dateStr, url },
+        });
+      }
+      return;
+    }
+
+    setSelectedDate(dateStr);
     if (dateStr !== selectedDate) {
       setMovies([]);
       setSchedules([]);
@@ -548,6 +773,21 @@ const AppContent: React.FC = () => {
                       <Info className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
                       <span className="text-xs">About &amp; Legal</span>
                     </button>
+
+                    {isOverlayMode && (
+                      <>
+                        <div className="w-px h-3.5 bg-dark-border/80" />
+                        <button
+                          type="button"
+                          onClick={() => postToHost({ type: "MATINEER_CLOSE_OVERLAY" })}
+                          aria-label="Close overlay"
+                          title="Show AMC page underneath"
+                          className="w-7 h-7 rounded-lg bg-dark-card border border-dark-border hover:bg-red-950/50 hover:border-red-500/50 hover:text-red-300 text-gray-300 flex items-center justify-center transition"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -620,7 +860,7 @@ const AppContent: React.FC = () => {
                     loadError={loadError}
                     selectedDate={selectedDate}
                     selectedTheaterId={theaterId}
-                    theaterName={currentTheater?.name}
+                    theaterName={currentTheater?.name || overlayState.theaterName}
                     showtimesUrl={effectiveShowtimesUrl}
                     metadataProgress={metadataProgress}
                     metadataError={metadataError}
@@ -641,6 +881,8 @@ const AppContent: React.FC = () => {
                     onRefreshShowtimes={() => loadShowtimes(true)}
                     showQuickStart={showQuickStart}
                     onDismissQuickStart={dismissQuickStart}
+                    isOverlayMode={isOverlayMode}
+                    amcFiltersActive={overlayState.amcFiltersActive}
                   />
                 </div>
 

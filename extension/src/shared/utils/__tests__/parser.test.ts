@@ -142,4 +142,35 @@ describe('AmcHtmlParser', () => {
     expect(movies.find(m => m.title === 'Movie Two')?.rated).toBe('PG-13');
     expect(movies.find(m => m.title === 'Movie Three')?.rated).toBe('PG-13');
   });
+
+  it('parseDocument parses both a live Document and a scoped Element (#showtime-results)', () => {
+    const html = `
+      <html><body>
+        <header><a href="/movies/ignored-nav">All Movies</a></header>
+        <main id="showtime-results">
+          <section>
+            <h2><a href="/movies/live-dom-movie">Live DOM Movie</a></h2>
+            <span>1 HR 50 MIN</span>
+            <li role="listitem" aria-label="IMAX at AMC Showtimes">
+              <h3><span>IMAX at AMC</span></h3>
+              <a href="/showtimes/999" aria-label="6:15 PM">6:15pm</a>
+            </li>
+          </section>
+        </main>
+      </body></html>
+    `;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const mainEl = doc.querySelector('#showtime-results')!;
+
+    const parser = new AmcHtmlParser();
+    const fromDoc = parser.parseDocument(doc);
+    const fromEl = parser.parseDocument(mainEl);
+
+    expect(fromDoc).toHaveLength(1);
+    expect(fromDoc[0]!.title).toBe('Live DOM Movie');
+    expect(fromDoc[0]!.runtime_min).toBe(110);
+    expect(fromDoc[0]!.showings_by_format?.['IMAX at AMC']?.[0]?.time).toBe('6:15pm');
+
+    expect(fromEl).toEqual(fromDoc);
+  });
 });

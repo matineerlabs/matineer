@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getShowtimesService } from '../showtimesService';
+import { getShowtimesService, ingestShowtimesService } from '../showtimesService';
 import { AMC_QUEUE_ERROR_MESSAGE } from '../../utils/amcQueue';
 import { cacheRepo } from '../../db/repositories/cacheRepo';
 
@@ -260,5 +260,94 @@ describe('getShowtimesService', () => {
 
     expect(res.movies).toHaveLength(1);
     expect(res.movies[0]!.title).toBe('Dune');
+  });
+});
+
+describe('ingestShowtimesService', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves unfiltered non-empty movies to cacheRepo and enriches with preferences', async () => {
+    const saveSpy = vi.spyOn(cacheRepo, 'saveShowtimes').mockResolvedValue(undefined);
+    vi.spyOn(cacheRepo, 'getMovieMetadata').mockResolvedValue({
+      rt_score: '91%',
+      audience_score: '95%',
+      imdb_rating: '8.2',
+      rated: 'PG-13',
+    } as any);
+
+    const res = await ingestShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date_str: '2026-12-17',
+      showtimes_url: 'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17',
+      movies: [
+        {
+          title: 'Dune',
+          runtime_min: 155,
+          runtime_str: '2h35m',
+          all_formats: ['IMAX at AMC'],
+          showings_by_format: { 'IMAX at AMC': [{ time: '7:00pm' }] },
+        },
+      ],
+      amc_filters_active: false,
+    });
+
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(saveSpy).toHaveBeenCalledWith(
+      'amc',
+      'amc-westminster-promenade-24',
+      '2026-12-17',
+      expect.objectContaining({
+        theater_id: 'amc-westminster-promenade-24',
+        theater_name: 'AMC Westminster Promenade 24',
+        date: '2026-12-17',
+      })
+    );
+    expect(res.total_showings).toBe(1);
+    expect(res.movies[0]!.rt_score).toBe('91%');
+    expect(res.movies[0]!.allowed_formats).toEqual(['IMAX at AMC']);
+  });
+
+  it('skips cache writes when amc_filters_active is true', async () => {
+    const saveSpy = vi.spyOn(cacheRepo, 'saveShowtimes').mockResolvedValue(undefined);
+
+    const res = await ingestShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date_str: '2026-12-17',
+      showtimes_url: 'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17',
+      movies: [
+        {
+          title: 'Dune',
+          runtime_min: 155,
+          runtime_str: '2h35m',
+          all_formats: ['IMAX at AMC'],
+          showings_by_format: { 'IMAX at AMC': [{ time: '7:00pm' }] },
+        },
+      ],
+      amc_filters_active: true,
+    });
+
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(res.movies).toHaveLength(1);
+  });
+
+  it('skips cache writes when movies array is empty', async () => {
+    const saveSpy = vi.spyOn(cacheRepo, 'saveShowtimes').mockResolvedValue(undefined);
+
+    const res = await ingestShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date_str: '2026-12-17',
+      showtimes_url: 'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17',
+      movies: [],
+      amc_filters_active: false,
+    });
+
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(res.movies).toEqual([]);
+    expect(res.total_showings).toBe(0);
   });
 });

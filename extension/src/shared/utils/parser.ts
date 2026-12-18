@@ -398,7 +398,10 @@ export class AmcHtmlParser {
     const doc = parser.parseFromString(html, 'text/html');
 
     this._resolveStreamedSegments(doc);
+    return this.parseDocument(doc);
+  }
 
+  parseDocument(doc: Document | Element): MovieResponse[] {
     const movieLinks = Array.from(doc.querySelectorAll('a[href*="/movies/"]'));
     if (movieLinks.length === 0) {
       const allLinks = Array.from(doc.querySelectorAll('a'));
@@ -421,7 +424,7 @@ export class AmcHtmlParser {
       let card = link.closest('div[class*="ShowtimesByTheatre-film"], div[class*="ShowtimesByTheatre-film" i], div[class*="Film" i], section, div.movie');
       if (!card) {
         let curr: Element | null = link;
-        while (curr && curr.tagName.toLowerCase() !== 'body') {
+        while (curr && curr !== doc && curr.tagName.toLowerCase() !== 'body') {
           const parent: HTMLElement | null = curr.parentElement;
           if (!parent) break;
           const subLinks = Array.from(parent.querySelectorAll('a[href*="/movies/"]'));

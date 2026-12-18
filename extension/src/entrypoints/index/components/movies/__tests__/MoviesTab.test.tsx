@@ -235,4 +235,51 @@ describe("MoviesTab MDBList prompt banner", () => {
 
     expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
   });
+
+  it("suppresses standalone empty theater/date prompts in overlay mode and shows loading skeleton", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).not.toContain("No Theater Selected");
+    expect(container?.textContent).not.toContain("No Date Selected");
+    expect(container?.textContent).toContain("Loading showtimes & formats...");
+  });
+
+  it("shows AMC page filters notice when isOverlayMode and amcFiltersActive are true", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            isOverlayMode={true}
+            amcFiltersActive={true}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC page filters (Movie or Format) are active on the AMC page");
+  });
 });
