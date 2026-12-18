@@ -16,7 +16,6 @@ import type {
 const DEBOUNCE_MS = 350;
 const LOADING_FALLBACK_MS = 5000;
 const FAST_PATH_FALLBACK_MS = 2000;
-const TRIGGER_HOST_ID = 'matineer-amc-trigger-host';
 const OVERLAY_HOST_ID = 'matineer-amc-overlay-host';
 const EARLY_MASK_STYLE_ID = 'matineer-early-mask-style';
 const OVERLAY_SUPPRESS_STYLE_ID = 'matineer-overlay-suppress-style';
@@ -41,8 +40,6 @@ export default defineContentScript({
     let loadingFallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let fastPathFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-    let triggerHost: HTMLElement | null = null;
-    let triggerCountPill: HTMLElement | null = null;
     let overlayHost: HTMLElement | null = null;
     let iframeEl: HTMLIFrameElement | null = null;
     let domObserver: MutationObserver | null = null;
@@ -122,103 +119,6 @@ export default defineContentScript({
         payload: lastState,
       };
       iframeEl.contentWindow.postMessage(msg, extensionOrigin);
-    }
-
-    function updateTriggerLabel(text: string) {
-      if (triggerCountPill) {
-        triggerCountPill.textContent = text;
-      }
-    }
-
-    function ensureTriggerMounted() {
-      const mainEl = document.querySelector<HTMLElement>('#showtime-results');
-      if (!mainEl && !document.body) return;
-
-      if (triggerHost && mainEl && mainEl.contains(triggerHost)) return;
-
-      if (!triggerHost) {
-        triggerHost = document.createElement('div');
-        triggerHost.id = TRIGGER_HOST_ID;
-        const shadow = triggerHost.attachShadow({ mode: 'open' });
-
-        const style = document.createElement('style');
-        style.textContent = `
-          :host {
-            display: block;
-            margin: 12px 16px 4px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          }
-          .matineer-trigger {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 9px 14px;
-            border-radius: 10px;
-            border: 1px solid rgba(56, 189, 248, 0.45);
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: #f8fafc;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45);
-            transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
-          }
-          .matineer-trigger:hover {
-            border-color: rgba(56, 189, 248, 0.85);
-            transform: translateY(-1px);
-            box-shadow: 0 6px 18px rgba(14, 165, 233, 0.25);
-          }
-          .matineer-trigger img {
-            width: 18px;
-            height: 18px;
-            border-radius: 4px;
-          }
-          .matineer-pill {
-            padding: 2px 8px;
-            border-radius: 9999px;
-            background: rgba(56, 189, 248, 0.18);
-            color: #7dd3fc;
-            font-size: 11px;
-            font-weight: 600;
-          }
-        `;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'matineer-trigger';
-        btn.addEventListener('click', () => {
-          void setTabOverlayOpen(true);
-          openOverlay();
-        });
-
-        const icon = document.createElement('img');
-        icon.src = chrome.runtime.getURL('icon/32.png');
-        icon.alt = '';
-
-        const label = document.createElement('span');
-        label.textContent = 'Plan Marathon with Matineer';
-
-        triggerCountPill = document.createElement('span');
-        triggerCountPill.className = 'matineer-pill';
-        triggerCountPill.textContent = 'Loading...';
-
-        btn.append(icon, label, triggerCountPill);
-        shadow.append(style, btn);
-      }
-
-      if (mainEl) {
-        triggerHost.style.position = '';
-        triggerHost.style.bottom = '';
-        triggerHost.style.right = '';
-        triggerHost.style.zIndex = '';
-        mainEl.insertAdjacentElement('afterbegin', triggerHost);
-      } else if (document.body && !document.body.contains(triggerHost)) {
-        triggerHost.style.position = 'fixed';
-        triggerHost.style.bottom = '20px';
-        triggerHost.style.right = '20px';
-        triggerHost.style.zIndex = '2147483630';
-        document.body.appendChild(triggerHost);
-      }
     }
 
     function lockHostScroll() {
@@ -318,7 +218,6 @@ export default defineContentScript({
         clearTimeout(loadingFallbackTimer);
         loadingFallbackTimer = null;
       }
-      triggerHost?.remove();
       lastFingerprint = '';
       lastState = null;
     }
@@ -326,12 +225,13 @@ export default defineContentScript({
     async function syncShowtimes(options: { force?: boolean; ignoreLoading?: boolean } = {}) {
       const { force = false, ignoreLoading = false } = options;
 
+      if (!isOverlayOpen) return;
+
       if (!isAmcShowtimesPath(window.location.pathname)) {
         cleanupOnRouteExit();
         return;
       }
 
-      ensureTriggerMounted();
       const ctx = extractAmcPageContext(document, window.location);
 
       if (!ignoreLoading && isAmcResultsLoading(document)) {
@@ -346,7 +246,6 @@ export default defineContentScript({
                 : null,
             error: null,
           };
-          updateTriggerLabel('Loading...');
           postStateToIframe();
         }
         return;
@@ -403,8 +302,6 @@ export default defineContentScript({
           showtimes: response,
           error: null,
         };
-        const count = response.movies.length;
-        updateTriggerLabel(`${count} ${count === 1 ? 'movie' : 'movies'}`);
         postStateToIframe();
       } catch (err: any) {
         lastState = {
@@ -413,18 +310,17 @@ export default defineContentScript({
           showtimes: null,
           error: err?.message || 'Failed to ingest AMC showtimes.',
         };
-        updateTriggerLabel('Retry');
         postStateToIframe();
       }
     }
 
     function scheduleSync(force = false) {
+      if (!isOverlayOpen) return;
+
       if (!isAmcShowtimesPath(window.location.pathname)) {
         cleanupOnRouteExit();
         return;
       }
-
-      ensureTriggerMounted();
 
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
@@ -444,6 +340,8 @@ export default defineContentScript({
         return;
       }
 
+      if (!isOverlayOpen) return;
+
       lastFingerprint = '';
       const ctx = extractAmcPageContext(document, window.location);
       lastState = {
@@ -452,7 +350,6 @@ export default defineContentScript({
         showtimes: null,
         error: null,
       };
-      updateTriggerLabel('Loading...');
       postStateToIframe();
 
       if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
@@ -499,7 +396,6 @@ export default defineContentScript({
           showtimes: null,
           error: null,
         };
-        updateTriggerLabel('Loading...');
         postStateToIframe();
 
         fastPathFallbackTimer = setTimeout(() => {
@@ -537,10 +433,6 @@ export default defineContentScript({
           revealIframe();
           postStateToIframe();
           break;
-        case 'MATINEER_CLOSE_OVERLAY':
-          void setTabOverlayOpen(false);
-          closeOverlay();
-          break;
         case 'MATINEER_REQUEST_RESYNC':
           void syncShowtimes({ force: true, ignoreLoading: false });
           break;
@@ -549,13 +441,6 @@ export default defineContentScript({
             void handleNavigateAmc(data.payload);
           }
           break;
-      }
-    });
-
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (isOverlayOpen && e.key === 'Escape') {
-        void setTabOverlayOpen(false);
-        closeOverlay();
       }
     });
 
@@ -604,6 +489,11 @@ export default defineContentScript({
           if (res?.open && isAmcShowtimesPath(window.location.pathname)) {
             setSessionOverlayFlag(true);
             openOverlay();
+            if (document.body) {
+              startDomObservation();
+            } else {
+              document.addEventListener('DOMContentLoaded', startDomObservation, { once: true });
+            }
           } else {
             setSessionOverlayFlag(false);
             closeOverlay();
@@ -614,12 +504,6 @@ export default defineContentScript({
             removeEarlyMask();
           }
         });
-    }
-
-    if (document.body) {
-      startDomObservation();
-    } else {
-      document.addEventListener('DOMContentLoaded', startDomObservation, { once: true });
     }
   },
 });

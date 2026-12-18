@@ -54,7 +54,7 @@ describe("App overlay mode", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps full Sidebar and renders [X] close button in overlay mode", async () => {
+  it("keeps full Sidebar and omits close button in overlay mode", async () => {
     Object.defineProperty(window, "location", {
       value: new URL("chrome-extension://test-id/index.html?mode=overlay"),
       writable: true,
@@ -72,18 +72,9 @@ describe("App overlay mode", () => {
 
     expect(container?.textContent).toContain("Select AMC Theater");
     expect(container?.textContent).toContain("Date Selection");
-
-    const closeBtn = container?.querySelector(
-      'button[title="Show AMC page underneath"]'
-    ) as HTMLButtonElement | null;
-    expect(closeBtn).toBeTruthy();
-
-    act(() => {
-      closeBtn!.click();
-    });
-
+    expect(container?.querySelector('button[aria-label="Close overlay"]')).toBeNull();
     expect(postMessageSpy).toHaveBeenCalledWith(
-      { type: "MATINEER_CLOSE_OVERLAY" },
+      { type: "MATINEER_IFRAME_READY" },
       "https://www.amctheatres.com"
     );
   });

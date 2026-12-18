@@ -340,32 +340,6 @@ const AppContent: React.FC = () => {
     };
   }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl]);
 
-  // Overlay mode: Escape key closes overlay when no modal is open
-  useEffect(() => {
-    if (!isOverlayMode) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        !isSettingsModalOpen &&
-        !isAboutModalOpen &&
-        !isQuickStartModalOpen &&
-        !isSavedModalOpen &&
-        !isTheaterModalOpen
-      ) {
-        postToHost({ type: "MATINEER_CLOSE_OVERLAY" });
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    isOverlayMode,
-    isSettingsModalOpen,
-    isAboutModalOpen,
-    isQuickStartModalOpen,
-    isSavedModalOpen,
-    isTheaterModalOpen,
-  ]);
-
   // Check remote status on startup, when theater/date changes, and when the tab regains focus
   useEffect(() => {
     const checkStatus = () => {
@@ -773,21 +747,6 @@ const AppContent: React.FC = () => {
                       <Info className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
                       <span className="text-xs">About &amp; Legal</span>
                     </button>
-
-                    {isOverlayMode && (
-                      <>
-                        <div className="w-px h-3.5 bg-dark-border/80" />
-                        <button
-                          type="button"
-                          onClick={() => postToHost({ type: "MATINEER_CLOSE_OVERLAY" })}
-                          aria-label="Close overlay"
-                          title="Show AMC page underneath"
-                          className="w-7 h-7 rounded-lg bg-dark-card border border-dark-border hover:bg-red-950/50 hover:border-red-500/50 hover:text-red-300 text-gray-300 flex items-center justify-center transition"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </>
-                    )}
                   </div>
                 </div>
               </div>

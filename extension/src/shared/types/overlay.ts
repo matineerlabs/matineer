@@ -18,7 +18,6 @@ export type MatineerHostToIframeMessage = MatineerSyncStateMessage;
 
 export type MatineerIframeToHostMessage =
   | { type: 'MATINEER_IFRAME_READY' }
-  | { type: 'MATINEER_CLOSE_OVERLAY' }
   | { type: 'MATINEER_REQUEST_RESYNC' }
   | {
       type: 'MATINEER_NAVIGATE_AMC';

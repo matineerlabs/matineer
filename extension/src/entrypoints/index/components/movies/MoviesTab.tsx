@@ -515,7 +515,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
           className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-2 text-xs border bg-blue-950/35 border-blue-500/35 text-blue-100"
         >
           <span>
-            AMC page filters (Movie or Format) are active on the AMC page (click X to adjust) and may limit the showtimes shown here.
+            AMC page filters (Movie or Format) are active on the AMC page and may limit the showtimes shown here.
           </span>
         </div>
       )}
