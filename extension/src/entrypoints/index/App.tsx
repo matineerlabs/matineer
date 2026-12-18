@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
-import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, Moon, Sun, X } from "lucide-react";
+import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, X } from "lucide-react";
 import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState, fetchCachedShowtimes } from "./api/client";
 import type { RemoteStatusResponse, ShowtimesResponse } from "../../shared/types/schemas";
 import type { MatineerHostToIframeMessage, MatineerIframeToHostMessage } from "../../shared/types/overlay";
@@ -26,7 +26,7 @@ import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
 
 const AppContent: React.FC = () => {
-  const { settings, updateSettings } = useSettings();
+  const { settings } = useSettings();
   const isOverlayMode = useMemo(
     () => new URLSearchParams(window.location.search).get("mode") === "overlay",
     []
@@ -235,16 +235,11 @@ const AppContent: React.FC = () => {
     pinnedShowing,
   });
 
-  // Apply theme class to document body
+  // Enforce dark Theater Slate theme
   useEffect(() => {
-    if (settings.theme === "light") {
-      document.documentElement.classList.add("light");
-      document.documentElement.classList.remove("dark");
-    } else {
-      document.documentElement.classList.add("dark");
-      document.documentElement.classList.remove("light");
-    }
-  }, [settings.theme]);
+    document.documentElement.classList.add("dark");
+    document.documentElement.classList.remove("light");
+  }, []);
 
   // Initial load: fetch theaters and load preferences asynchronously from chrome.storage
   useEffect(() => {
@@ -656,8 +651,8 @@ const AppContent: React.FC = () => {
 
   return (
     <MarathonConfigProvider value={marathonConfig}>
-      <div className="flex h-screen w-screen overflow-x-auto overflow-y-hidden min-w-[960px] bg-dark-bg text-gray-100 justify-center">
-        <div className="flex h-full w-full max-w-[1344px] overflow-hidden border-x border-dark-border/30">
+      <div className="flex h-screen w-screen overflow-x-auto overflow-y-hidden min-w-[960px] bg-ts-bg text-ts-text justify-center">
+        <div className="flex h-full w-full max-w-[1344px] overflow-hidden border-x border-ts-border/60">
           {/* 1. Left Sidebar */}
           <Sidebar
             theaters={theaters}
@@ -676,45 +671,51 @@ const AppContent: React.FC = () => {
           />
 
           {/* 2. Main Content Area */}
-          <main className="flex-1 flex flex-col h-full overflow-hidden p-4 space-y-4 min-w-0">
+          <main className="flex-1 flex flex-col h-full overflow-hidden p-4 space-y-4 min-w-0 bg-ts-bg">
             <div className="w-full max-w-5xl flex-1 flex flex-col h-full overflow-hidden space-y-4">
               {/* Top Header Row with Tabs and Utility Controls */}
-              <div className="flex items-center justify-between border-b border-dark-border pb-3 flex-shrink-0">
+              <div className="flex items-center justify-between border-b border-ts-border pb-3 flex-shrink-0">
                 {/* Left: View Tabs */}
                 <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar py-0.5">
                   <button
                     onClick={() => setActiveTab("movies")}
-                    className={`px-3.5 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
+                    className={`px-3.5 h-8 rounded text-xs font-semibold flex items-center space-x-1.5 transition-colors duration-100 flex-shrink-0 ${
                       activeTab === "movies"
-                        ? "bg-brand-blue text-brand-text shadow-md"
-                        : "bg-dark-surface hover:bg-dark-hover text-gray-300"
+                        ? "bg-ts-gold text-ts-onGold"
+                        : "border border-ts-border bg-ts-card hover:bg-ts-high text-ts-text"
                     }`}
                   >
                     <Film className="w-3.5 h-3.5" />
                     <span>
                       <span className="hidden sm:inline">Available </span>Movies
-                      <span className="hidden md:inline"> & Watchlist</span>
+                      <span className="hidden md:inline"> &amp; Watchlist</span>
                     </span>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("schedules")}
-                    className={`px-3.5 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 ${
+                    className={`px-3.5 h-8 rounded text-xs font-semibold flex items-center space-x-1.5 transition-colors duration-100 flex-shrink-0 ${
                       activeTab === "schedules"
-                        ? "bg-brand-blue text-brand-text shadow-md"
-                        : "bg-dark-surface hover:bg-dark-hover text-gray-300"
+                        ? "bg-ts-gold text-ts-onGold"
+                        : "border border-ts-border bg-ts-card hover:bg-ts-high text-ts-text"
                     }`}
                   >
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
                     {schedules.length > 0 && (
-                      <span className="bg-brand-blue/30 text-brand-text inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none">
+                      <span
+                        className={`inline-flex items-center justify-center h-4 px-1.5 rounded-sm font-mono text-[11px] leading-none tabular-nums ${
+                          activeTab === "schedules"
+                            ? "bg-ts-onGold/15 text-ts-onGold"
+                            : "bg-ts-highest text-ts-text"
+                        }`}
+                      >
                         {schedules.length}
                       </span>
                     )}
                   </button>
 
-                  <div className="w-px h-5 bg-dark-border/80 mx-0.5 flex-shrink-0" />
+                  <div className="w-px h-5 bg-ts-border mx-0.5 flex-shrink-0" />
 
                   <button
                     type="button"
@@ -725,105 +726,74 @@ const AppContent: React.FC = () => {
                         ? `Saved schedules (${savedSchedules.length})`
                         : "Saved schedules"
                     }
-                    className="px-3 h-8 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition flex-shrink-0 bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 text-gray-200 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="px-3 h-8 rounded text-xs font-semibold flex items-center space-x-1.5 transition-colors duration-100 flex-shrink-0 bg-ts-card border border-ts-border hover:bg-ts-high text-ts-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
                     title="View saved schedules across dates and theaters"
                   >
                     <Bookmark
                       className={`w-3.5 h-3.5 ${
                         savedSchedules.length > 0
-                          ? "text-blue-600 dark:text-blue-400 fill-current"
-                          : "text-gray-400"
+                          ? "text-ts-gold fill-current"
+                          : "text-ts-muted"
                       }`}
                     />
                     <span>Saved</span>
                     {savedSchedules.length > 0 && (
-                      <span className="bg-brand-blue/25 text-blue-700 dark:text-blue-300 inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none">
+                      <span className="bg-ts-highest text-ts-text font-mono inline-flex items-center justify-center h-4 px-1.5 rounded-sm text-[11px] leading-none tabular-nums">
                         {savedSchedules.length}
                       </span>
                     )}
                   </button>
                 </div>
 
-                {/* Right: Theme Toggle, Settings, and About & Legal */}
-                <div className="flex items-center space-x-2 text-xs text-gray-400">
-                  {/* Distinct Square Theme Toggle Button */}
+                {/* Right: Settings, Guide, and About & Legal */}
+                <div className="flex items-center space-x-1 text-xs text-ts-muted">
                   <button
                     type="button"
                     onClick={() =>
-                      updateSettings({
-                        theme: settings.theme === "light" ? "dark" : "light",
-                      })
+                      openSettingsModal(
+                        mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
+                          ? "integrations"
+                          : "scheduling"
+                      )
                     }
-                    className="w-8 h-8 rounded-lg bg-dark-card border border-dark-border hover:bg-dark-surface hover:border-gray-500 shadow-sm flex items-center justify-center transition active:scale-95 group"
                     title={
-                      settings.theme === "light"
-                        ? "Switch to Dark Mode"
-                        : "Switch to Light Mode"
+                      mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
+                        ? "MDBList API key needs attention"
+                        : "Settings & Preferences"
                     }
-                    aria-label={
-                      settings.theme === "light"
-                        ? "Switch to Dark Mode"
-                        : "Switch to Light Mode"
-                    }
+                    className="relative py-1 px-2 rounded hover:bg-ts-high hover:text-ts-text flex items-center gap-1.5 transition-colors duration-100 group"
                   >
-                    {settings.theme === "light" ? (
-                      <Moon className="w-4 h-4 text-indigo-600 dark:text-blue-400 transition-transform group-hover:-rotate-12" />
-                    ) : (
-                      <Sun className="w-4 h-4 text-amber-400 transition-transform group-hover:rotate-45" />
+                    <Settings className="w-3.5 h-3.5 text-ts-muted group-hover:text-ts-gold transition-colors" />
+                    <span className="text-xs font-semibold">Settings</span>
+                    {mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()) && (
+                      <span
+                        aria-label="MDBList API key invalid"
+                        className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"
+                      />
                     )}
                   </button>
 
-                  <div className="w-px h-4 bg-dark-border/80" />
+                  <div className="w-px h-3.5 bg-ts-border" />
 
-                  <div className="flex items-center space-x-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openSettingsModal(
-                          mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
-                            ? "integrations"
-                            : "scheduling"
-                        )
-                      }
-                      title={
-                        mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
-                          ? "MDBList API key needs attention"
-                          : "Settings & Preferences"
-                      }
-                      className="relative py-1 px-2 rounded-lg hover:bg-dark-surface hover:text-gray-100 flex items-center gap-1.5 transition group"
-                    >
-                      <Settings className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
-                      <span className="text-xs">Settings</span>
-                      {mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()) && (
-                        <span
-                          aria-label="MDBList API key invalid"
-                          className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"
-                        />
-                      )}
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickStartModalOpen(true)}
+                    className="py-1 px-2 rounded hover:bg-ts-high hover:text-ts-text flex items-center gap-1.5 transition-colors duration-100 group"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-ts-muted group-hover:text-ts-gold transition-colors" />
+                    <span className="text-xs font-semibold">Guide</span>
+                  </button>
 
-                    <div className="w-px h-3.5 bg-dark-border/80" />
+                  <div className="w-px h-3.5 bg-ts-border" />
 
-                    <button
-                      type="button"
-                      onClick={() => setIsQuickStartModalOpen(true)}
-                      className="py-1 px-2 rounded-lg hover:bg-dark-surface hover:text-gray-100 flex items-center gap-1.5 transition group"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
-                      <span className="text-xs">Guide</span>
-                    </button>
-
-                    <div className="w-px h-3.5 bg-dark-border/80" />
-
-                    <button
-                      type="button"
-                      onClick={() => setIsAboutModalOpen(true)}
-                      className="py-1 px-2 rounded-lg hover:bg-dark-surface hover:text-gray-100 flex items-center gap-1.5 transition group"
-                    >
-                      <Info className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-400 transition" />
-                      <span className="text-xs">About &amp; Legal</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAboutModalOpen(true)}
+                    className="py-1 px-2 rounded hover:bg-ts-high hover:text-ts-text flex items-center gap-1.5 transition-colors duration-100 group"
+                  >
+                    <Info className="w-3.5 h-3.5 text-ts-muted group-hover:text-ts-gold transition-colors" />
+                    <span className="text-xs font-semibold">About &amp; Legal</span>
+                  </button>
                 </div>
               </div>
 
@@ -831,35 +801,42 @@ const AppContent: React.FC = () => {
               {remoteStatus &&
                 remoteStatus.is_outdated &&
                 (remoteStatus.update_available || !isStatusDismissed) && (
-                  <div className="flex items-start justify-between gap-3 bg-amber-950/60 border border-amber-500/40 text-amber-100 rounded-lg p-3 px-4 text-xs shadow-sm flex-shrink-0">
+                  <div
+                    role="region"
+                    aria-label="Update available"
+                    className="rounded-md border border-ts-warning/40 bg-ts-card px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs flex-shrink-0"
+                  >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                      <div className="space-y-1 min-w-0">
-                        <p className="font-semibold text-amber-200">
-                          {remoteStatus.update_available
-                            ? `Update Required (v${remoteStatus.min_version} Available)`
-                            : `Maintenance Notice (v${remoteStatus.min_version} In Progress)`}
-                        </p>
-                        <p className="text-amber-100/90 leading-relaxed">
-                          {remoteStatus.message ||
-                            (remoteStatus.update_available
-                              ? `Matineer v${remoteStatus.min_version} is available with support for AMC's latest page layout. Please update to ensure showtimes load properly.`
-                              : `AMC recently changed their page layout. A fix (v${remoteStatus.min_version}) is currently rolling out and will be available soon.`)}
+                      <AlertTriangle className="w-4 h-4 text-ts-warning shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="text-ts-text leading-snug">
+                          <strong className="font-semibold text-ts-text">
+                            {remoteStatus.update_available
+                              ? `Update Required (v${remoteStatus.min_version} Available)`
+                              : `Maintenance Notice (v${remoteStatus.min_version} In Progress)`}
+                          </strong>
+                          <span className="text-ts-muted">
+                            {" — "}
+                            {remoteStatus.message ||
+                              (remoteStatus.update_available
+                                ? `Matineer v${remoteStatus.min_version} is available with support for AMC's latest page layout. Please update to ensure showtimes load properly.`
+                                : `AMC recently changed their page layout. A fix (v${remoteStatus.min_version}) is currently rolling out and will be available soon.`)}
+                          </span>
                         </p>
                         {updateFeedback && (
-                          <p className="text-[11px] text-amber-300/90 pt-0.5">
+                          <p className="text-[11px] text-ts-warning pt-0.5">
                             {updateFeedback}
                           </p>
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       {remoteStatus.update_available ? (
                         <button
                           type="button"
                           onClick={handleTriggerUpdate}
                           disabled={isUpdatingExtension}
-                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-gray-950 font-bold text-xs flex items-center gap-1.5 shadow transition"
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-ts-warning hover:bg-ts-gold disabled:opacity-60 text-ts-onWarning font-semibold text-xs transition-colors"
                         >
                           {isUpdatingExtension ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -872,7 +849,7 @@ const AppContent: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setIsStatusDismissed(true)}
-                          className="p-1 rounded hover:bg-amber-900/50 text-amber-300 hover:text-white transition"
+                          className="p-1 rounded-sm hover:bg-ts-high text-ts-muted hover:text-ts-text transition-colors"
                           title="Dismiss notice"
                           aria-label="Dismiss notice"
                         >

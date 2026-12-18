@@ -43,31 +43,31 @@ interface MoviesTabProps {
 }
 
 const MovieCardSkeleton: React.FC = () => (
-  <div className="bg-dark-card border border-dark-border rounded-lg p-3.5 space-y-2.5 animate-pulse">
+  <div className="bg-ts-card border border-ts-border rounded-md p-3.5 space-y-2.5 animate-pulse">
     <div className="flex items-start justify-between gap-3 min-h-[50px]">
       {/* Left: Poster + Details */}
       <div className="flex items-start space-x-3 min-w-0 flex-1">
-        <div className="w-12 h-12 rounded-full bg-dark-surface border border-dark-border/60 flex-shrink-0" />
+        <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex-shrink-0" />
         <div className="space-y-2 min-w-0 flex-1 pt-0.5">
           {/* Row 1: Title, Runtime, Badges */}
           <div className="flex items-center space-x-2">
-            <div className="h-4 bg-dark-surface rounded w-36 sm:w-48" />
-            <div className="h-3.5 bg-dark-surface rounded w-14" />
-            <div className="h-4 bg-dark-surface rounded w-16" />
+            <div className="h-4 bg-ts-high rounded w-36 sm:w-48" />
+            <div className="h-3.5 bg-ts-high rounded w-14" />
+            <div className="h-4 bg-ts-high rounded w-16" />
           </div>
           {/* Row 2: Trailer + Formats */}
           <div className="flex items-center space-x-2 pt-0.5">
-            <div className="h-5 bg-dark-surface rounded w-16" />
-            <div className="h-5 bg-dark-surface rounded w-20" />
-            <div className="h-5 bg-dark-surface rounded w-24" />
+            <div className="h-5 bg-ts-high rounded w-16" />
+            <div className="h-5 bg-ts-high rounded w-20" />
+            <div className="h-5 bg-ts-high rounded w-24" />
           </div>
         </div>
       </div>
 
       {/* Right: Status and action skeletons */}
       <div className="flex items-center space-x-2 flex-shrink-0 pt-1">
-        <div className="h-7 bg-dark-surface rounded-md w-28 hidden sm:block" />
-        <div className="h-7 w-7 bg-dark-surface rounded-md" />
+        <div className="h-7 bg-ts-high rounded w-28 hidden sm:block" />
+        <div className="h-7 w-7 bg-ts-high rounded" />
       </div>
     </div>
   </div>
@@ -91,14 +91,14 @@ const MoviesTabSkeleton: React.FC<{
   return (
     <div className="space-y-4 animate-fade-in">
       {/* Contextual Header with Spinner, Theater, Friendly Date and Cancel */}
-      <div className="flex items-center justify-between bg-dark-card border border-dark-border rounded-lg p-3 px-4 shadow-sm">
+      <div className="flex items-center justify-between bg-ts-low border border-ts-border rounded-md p-3 px-4">
         <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-          <Loader2 className="w-4 h-4 text-brand-blue animate-spin flex-shrink-0" />
+          <Loader2 className="w-4 h-4 text-ts-gold animate-spin flex-shrink-0" />
           <div className="leading-tight min-w-0">
-            <span className="text-xs sm:text-sm font-bold text-gray-200 block truncate">
-              Loading showtimes & formats...
+            <span className="text-xs sm:text-sm font-semibold text-ts-text block truncate">
+              Loading showtimes &amp; formats...
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5 truncate" title={subtitle}>
+            <span className="text-[11px] text-ts-muted block mt-0.5 truncate" title={subtitle}>
               {subtitle}
             </span>
           </div>
@@ -106,10 +106,10 @@ const MoviesTabSkeleton: React.FC<{
         {onCancel && (
           <button
             onClick={onCancel}
-            className="ml-3 px-2.5 py-1 rounded bg-dark-surface hover:bg-dark-hover border border-dark-border text-xs text-gray-300 hover:text-white font-medium flex items-center space-x-1.5 transition flex-shrink-0"
+            className="ml-3 px-2.5 py-1 rounded bg-ts-card hover:bg-ts-high border border-ts-border text-xs text-ts-muted hover:text-ts-text font-medium flex items-center space-x-1.5 transition-colors flex-shrink-0"
             title="Cancel loading showtimes"
           >
-            <X className="w-3.5 h-3.5 text-red-400" />
+            <X className="w-3.5 h-3.5 text-ts-error" />
             <span>Cancel</span>
           </button>
         )}
@@ -533,7 +533,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       {isOverlayMode && amcFiltersActive && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-2 text-xs border bg-blue-950/35 border-blue-500/35 text-blue-100"
+          className="flex items-center justify-between gap-3 rounded-md px-4 py-2 text-xs border border-[#1D63D0]/40 bg-ts-regularContainer/40 text-[#DEE9FF]"
         >
           <span>
             AMC page filters (Movie or Format) are active on the AMC page and may limit the showtimes shown here.
@@ -543,39 +543,46 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       {metadataError && (
         <div
           role="alert"
-          className={`flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs border ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2 text-xs border ${
             metadataError.reason === "invalid_key"
-              ? "bg-rose-50/80 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/50 text-rose-950 dark:text-rose-100"
-              : "bg-amber-50/80 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/50 text-amber-950 dark:text-amber-100"
+              ? "border-ts-error/40 bg-ts-errorContainer/35 text-ts-text"
+              : "border-ts-warning/40 bg-ts-card text-ts-text"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <AlertTriangle
-              className={`w-4 h-4 flex-shrink-0 ${
+              className={`w-4 h-4 shrink-0 ${
                 metadataError.reason === "invalid_key"
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-amber-600 dark:text-amber-400"
+                  ? "text-ts-error"
+                  : "text-ts-warning"
               }`}
             />
             <p className="leading-snug">
-              <span className="font-semibold">
+              <strong
+                className={`font-semibold ${
+                  metadataError.reason === "invalid_key"
+                    ? "text-ts-onErrorContainer"
+                    : "text-ts-text"
+                }`}
+              >
                 {metadataError.reason === "invalid_key"
-                  ? "MDBList API key rejected:"
-                  : "MDBList daily request limit reached:"}
-              </span>{" "}
-              <span className="opacity-85">
+                  ? "MDBList API key rejected"
+                  : "MDBList daily request limit reached"}
+              </strong>
+              <span className="text-ts-muted">
+                {" — "}
                 {metadataError.reason === "invalid_key"
                   ? "Movie ratings are paused until your key is updated."
                   : "Remaining movie ratings are paused for now."}
               </span>
             </p>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {metadataError.reason === "invalid_key" && onOpenSettings && (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-sm transition"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-ts-error hover:bg-ts-errorContainer text-ts-onError hover:text-ts-onErrorContainer font-semibold text-xs transition-colors"
               >
                 Fix in Settings
               </button>
@@ -584,7 +591,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               <button
                 type="button"
                 onClick={onRetryMetadata}
-                className="px-2.5 py-1 rounded-md bg-white/80 dark:bg-dark-surface hover:bg-white dark:hover:bg-dark-hover border border-current/20 font-medium text-xs transition"
+                className="px-2.5 py-1 rounded-sm bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text font-medium text-xs transition-colors"
               >
                 Retry
               </button>
@@ -593,7 +600,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               <button
                 type="button"
                 onClick={onDismissMetadataError}
-                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition"
+                className="p-1 rounded-sm text-ts-muted hover:text-ts-text hover:bg-ts-high transition-colors"
                 title="Dismiss notice"
                 aria-label="Dismiss ratings error"
               >
@@ -605,22 +612,26 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       )}
 
       {showMdblistPrompt && (
-        <div className="flex items-center justify-between gap-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/40 text-blue-950 dark:text-blue-100 rounded-lg px-3.5 py-2.5 text-xs">
+        <div
+          role="region"
+          aria-label="Connect MDBList"
+          className="flex flex-wrap items-center justify-between gap-2 bg-ts-low border border-ts-border text-ts-text rounded-md px-4 py-2 text-xs"
+        >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-            <p className="text-blue-900/90 dark:text-blue-100/90 leading-snug">
-              <span className="font-semibold">Optional: Show Rotten Tomatoes &amp; IMDb ratings</span>{" "}
-              <span className="text-blue-900/75 dark:text-blue-200/75">
-                on movie cards with a free ratings key.
+            <Sparkles className="w-4 h-4 text-ts-warning shrink-0" />
+            <p className="text-ts-text leading-snug">
+              <strong className="font-semibold">Optional: Show Rotten Tomatoes &amp; IMDb ratings</strong>
+              <span className="text-ts-muted">
+                {" — "}on movie cards with a free ratings key.
               </span>
             </p>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {onOpenSettings && (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="px-2.5 py-1 rounded-md bg-brand-blue hover:bg-brand-blueHover text-brand-text font-semibold text-xs shadow-sm transition"
+                className="px-3 py-1 rounded-sm bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors"
               >
                 Set Up Ratings
               </button>
@@ -628,7 +639,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
             <button
               type="button"
               onClick={handleDismissMdblistPrompt}
-              className="p-1 rounded hover:bg-blue-200/60 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition"
+              className="p-1 rounded-sm hover:bg-ts-high text-ts-muted hover:text-ts-text transition-colors"
               title="Dismiss recommendation"
               aria-label="Dismiss recommendation"
             >
@@ -639,17 +650,17 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       )}
 
       {/* Summary Header */}
-      <div className={`flex items-center justify-between flex-wrap gap-2.5 bg-dark-card border border-dark-border rounded-lg p-3 px-4 shadow-sm ${shouldAnimate ? "animate-fade-in" : ""}`}>
-        <div className="flex items-center space-x-2 text-xs sm:text-sm text-gray-200 font-semibold flex-wrap gap-y-1">
+      <div className={`flex items-center justify-between flex-wrap gap-2.5 bg-ts-low border border-ts-border rounded-md p-3 px-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
+        <div className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold flex-wrap gap-y-1">
           <div className="flex items-center space-x-1.5 flex-shrink-0">
-            <Film className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Film className="w-4 h-4 text-ts-gold" />
             <span>{activeMovies.length} Active Movies</span>
           </div>
-          <span className="text-gray-400 text-xs font-normal">
+          <span className="text-ts-muted text-xs font-normal tabular-nums">
             ({mustSeeCount} Must See · {includedCount} Included · {excludedCount} Excluded)
           </span>
           {inactiveMovies.length > 0 && (
-            <span className="text-xs text-gray-500 font-normal">
+            <span className="text-xs text-ts-outline font-normal tabular-nums">
               · {inactiveMovies.length} hidden
             </span>
           )}
@@ -659,7 +670,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
           {/* Integrated Header Pill */}
           {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "running" && (
             <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded-md bg-blue-100 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-500/40 text-blue-950 dark:text-blue-100 text-xs shadow-sm flex-shrink-0 ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded bg-ts-regularContainer/70 border border-[#ADC6FF]/40 text-ts-onRegularContainer text-xs flex-shrink-0 ${
                 isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
               }`}
               title={
@@ -668,17 +679,17 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
                   : `Loading ratings (${renderedProgress.current}/${renderedProgress.total})`
               }
             >
-              <Loader2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin flex-shrink-0" />
-              <span className="font-medium whitespace-nowrap text-blue-950 dark:text-blue-100">
+              <Loader2 className="w-3.5 h-3.5 text-[#ADC6FF] animate-spin flex-shrink-0" />
+              <span className="font-medium whitespace-nowrap">
                 Fetch Ratings
               </span>
               {onCancelMetadata && (
                 <button
                   onClick={onCancelMetadata}
-                  className="p-0.5 hover:bg-blue-200 dark:hover:bg-blue-800/60 rounded text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition"
+                  className="p-0.5 hover:bg-ts-high rounded text-[#ADC6FF] hover:text-white transition-colors"
                   title="Stop fetching ratings"
                 >
-                  <X className="w-3 h-3 text-blue-700 dark:text-blue-300" />
+                  <X className="w-3 h-3" />
                 </button>
               )}
             </div>
@@ -686,22 +697,22 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
 
           {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "complete" && renderedProgress.total > 0 && (
             <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-500/40 text-emerald-950 dark:text-emerald-200 text-xs shadow-sm ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded bg-ts-successContainer/70 border border-ts-success/40 text-ts-onSuccessContainer text-xs ${
                 isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
               }`}
             >
-              <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 flex-shrink-0 stroke-[2.5]" />
-              <span className="font-semibold text-[11px] text-emerald-950 dark:text-emerald-200">Ratings up to date</span>
+              <Check className="w-3.5 h-3.5 text-ts-success flex-shrink-0 stroke-[2.5]" />
+              <span className="font-semibold text-[11px]">Ratings up to date</span>
             </div>
           )}
 
           {onRefreshShowtimes && (
             <button
               onClick={onRefreshShowtimes}
-              className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
+              className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
               title="Force reload showtimes from AMC"
             >
-              <RotateCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF]" />
               <span>Refresh Showtimes</span>
             </button>
           )}
@@ -710,18 +721,18 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               <>
                 <button
                     onClick={onIncludeAll}
-                    className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
+                    className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
                     title="Include all active movies for this date"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"/>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#ADC6FF]"/>
                   <span>Include All</span>
                 </button>
                 <button
                     onClick={onExcludeAll}
-                    className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
+                    className="bg-ts-card hover:bg-ts-high border border-ts-border hover:border-ts-error/60 text-ts-muted hover:text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
                     title="Exclude all active movies for this date"
                 >
-                  <Ban className="w-3.5 h-3.5 text-red-600 dark:text-red-400"/>
+                  <Ban className="w-3.5 h-3.5 text-ts-error"/>
                   <span>Exclude All</span>
                 </button>
               </>
@@ -732,20 +743,20 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       {/* Active Movies List with Staggered Cascade */}
       <div key={`${selectedTheaterId}:${selectedDate}`} className="space-y-2.5">
         {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
-          <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center space-y-3">
-            <p className="text-sm font-semibold text-gray-200">
+          <div className="bg-ts-card border border-ts-border rounded-md p-12 text-center space-y-3">
+            <p className="text-sm font-semibold text-ts-text">
               No showtimes found for this theater on this date.
             </p>
-            <p className="text-xs text-gray-400 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-ts-muted max-w-md mx-auto leading-relaxed">
               Theaters typically post their full weekly schedules by Tuesday or Wednesday afternoon. Try selecting another date in the sidebar, or verify directly on AMC.
             </p>
             <div className="flex items-center justify-center gap-2.5 pt-2">
               {onRefreshShowtimes && (
                 <button
                   onClick={onRefreshShowtimes}
-                  className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
+                  className="bg-ts-high hover:bg-ts-highest border border-ts-border text-ts-text text-xs font-semibold px-3.5 py-1.5 rounded flex items-center space-x-1.5 transition-colors"
                 >
-                  <RotateCw className="w-3.5 h-3.5 text-brand-blue" />
+                  <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF]" />
                   <span>Refresh Showtimes</span>
                 </button>
               )}
@@ -754,7 +765,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
                   href={showtimesUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-brand-blue/15 hover:bg-brand-blue/25 border border-brand-blue/40 text-blue-400 hover:text-blue-300 text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
+                  className="bg-ts-regularContainer/60 hover:bg-ts-regularContainer border border-[#ADC6FF]/40 text-ts-onRegularContainer text-xs font-semibold px-3.5 py-1.5 rounded flex items-center space-x-1.5 transition-colors"
                 >
                   <span>View on AMCTheatres.com</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -763,8 +774,8 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
             </div>
           </div>
         ) : activeMovies.length === 0 ? (
-          <div className="bg-dark-card border border-dark-border rounded-lg p-8 text-center text-gray-400 text-sm">
-            All available movies on this date are marked as Watched or Won't Watch. Expand the section below to view or restore them.
+          <div className="bg-ts-card border border-ts-border rounded-md p-8 text-center text-ts-muted text-sm">
+            All available movies on this date are marked as Watched or Won&apos;t Watch. Expand the section below to view or restore them.
           </div>
         ) : (
           (sortedActive || []).map((m, idx) => (

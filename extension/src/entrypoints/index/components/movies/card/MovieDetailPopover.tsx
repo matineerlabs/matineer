@@ -1,7 +1,8 @@
 import React from "react";
-import { Clock, Film, Star } from "lucide-react";
+import { AlertTriangle, Clock, Film } from "lucide-react";
 import { Movie } from "../../../types/api";
 import { normalizeMpaRating } from "../../../../../shared/utils/movie";
+import { MovieRatings } from "./MovieRatings";
 
 export interface MovieDetailPopoverProps {
   movie: Movie;
@@ -17,24 +18,6 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
   onMouseLeave,
 }) => {
   const mpaa = normalizeMpaRating(movie.rated);
-
-  const getRtColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
-    const n = parseInt(valStr.replace(/[^\d]/g, ""), 10);
-    if (isNaN(n)) return "text-gray-300";
-    if (n >= 75) return "text-emerald-400 font-bold";
-    if (n >= 60) return "text-amber-300 font-semibold";
-    return "text-rose-400 font-medium";
-  };
-
-  const getImdbColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
-    const n = parseFloat(valStr);
-    if (isNaN(n)) return "text-gray-300";
-    if (n > 7.3) return "text-emerald-400 font-bold";
-    if (n >= 6.0) return "text-amber-300 font-semibold";
-    return "text-rose-400 font-medium";
-  };
 
   const genres = movie.genre
     ? movie.genre
@@ -52,14 +35,14 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
       aria-label={`${movie.title} Details`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`absolute z-50 w-80 sm:w-96 p-4 rounded-xl bg-dark-card/95 backdrop-blur-md border border-dark-border shadow-2xl space-y-3 pointer-events-auto transition-all ${
+      className={`absolute z-50 w-80 sm:w-96 p-3 rounded-md bg-ts-high border border-ts-outline shadow-2xl space-y-1.5 pointer-events-auto transition-all ${
         placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
       } left-0`}
     >
       {/* Header: Masked circular AMC poster + Title and Meta */}
-      <div className="flex items-start space-x-3.5">
+      <div className="flex items-start space-x-2.5">
         {/* Masked circular thumbnail */}
-        <div className="w-14 h-14 rounded-full overflow-hidden bg-dark-surface border-2 border-dark-border flex-shrink-0 flex items-center justify-center shadow-md">
+        <div className="w-12 h-12 rounded-full overflow-hidden bg-ts-low border border-ts-border flex-shrink-0 flex items-center justify-center">
           {movie.poster_url ? (
             <img
               src={movie.poster_url}
@@ -70,41 +53,42 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
               }}
             />
           ) : (
-            <Film className="w-6 h-6 text-gray-500" />
+            <Film className="w-5 h-5 text-ts-muted" />
           )}
         </div>
 
         {/* Title, Specs, Badges */}
-        <div className="space-y-1 min-w-0 flex-1">
-          <h4 className="font-bold text-gray-100 text-sm leading-snug break-words">
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <h4 className="font-headline font-semibold text-ts-text text-sm leading-snug break-words">
             {movie.title}
           </h4>
 
           {/* Badges Row: Runtime, MPAA, A-List */}
-          <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-gray-300">
+          <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
             {movie.runtime_str && (
-              <span className="flex items-center space-x-1 text-gray-400">
+              <span className="inline-flex items-center space-x-1 text-ts-muted font-mono tabular-nums">
                 <Clock className="w-3 h-3" />
                 <span>{movie.runtime_str}</span>
               </span>
             )}
 
             {mpaa && (
-              <span className="text-[10px] bg-dark-surface text-gray-200 font-bold px-1.5 py-0.2 rounded border border-dark-border">
+              <span className="text-[10px] bg-ts-card text-[#D0D5E2] font-semibold px-1.5 py-0.5 rounded-sm border border-ts-border">
                 {mpaa}
               </span>
             )}
 
             {movie.is_a_list_eligible === false && (
-              <span className="text-[10px] bg-rose-950/60 text-rose-300 font-semibold px-1.5 py-0.2 rounded border border-rose-800/50">
-                Excluded from A-List
+              <span className="inline-flex items-center space-x-1 text-[10px] bg-ts-errorContainer/60 text-[#FFD0CA] font-semibold px-1.5 py-0.5 rounded-sm border border-ts-error/40">
+                <AlertTriangle className="w-3 h-3 text-white flex-shrink-0" />
+                <span>Excluded from A-List</span>
               </span>
             )}
           </div>
 
           {/* Genres */}
           {genres.length > 0 && (
-            <p className="text-[11px] text-gray-400 font-medium truncate">
+            <p className="text-[11px] text-ts-muted font-medium truncate">
               {genres.join(" • ")}
             </p>
           )}
@@ -113,35 +97,24 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
 
       {/* Ratings Row (RT Critics, RT Audience, IMDb) */}
       {(movie.rt_score || movie.audience_score || movie.imdb_rating) && (
-        <div className="flex items-center space-x-2 py-1.5 px-2.5 rounded-lg bg-dark-surface/80 border border-dark-border text-xs">
-          {movie.rt_score && (
-            <div className="flex items-center space-x-1">
-              <span title="Rotten Tomatoes Tomatometer">🍅</span>
-              <span className={getRtColor(movie.rt_score)}>{movie.rt_score}</span>
-            </div>
-          )}
-          {movie.audience_score && (
-            <div className="flex items-center space-x-1 border-l border-dark-border pl-2">
-              <span title="Rotten Tomatoes Popcornmeter">🍿</span>
-              <span className={getRtColor(movie.audience_score)}>{movie.audience_score}</span>
-            </div>
-          )}
-          {movie.imdb_rating && (
-            <div className="flex items-center space-x-1 border-l border-dark-border pl-2">
-              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span className={getImdbColor(movie.imdb_rating)}>{movie.imdb_rating}</span>
-            </div>
-          )}
+        <div className="flex">
+          <MovieRatings
+            rtScore={movie.rt_score}
+            audienceScore={movie.audience_score}
+            imdbRating={movie.imdb_rating}
+            imdbId={movie.imdb_id}
+            title={movie.title}
+          />
         </div>
       )}
 
       {/* Synopsis / Description */}
       {movie.plot && (
-        <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+        <div className="space-y-0.5 bg-ts-low border border-ts-border rounded-sm p-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
             Overview
           </p>
-          <p className="text-xs text-gray-300 leading-relaxed max-h-36 overflow-y-auto pr-1 scrollbar-thin">
+          <p className="text-xs text-ts-text/90 leading-snug max-h-36 overflow-y-auto pr-1">
             {movie.plot}
           </p>
         </div>
@@ -149,11 +122,11 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
 
       {/* Footer: Programs & Formats */}
       {(programs.length > 0 || formats.length > 0) && (
-        <div className="pt-2 border-t border-dark-border/60 flex items-center flex-wrap gap-1">
+        <div className="pt-1.5 border-t border-ts-border flex items-center flex-wrap gap-1">
           {programs.map((prog, idx) => (
             <span
               key={`prog-${idx}`}
-              className="text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded font-medium"
+              className="text-[10px] bg-ts-gold/15 text-ts-gold border border-ts-gold/40 px-1.5 py-0.5 rounded-sm font-medium"
             >
               ★ {prog}
             </span>
@@ -161,13 +134,13 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
           {formats.slice(0, 4).map((fmt, idx) => (
             <span
               key={`fmt-${idx}`}
-              className="text-[10px] bg-dark-surface text-gray-400 border border-dark-border px-1.5 py-0.5 rounded"
+              className="text-[10px] bg-ts-low text-ts-muted border border-ts-border px-1.5 py-0.5 rounded-sm"
             >
               {fmt}
             </span>
           ))}
           {formats.length > 4 && (
-            <span className="text-[10px] text-gray-500 pl-0.5">
+            <span className="text-[10px] text-ts-muted font-mono pl-0.5">
               +{formats.length - 4} more
             </span>
           )}

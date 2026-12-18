@@ -59,7 +59,7 @@ export const AuditoriumDropdown: React.FC<AuditoriumDropdownProps> = ({
             e.stopPropagation();
             onToggle();
           }}
-          className="bg-brand-green hover:bg-brand-greenHover text-brand-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 shadow transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="bg-ts-success hover:opacity-90 text-black text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-opacity whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-success"
           title={`Select seats for either of the ${urls.length} screenings at ${startTimeStr}`}
         >
           <Ticket className="w-3.5 h-3.5" />
@@ -76,7 +76,7 @@ export const AuditoriumDropdown: React.FC<AuditoriumDropdownProps> = ({
             role="menu"
             className={`absolute right-0 ${
               openUpward ? "bottom-full mb-1" : "top-full mt-1"
-            } w-44 bg-dark-card border border-dark-border rounded shadow-2xl py-1 z-50 ring-1 ring-black/50 animate-in fade-in zoom-in-95 duration-100`}
+            } w-44 bg-ts-high border border-ts-border rounded-md shadow-2xl py-1 z-50`}
           >
             <div className="px-2.5 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider border-b border-dark-border/40 mb-1">
               Auditorium Options
@@ -106,7 +106,7 @@ export const AuditoriumDropdown: React.FC<AuditoriumDropdownProps> = ({
       href={urls[0]}
       target="_blank"
       rel="noopener noreferrer"
-      className="bg-brand-green hover:bg-brand-greenHover text-brand-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 shadow flex-shrink-0 transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      className="bg-ts-success hover:opacity-90 text-black text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 flex-shrink-0 transition-opacity whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-success"
     >
       <Ticket className="w-3.5 h-3.5" />
       <span>Select Seats</span>

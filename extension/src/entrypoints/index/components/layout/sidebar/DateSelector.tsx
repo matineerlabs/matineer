@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { Calendar } from "lucide-react";
 import { DateOption } from "../../../types/api";
 import { DatePickerModal } from "../../common/DatePickerModal";
+import { useClickOutside } from "../../../hooks/useClickOutside";
 import { getAvailableDates, formatLocalDateStr } from "../../../../../shared/utils/time";
 
 export interface DateSelectorProps {
@@ -22,6 +23,9 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   isScraping,
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useClickOutside(dropdownRef, () => setIsDatePickerOpen(false), isDatePickerOpen);
 
   const activeTodayStr = todayStr || formatLocalDateStr();
   const availableDates = useMemo(() => {
@@ -57,19 +61,19 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
     : formatCustomDate(selectedDate);
 
   return (
-    <section className="space-y-2.5">
-      <div className="flex items-center space-x-2 text-gray-200 font-semibold">
-        <Calendar className="w-4 h-4 text-blue-400" />
+    <section className="space-y-1.5">
+      <div className="flex items-center space-x-2 text-ts-text font-semibold text-xs">
+        <Calendar className="w-3.5 h-3.5 text-ts-gold" />
         <span>Date Selection</span>
       </div>
 
       {/* Quick Date Pills (Primary) */}
       {!selectedTheaterId ? (
-        <div className="py-3 px-2 rounded-lg bg-dark-surface/40 border border-dashed border-dark-border text-center text-xs text-gray-400">
+        <div className="py-3 px-2 rounded-md bg-ts-card/50 border border-dashed border-ts-border text-center text-xs text-ts-muted">
           Select a theater above to view available dates.
         </div>
       ) : (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-1">
           {quickPills.map((d) => {
             const isSelected = d.date_str === selectedDate;
             return (
@@ -77,12 +81,12 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 key={d.date_str}
                 onClick={() => !isScraping && onSelectDate(d.date_str)}
                 disabled={isScraping}
-                className={`py-1.5 px-1 rounded text-xs font-medium text-center transition ${
+                className={`py-1.5 px-1 rounded text-xs font-semibold text-center transition-colors duration-100 ${
                   isScraping ? "opacity-60 cursor-not-allowed" : ""
                 } ${
                   isSelected
-                    ? "bg-brand-blue text-brand-text font-bold shadow-md ring-1 ring-white/20"
-                    : "bg-dark-surface hover:bg-dark-hover text-gray-300"
+                    ? "bg-ts-gold text-ts-onGold"
+                    : "border border-ts-border bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text"
                 }`}
                 title={isScraping ? "Showtimes are currently loading..." : undefined}
               >
@@ -93,55 +97,61 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
         </div>
       )}
 
-      {/* Secondary: Other Date Picker */}
-      <button
-        type="button"
-        onClick={() => {
-          if (selectedTheaterId && !isScraping) setIsDatePickerOpen(true);
-        }}
-        disabled={!selectedTheaterId || isScraping}
-        className={`w-full py-1.5 px-3 rounded text-xs font-semibold border flex items-center justify-between transition select-none ${
-          !selectedTheaterId || isScraping
-            ? "opacity-50 cursor-not-allowed bg-dark-surface/50 border-dark-border/50 text-gray-500"
-            : isCustomDateSelected
-            ? "bg-brand-blue text-brand-text border-brand-blue shadow-md ring-1 ring-white/20"
-            : "bg-dark-surface hover:bg-dark-hover text-gray-300 border-dark-border"
-        }`}
-        title={
-          isScraping
-            ? "Showtimes are currently loading..."
-            : selectedTheaterId
-            ? "Choose a specific calendar date"
-            : "Select a theater first"
-        }
-      >
-        <div className="flex items-center space-x-1.5 truncate">
-          <Calendar
-            className={`w-3.5 h-3.5 flex-shrink-0 ${
-              isCustomDateSelected ? "text-white" : "text-blue-400"
-            }`}
-          />
-          <span className="truncate">
-            {isCustomDateSelected ? `${activeDisplayLabel} (Custom)` : "Other Date..."}
-          </span>
-        </div>
-        <span
-          className={`text-[10px] uppercase font-bold tracking-wider ${
-            isCustomDateSelected ? "text-blue-100" : "text-gray-400"
+      {/* Secondary: Other Date Picker Dropdown */}
+      <div className="relative" ref={dropdownRef}>
+        <button
+          type="button"
+          onClick={() => {
+            if (selectedTheaterId && !isScraping) {
+              setIsDatePickerOpen((prev) => !prev);
+            }
+          }}
+          disabled={!selectedTheaterId || isScraping}
+          className={`w-full py-1.5 px-2.5 rounded text-xs font-medium border flex items-center justify-between transition-colors duration-100 select-none ${
+            !selectedTheaterId || isScraping
+              ? "opacity-50 cursor-not-allowed bg-ts-low border-ts-border/50 text-ts-outline"
+              : isCustomDateSelected
+              ? "bg-ts-gold text-ts-onGold border-ts-gold font-semibold"
+              : isDatePickerOpen
+              ? "bg-ts-high text-ts-text border-ts-gold"
+              : "bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text border-ts-border"
           }`}
+          title={
+            isScraping
+              ? "Showtimes are currently loading..."
+              : selectedTheaterId
+              ? "Choose a specific calendar date"
+              : "Select a theater first"
+          }
         >
-          {isCustomDateSelected ? "Change" : "Calendar"}
-        </span>
-      </button>
+          <div className="flex items-center space-x-1.5 truncate">
+            <Calendar
+              className={`w-3.5 h-3.5 flex-shrink-0 ${
+                isCustomDateSelected ? "text-ts-onGold" : "text-ts-muted"
+              }`}
+            />
+            <span className="truncate">
+              {isCustomDateSelected ? `${activeDisplayLabel} (Custom)` : "Other Date..."}
+            </span>
+          </div>
+          <span
+            className={`font-mono text-[11px] uppercase tracking-wider ${
+              isCustomDateSelected ? "text-ts-onGold/80 font-semibold" : "text-ts-muted"
+            }`}
+          >
+            {isCustomDateSelected ? "Change" : "Calendar"}
+          </span>
+        </button>
 
-      {/* Custom Dark Date Picker Modal */}
-      <DatePickerModal
-        isOpen={isDatePickerOpen}
-        onClose={() => setIsDatePickerOpen(false)}
-        selectedDate={selectedDate}
-        todayStr={activeTodayStr}
-        onSelectDate={onSelectDate}
-      />
+        {/* Calendar Popover */}
+        <DatePickerModal
+          isOpen={isDatePickerOpen}
+          onClose={() => setIsDatePickerOpen(false)}
+          selectedDate={selectedDate}
+          todayStr={activeTodayStr}
+          onSelectDate={onSelectDate}
+        />
+      </div>
     </section>
   );
 };

@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useClickOutside } from "../../hooks/useClickOutside";
+import React, { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatLocalDateStr } from "../../../../shared/utils/time";
 
 interface DatePickerModalProps {
@@ -18,8 +17,6 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   todayStr: todayStrProp,
   onSelectDate,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-
   // Today in local timezone formatted as YYYY-MM-DD
   const todayStr = todayStrProp || formatLocalDateStr();
   const [todayY, todayM, todayD] = todayStr.split("-").map(Number);
@@ -52,9 +49,6 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
       }
     }
   }, [isOpen, selectedDate]);
-
-  // Close on Escape or click outside via shared hook
-  useClickOutside(modalRef, onClose, isOpen);
 
   if (!isOpen) return null;
 
@@ -99,61 +93,60 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
     calendarDays.push(d);
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div
-        ref={modalRef}
-        className="w-full max-w-xs bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden p-4 space-y-4 text-gray-200"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-2 border-b border-dark-border/80">
-          <div className="flex items-center space-x-1.5">
-            <span className="font-bold text-sm text-gray-100">
-              {monthNames[viewMonth]} {viewYear}
-            </span>
-          </div>
+  // Quick-strip window (today + next 6 days) for subtle calendar highlight
+  const quickDates = new Set<string>();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    quickDates.add(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`
+    );
+  }
 
-          <div className="flex items-center space-x-1">
-            <button
-              onClick={handlePrevMonth}
-              disabled={isPrevDisabled}
-              aria-label="Previous month"
-              className={`p-1 rounded text-gray-400 transition ${
-                isPrevDisabled
-                  ? "opacity-30 cursor-not-allowed"
-                  : "hover:text-gray-100 hover:bg-dark-surface"
-              }`}
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleNextMonth}
-              aria-label="Next month"
-              className="p-1 rounded text-gray-400 hover:text-gray-100 hover:bg-dark-surface transition"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="p-1 rounded text-gray-400 hover:text-gray-100 hover:bg-dark-surface transition ml-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+  return (
+    <div
+      role="dialog"
+      aria-label="Choose date"
+      className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-md border border-ts-outline bg-ts-high shadow-2xl overflow-hidden flex flex-col text-ts-text"
+    >
+        {/* Month Header */}
+        <div className="px-2 py-1.5 border-b border-ts-border bg-ts-card flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handlePrevMonth}
+            disabled={isPrevDisabled}
+            aria-label="Previous month"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-sm text-ts-muted hover:text-ts-text hover:bg-ts-high disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <span className="font-headline font-semibold text-xs text-ts-text">
+            {monthNames[viewMonth]} {viewYear}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleNextMonth}
+            aria-label="Next month"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-sm text-ts-muted hover:text-ts-text hover:bg-ts-high transition-colors"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Days of week header */}
-        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+        {/* Weekday Labels */}
+        <div className="px-2 pt-2 pb-1 grid grid-cols-7 text-center">
           {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
-            <div key={day} className="py-1">
+            <span key={day} className="text-[11px] font-semibold text-ts-muted">
               {day}
-            </div>
+            </span>
           ))}
         </div>
 
-        {/* Calendar days grid */}
-        <div className="grid grid-cols-7 gap-1">
+        {/* Day Grid */}
+        <div className="px-2 pb-2 grid grid-cols-7 gap-1">
           {calendarDays.map((dayNum, idx) => {
             if (dayNum === null) {
               return <div key={`empty-${idx}`} className="h-8" />;
@@ -166,43 +159,39 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
             const isPast = dayStr < todayStr;
             const isToday = dayStr === todayStr;
             const isSelected = dayStr === selectedDate;
+            const isQuickStrip = quickDates.has(dayStr);
+
+            let cellClass =
+              "h-8 rounded-sm font-mono text-xs tabular-nums flex items-center justify-center transition-colors select-none ";
+            if (isPast) {
+              cellClass += "text-ts-muted opacity-30 cursor-not-allowed";
+            } else if (isSelected) {
+              cellClass += "bg-ts-gold text-ts-onGold font-semibold";
+            } else if (isToday) {
+              cellClass +=
+                "border border-ts-gold text-ts-gold hover:bg-ts-card font-semibold";
+            } else if (isQuickStrip) {
+              cellClass +=
+                "bg-ts-card text-ts-text hover:border hover:border-ts-outline";
+            } else {
+              cellClass += "text-ts-text hover:bg-ts-card";
+            }
 
             return (
               <button
                 key={dayStr}
+                type="button"
                 disabled={isPast}
                 onClick={() => {
                   onSelectDate(dayStr);
                   onClose();
                 }}
-                className={`h-8 w-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition select-none ${
-                  isSelected
-                    ? "bg-brand-blue text-brand-text font-bold shadow-md ring-2 ring-blue-400/50"
-                    : isPast
-                    ? "text-gray-600 cursor-not-allowed opacity-40 line-through"
-                    : isToday
-                    ? "text-blue-600 dark:text-blue-400 font-bold border border-blue-500/50 hover:bg-blue-600/20"
-                    : "text-gray-300 hover:bg-dark-surface hover:text-brand-text"
-                }`}
+                className={cellClass}
               >
                 {dayNum}
               </button>
             );
           })}
-        </div>
-
-        {/* Footer info */}
-        <div className="pt-2 border-t border-dark-border/60 flex items-center justify-end text-[11px]">
-          <button
-            onClick={() => {
-              onSelectDate(todayStr);
-              onClose();
-            }}
-            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-semibold px-2 py-0.5 rounded hover:bg-dark-surface transition"
-          >
-            Today
-          </button>
-        </div>
       </div>
     </div>
   );

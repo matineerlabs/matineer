@@ -77,7 +77,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
     >
       <div className={`min-h-0 ${isFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
         <div className="pt-2.5">
-          <div className="border-t border-dark-border/60 pt-3 space-y-2 text-xs bg-dark-surface/40 p-3 rounded">
+          <div className="border-t border-ts-border pt-3 space-y-2 text-xs bg-ts-low p-3 rounded">
       {Object.entries(showingsByFormat)
         .sort(([aFmt], [bFmt]) => formatComparator(aFmt, bFmt))
         .map(([rawFmtName, showList]) => {
@@ -93,7 +93,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
           return (
             <div
               key={rawFmtName}
-              className={`flex items-start space-x-3 py-1 border-b border-dark-border/20 last:border-b-0 ${
+              className={`flex items-start space-x-3 py-1 border-b border-ts-border/40 last:border-b-0 ${
                 hasOpenDropdownInRow ? "relative z-20" : "relative"
               }`}
             >
@@ -101,7 +101,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               <div className="w-28 sm:w-36 flex-shrink-0 pt-1">
                 <span
                   className={`font-semibold block ${
-                    isPrem ? "text-purple-600 dark:text-purple-400" : "text-gray-300"
+                    isPrem ? "text-[#E8CCFF]" : "text-ts-text"
                   }`}
                 >
                   {fmtName}:

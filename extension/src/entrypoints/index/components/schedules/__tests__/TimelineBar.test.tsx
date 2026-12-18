@@ -201,7 +201,7 @@ describe("TimelineBar", () => {
 
     const movieAFeature = container!.querySelector(".bg-brand-accent");
     const movieBFeature = container!.querySelector(".bg-brand-purple");
-    const breakEl = container!.querySelector(".bg-yellow-400, .bg-amber-700, .bg-amber-600");
+    const breakEl = container!.querySelector('[class*="C2410C"], [class*="F97316"], .bg-ts-warning, .bg-yellow-400, .bg-amber-700, .bg-amber-600');
 
     // Movie A has brightness and ring
     expect(movieAFeature?.className).toContain("ring-1");

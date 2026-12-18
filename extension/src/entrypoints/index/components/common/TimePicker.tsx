@@ -73,26 +73,26 @@ export const TimePicker: React.FC<TimePickerProps> = ({
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="text-xs text-gray-200 block mb-1 font-medium">{label}:</label>
+      <label className="text-xs text-ts-muted block mb-1 font-medium">{label}</label>
 
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         title={isNextDay ? `${baseDisplay} (+1 day)` : baseDisplay}
-        className="w-full bg-dark-surface hover:bg-dark-hover border border-dark-border rounded px-2.5 py-1.5 text-xs text-gray-200 flex items-center justify-between transition focus:outline-none focus:border-blue-500"
+        className="w-full bg-ts-card hover:bg-ts-high border border-ts-border rounded px-2.5 py-1.5 text-xs text-ts-text flex items-center justify-between transition-colors focus:outline-none focus:border-ts-gold"
       >
         <div className="flex items-center space-x-1.5 truncate">
-          <Clock className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-          <span className="truncate font-semibold text-xs">
+          <Clock className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
+          <span className="truncate font-mono font-medium text-xs tabular-nums">
             {baseDisplay}
             {isNextDay && (
-              <sup className="text-[10px] font-bold text-blue-400 ml-0.5 select-none leading-none -top-1 relative">
+              <sup className="text-[10px] font-bold text-ts-gold ml-0.5 select-none leading-none -top-1 relative">
                 +1
               </sup>
             )}
           </span>
         </div>
-        <ChevronDown className="w-3 h-3 text-gray-400 flex-shrink-0 ml-1" />
+        <ChevronDown className="w-3 h-3 text-ts-muted flex-shrink-0 ml-1" />
       </button>
 
       {isOpen && (

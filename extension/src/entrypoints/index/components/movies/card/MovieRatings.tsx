@@ -37,21 +37,21 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
     : `https://www.imdb.com/find/?q=${encodeURIComponent(title)}&s=tt`;
 
   const getRtColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
+    if (!valStr) return "text-ts-muted";
     const n = parseInt(valStr.replace(/[^\d]/g, ""), 10);
-    if (isNaN(n)) return "text-gray-300";
-    if (n >= 75) return "text-emerald-600 dark:text-emerald-400 font-bold";
-    if (n >= 60) return "text-amber-600 dark:text-amber-300 font-semibold";
-    return "text-rose-600 dark:text-rose-400 font-medium";
+    if (isNaN(n)) return "text-ts-muted";
+    if (n >= 75) return "text-ts-success font-semibold";
+    if (n >= 60) return "text-ts-gold font-semibold";
+    return "text-ts-error font-medium";
   };
 
   const getImdbColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
+    if (!valStr) return "text-ts-muted";
     const n = parseFloat(valStr);
-    if (isNaN(n)) return "text-gray-300";
-    if (n > 7.3) return "text-emerald-600 dark:text-emerald-400 font-bold";
-    if (n >= 6.0) return "text-amber-600 dark:text-amber-300 font-semibold";
-    return "text-rose-600 dark:text-rose-400 font-medium";
+    if (isNaN(n)) return "text-ts-muted";
+    if (n > 7.3) return "text-ts-success font-semibold";
+    if (n >= 6.0) return "text-ts-gold font-semibold";
+    return "text-ts-error font-medium";
   };
 
   const tooltipParts = [];
@@ -65,7 +65,7 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
 
   return (
     <div
-      className={`bg-dark-surface border border-dark-border rounded-md px-2 py-0.5 shadow-sm inline-flex items-center space-x-2 text-[10px] whitespace-nowrap flex-shrink-0 ${
+      className={`bg-ts-low border border-ts-border rounded-sm px-2 py-0.5 inline-flex items-center space-x-2 font-mono text-[10px] tabular-nums whitespace-nowrap flex-shrink-0 ${
         shouldAnimate ? "animate-ratings-pop" : ""
       }`}
       onAnimationEnd={() => setShouldAnimate(false)}
@@ -121,7 +121,7 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
           title={`IMDb: ${imdbRating}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400 flex-shrink-0" />
+          <Star className="w-2.5 h-2.5 fill-ts-gold text-ts-gold flex-shrink-0" />
           <span className={getImdbColor(imdbRating)}>{imdbRating}</span>
         </a>
       )}

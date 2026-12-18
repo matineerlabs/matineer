@@ -4,68 +4,39 @@
 
 @layer base {
   :root, .dark {
-    --color-dark-bg: 16 16 24;
-    --color-dark-card: 24 24 36;
-    --color-dark-surface: 33 33 48;
-    --color-dark-border: 45 45 66;
-    --color-dark-hover: 42 42 62;
+    --color-dark-bg: 15 19 26;          /* #0F131A */
+    --color-dark-card: 28 32 39;        /* #1C2027 */
+    --color-dark-surface: 38 42 50;     /* #262A32 */
+    --color-dark-border: 45 48 56;      /* #2D3038 */
+    --color-dark-hover: 49 53 61;       /* #31353D */
 
-    /* Default Tailwind Slate/Gray approximate colors for dark mode */
-    --color-gray-100: 243 244 246;
-    --color-gray-200: 229 231 235;
-    --color-gray-300: 209 213 219;
-    --color-gray-400: 156 163 175;
-    --color-gray-500: 107 114 128;
-    --color-gray-600: 75 85 99;
-    --color-gray-700: 55 65 81;
-    --color-gray-800: 31 41 55;
-    --color-gray-900: 17 24 39;
+    /* Theater Slate neutral text/surface scale */
+    --color-gray-100: 243 244 248;
+    --color-gray-200: 223 226 236;      /* #DFE2EC on-surface */
+    --color-gray-300: 196 200 212;
+    --color-gray-400: 168 171 181;      /* #A8ABB5 on-surface-variant */
+    --color-gray-500: 115 119 128;      /* #737780 outline */
+    --color-gray-600: 82 86 96;
+    --color-gray-700: 53 57 65;         /* #353941 surface-bright */
+    --color-gray-800: 38 42 50;         /* #262A32 surface-container-high */
+    --color-gray-900: 24 28 35;         /* #181C23 surface-container-low */
 
-    --color-brand-blue: 31 106 165;
-    --color-brand-blueHover: 27 90 140;
+    --color-brand-blue: 29 99 208;      /* #1D63D0 regular */
+    --color-brand-blueHover: 37 115 230;/* #2573E6 */
     --color-brand-accent: 37 99 235;
-    --color-brand-accentHover: 29 78 216; /* blue-700 for dark mode */
-    --color-brand-purple: 147 51 234;
-    --color-brand-purpleHover: 168 85 247;
-    --color-brand-green: 22 163 74;     /* #16a34a */
-    --color-brand-greenHover: 21 128 61; /* #15803d */
+    --color-brand-accentHover: 29 78 216;
+    --color-brand-purple: 134 31 221;   /* #861FDD premium */
+    --color-brand-purpleHover: 155 58 237;
+    --color-brand-green: 16 185 129;    /* #10B981 success */
+    --color-brand-greenHover: 5 150 105;
     --color-brand-text: 255 255 255;
   }
 
-  .light {
-    --color-dark-bg: 249 250 251;      /* very light gray for background */
-    --color-dark-card: 255 255 255;     /* white for cards */
-    --color-dark-surface: 243 244 246;  /* slight gray for surfaces */
-    --color-dark-border: 229 231 235;   /* light gray for borders */
-    --color-dark-hover: 229 231 235;    /* hover matching border or slightly darker */
-
-    /* Invert Grays for light mode to maintain contrast */
-    --color-gray-100: 17 24 39;
-    --color-gray-200: 31 41 55;
-    --color-gray-300: 55 65 81;
-    --color-gray-400: 75 85 99;
-    --color-gray-500: 107 114 128;
-    --color-gray-600: 156 163 175;
-    --color-gray-700: 209 213 219;
-    --color-gray-800: 229 231 235;
-    --color-gray-900: 243 244 246;
-
-    /* Light mode pastel brand colors for better contrast with dark text */
-    --color-brand-blue: 147 197 253; /* Tailwind blue-300 */
-    --color-brand-blueHover: 96 165 250; /* Tailwind blue-400 */
-    --color-brand-accent: 96 165 250; /* More vivid: Tailwind blue-400 */
-    --color-brand-accentHover: 59 130 246; /* Tailwind blue-500 */
-    --color-brand-purple: 192 132 252; /* More vivid: Tailwind purple-400 */
-    --color-brand-purpleHover: 168 85 247; /* Tailwind purple-500 */
-    --color-brand-green: 74 222 128; /* Softer green: Tailwind green-400 */
-    --color-brand-greenHover: 34 197 94; /* Tailwind green-500 */
-    --color-brand-text: 17 24 39; /* Dark gray/black for text on brand background */
-  }
-
   body {
-    background-color: rgb(var(--color-dark-bg));
-    color: rgb(var(--color-gray-200));
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #0F131A;
+    color: #DFE2EC;
+    font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 }
 

@@ -59,18 +59,18 @@ export const FormatChipList: React.FC<FormatChipListProps> = ({
             }}
             disabled={isDisabled}
             title={title}
-            className={`text-[11px] font-semibold px-2 py-0.5 rounded transition flex items-center space-x-1 whitespace-nowrap flex-shrink-0 ${
+            className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm border transition-colors flex items-center space-x-1 whitespace-nowrap flex-shrink-0 ${
               allSoldOut
-                ? "bg-dark-surface/50 text-gray-500 cursor-not-allowed opacity-60 border border-dark-border"
+                ? "bg-ts-low/60 text-ts-outline cursor-not-allowed opacity-60 border-ts-border"
                 : isAllowed
                 ? isPremFmt
                   ? isOnlyAllowed
-                    ? "bg-brand-purple text-brand-text shadow-sm cursor-not-allowed opacity-90"
-                    : "bg-brand-purple hover:bg-brand-purpleHover text-brand-text shadow-sm"
+                    ? "bg-ts-premiumContainer border-[#E8CCFF]/50 text-[#F2DFFF] cursor-not-allowed opacity-90"
+                    : "bg-ts-premiumContainer border-[#E8CCFF]/60 hover:bg-ts-premium/40 text-[#F2DFFF]"
                   : isOnlyAllowed
-                  ? "bg-brand-accent text-brand-text shadow-sm cursor-not-allowed opacity-90"
-                  : "bg-brand-accent hover:bg-brand-accentHover text-brand-text shadow-sm transition"
-                : "bg-dark-surface text-gray-400 hover:text-gray-200 border border-dark-border"
+                  ? "bg-ts-regularContainer border-[#ADC6FF]/50 text-[#DEE9FF] cursor-not-allowed opacity-90"
+                  : "bg-ts-regularContainer border-[#ADC6FF]/60 hover:bg-ts-regular/40 text-[#DEE9FF]"
+                : "bg-ts-low text-ts-muted hover:text-ts-text border-ts-border hover:bg-ts-high"
             }`}
           >
             <span>{isAllowed ? "✓" : "✗"}</span>

@@ -32,9 +32,9 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   if (selectedMoviesCount !== undefined && selectedMoviesCount < numMovies) {
     const deficit = numMovies - selectedMoviesCount;
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center text-gray-400 space-y-3">
-        <div className="flex items-center justify-center space-x-2 text-gray-200 font-semibold text-sm">
-          <Film className="w-4 h-4 flex-shrink-0 text-gray-400" />
+      <div className="bg-ts-card border border-ts-border rounded-md p-12 text-center text-ts-muted space-y-3">
+        <div className="flex items-center justify-center space-x-2 text-ts-text font-semibold text-sm">
+          <Film className="w-4 h-4 flex-shrink-0 text-ts-gold" />
           <span>At least {numMovies} movies must be selected for this marathon.</span>
         </div>
         <p className="text-xs text-gray-400 max-w-md mx-auto">

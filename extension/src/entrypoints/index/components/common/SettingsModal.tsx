@@ -57,14 +57,16 @@ const Toggle: React.FC<ToggleProps> = ({ checked, onChange, disabled = false, id
     aria-checked={checked}
     disabled={disabled}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-      checked ? "bg-brand-blue" : "bg-dark-surface border-dark-border"
+    className={`relative inline-flex items-center h-5 w-9 px-[1px] flex-shrink-0 cursor-pointer rounded-full border transition-colors duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold ${
+      checked
+        ? "bg-ts-gold border-ts-gold"
+        : "bg-ts-highest border-ts-border"
     } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
   >
     <span
       aria-hidden="true"
-      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-        checked ? "translate-x-4" : "translate-x-0"
+      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full shadow transition duration-150 ease-in-out ${
+        checked ? "translate-x-4 bg-ts-onGold" : "translate-x-0 bg-ts-text"
       }`}
     />
   </button>
@@ -376,26 +378,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div
         ref={modalRef}
-        className="w-full max-w-2xl bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden text-gray-200 max-h-[90vh] flex flex-col"
+        className="w-full max-w-2xl bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text max-h-[90vh] flex flex-col"
       >
         {/* Pinned Header */}
-        <div className="flex items-center justify-between p-4 px-5 border-b border-dark-border/80 flex-shrink-0 bg-dark-card/95">
+        <div className="flex items-center justify-between p-4 px-5 border-b border-ts-border flex-shrink-0 bg-ts-card">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-8 h-8 rounded bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
               <Settings className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-100 leading-tight">
+              <h2 className="font-headline text-base font-semibold text-ts-text leading-tight">
                 Settings & Preferences
               </h2>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-ts-muted">
                 Scheduling defaults, display preferences, integrations, and local data
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-100 hover:bg-dark-surface transition"
+            className="p-1.5 rounded border border-transparent text-ts-muted hover:text-ts-text hover:bg-ts-high hover:border-ts-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
             aria-label="Close settings"
           >
             <X className="w-4 h-4" />
@@ -407,7 +409,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <nav
             aria-label="Settings sections"
             role="tablist"
-            className="w-full sm:w-44 flex-shrink-0 border-b sm:border-b-0 sm:border-r border-dark-border/70 bg-dark-bg/40 p-2 sm:p-3 flex sm:flex-col gap-1 overflow-x-auto"
+            className="w-full sm:w-44 flex-shrink-0 border-b sm:border-b-0 sm:border-r border-ts-border bg-ts-dim p-2 sm:p-3 flex sm:flex-col gap-1 overflow-x-auto"
           >
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -422,16 +424,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-selected={isActive}
                   aria-controls={`settings-panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition text-left ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded text-xs font-semibold whitespace-nowrap transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold ${
                     isActive
-                      ? "bg-dark-surface text-gray-100 border border-dark-border/80 shadow-sm"
-                      : "text-gray-400 hover:text-gray-200 hover:bg-dark-surface/50 border border-transparent"
+                      ? "bg-ts-high text-ts-text border border-ts-border"
+                      : "text-ts-muted hover:text-ts-text hover:bg-ts-card border border-transparent"
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Icon
                       className={`w-3.5 h-3.5 flex-shrink-0 ${
-                        isActive ? "text-blue-600 dark:text-blue-400" : "text-gray-400"
+                        isActive ? "text-ts-gold" : "text-ts-muted"
                       }`}
                     />
                     <span className="truncate">{tab.label}</span>
@@ -449,10 +451,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         isKeyInvalid && hasSavedKey && !verifyStatus?.valid
                           ? "bg-rose-500"
                           : hasDraftKey
-                          ? "bg-emerald-500"
+                          ? "bg-ts-success"
                           : draftShowRatings
-                          ? "bg-amber-400"
-                          : "bg-gray-500/50"
+                          ? "bg-ts-warning"
+                          : "bg-ts-outline/50"
                       }`}
                     />
                   )}
@@ -466,13 +468,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="flex-1 overflow-y-auto p-5 text-xs"
+            className="flex-1 overflow-y-auto p-5 text-xs bg-ts-low"
           >
             {activeTab === "scheduling" && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-100">Scheduling Defaults</h3>
-                  <p className="text-gray-400 mt-0.5 leading-relaxed">
+                  <h3 className="font-headline text-sm font-semibold text-ts-text">
+                    Scheduling Defaults
+                  </h3>
+                  <p className="text-ts-muted mt-0.5 leading-relaxed">
                     Global trailer duration and default marathon rules applied when Matineer opens.
                   </p>
                 </div>
@@ -496,10 +500,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Trailer Duration */}
-                <div className="space-y-1.5 bg-dark-surface/60 border border-dark-border/60 rounded-lg p-3">
+                <div className="space-y-2 bg-ts-card border border-ts-border rounded-md p-3">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-300 font-medium">Trailer Duration:</span>
-                    <span className="text-blue-600 dark:text-blue-400 font-bold">
+                    <span className="text-ts-text font-semibold">Trailer Duration:</span>
+                    <span className="px-2 py-0.5 rounded-sm bg-ts-gold text-ts-onGold font-mono text-[11px] font-semibold tabular-nums">
                       {draftTrailerMin}m
                     </span>
                   </div>
@@ -510,12 +514,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     step={5}
                     value={draftTrailerMin}
                     onChange={(e) => handleTrailerMinChange(Number(e.target.value))}
-                    className="w-full h-1.5 bg-dark-border rounded-lg appearance-none cursor-pointer accent-blue-500"
+                    className="w-full h-1.5 bg-ts-bg rounded-full appearance-none cursor-pointer accent-[#FFD165]"
                   />
-                  <div className="relative w-full text-[10px] text-gray-400 h-4 mt-0.5 select-none pointer-events-none">
+                  <div className="relative w-full font-mono text-[10px] text-ts-muted tabular-nums h-4 mt-0.5 select-none pointer-events-none">
                     <span className="absolute left-0">0m (Exact)</span>
                     <span
-                      className="absolute -translate-x-1/2 text-center whitespace-nowrap text-blue-600 dark:text-blue-400 font-medium"
+                      className="absolute -translate-x-1/2 text-center whitespace-nowrap text-ts-gold font-medium"
                       style={{ left: `${(25 / 35) * 100}%` }}
                     >
                       25m (AMC standard)
@@ -525,23 +529,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Wait Between Movies */}
-                <div className="space-y-2 bg-dark-surface/60 border border-dark-border/60 rounded-lg p-3">
+                <div className="space-y-2 bg-ts-card border border-ts-border rounded-md p-3">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-300 font-medium">
+                    <span className="text-ts-text font-semibold">
                       Default Wait Between Movies:
                     </span>
-                    <span className="font-bold text-gray-200">
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-ts-text">
                       {draftMinWaitMin < 0 ? (
-                        <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                          {draftMinWaitMin}m
-                        </span>
+                        <span className="text-ts-warning">{draftMinWaitMin}m</span>
                       ) : draftMinWaitMin === 0 ? (
                         <span>0m</span>
                       ) : (
                         <span>+{draftMinWaitMin}m</span>
                       )}{" "}
-                      <span className="text-gray-400 font-normal">to</span>{" "}
-                      <span>{draftMaxWaitMin}m</span>
+                      <span className="font-sans text-ts-muted font-normal">to</span>{" "}
+                      <span className="text-[#ADC6FF]">{draftMaxWaitMin}m</span>
                     </span>
                   </div>
 
@@ -553,24 +555,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       maxBound={60}
                       step={5}
                       minGap={5}
-                      trackBgClass="bg-dark-bg"
+                      trackBgClass="bg-ts-bg"
                       onMinChange={setDraftMinWaitMin}
                       onMaxChange={setDraftMaxWaitMin}
                     />
                   </div>
-                  <p className="text-[11px] text-gray-400 leading-normal">
+                  <p className="text-[11px] text-ts-muted leading-normal">
                     Negative values allow arriving during pre-show trailers; positive values provide comfortable transition buffer.
                   </p>
                 </div>
 
                 {/* Prefer Premium Formats */}
-                <div className="flex items-start justify-between pt-3 border-t border-dark-border/60 gap-4">
+                <div className="flex items-start justify-between p-3 bg-ts-card border border-ts-border rounded-md gap-4">
                   <div className="space-y-0.5">
-                    <div className="flex items-center space-x-1.5 font-medium text-gray-200">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                    <div className="flex items-center space-x-1.5 font-semibold text-ts-text">
+                      <Sparkles className="w-3.5 h-3.5 text-ts-warning" />
                       <span>Prefer Premium Formats</span>
                     </div>
-                    <p className="text-gray-400 text-[11px] leading-relaxed">
+                    <p className="text-ts-muted text-[11px] leading-relaxed">
                       When enabled, optimal schedules prioritize IMAX, Dolby Cinema, PRIME, and 3D showings.
                     </p>
                   </div>
@@ -586,28 +588,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeTab === "display" && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-100">Browsing & Display</h3>
-                  <p className="text-gray-400 mt-0.5 leading-relaxed">
+                  <h3 className="font-headline text-sm font-semibold text-ts-text">
+                    Browsing & Display
+                  </h3>
+                  <p className="text-ts-muted mt-0.5 leading-relaxed">
                     Control how movies are ordered in the catalog list.
                   </p>
                 </div>
 
-                <div className="divide-y divide-dark-border/60 border-t border-dark-border/60">
-                  <div className="flex items-start justify-between py-3.5 gap-4">
-                    <div className="space-y-0.5">
-                      <span className="font-medium text-gray-200">
-                        Rank Non-A-List Movies Last
-                      </span>
-                      <p className="text-gray-400 text-[11px] leading-relaxed">
-                        When enabled, Fathom Events and other screenings excluded from AMC A-List are placed at the bottom of the list.
-                      </p>
-                    </div>
-                    <Toggle
-                      checked={draftRankNonAListLast}
-                      onChange={setDraftRankNonAListLast}
-                      id="toggle-rank-non-a-list-last"
-                    />
+                <div className="flex items-start justify-between p-3 bg-ts-card border border-ts-border rounded-md gap-4">
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-ts-text">
+                      Rank Non-A-List Movies Last
+                    </span>
+                    <p className="text-ts-muted text-[11px] leading-relaxed">
+                      When enabled, Fathom Events and other screenings excluded from AMC A-List are placed at the bottom of the list.
+                    </p>
                   </div>
+                  <Toggle
+                    checked={draftRankNonAListLast}
+                    onChange={setDraftRankNonAListLast}
+                    id="toggle-rank-non-a-list-last"
+                  />
                 </div>
               </div>
             )}
@@ -617,14 +619,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-gray-100">MDBList API Key</h3>
+                      <h3 className="font-headline text-sm font-semibold text-ts-text">
+                        MDBList API Key
+                      </h3>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${
                           isKeyInvalid && hasSavedKey && !verifyStatus?.valid
-                            ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                            ? "bg-ts-errorContainer text-ts-onErrorContainer border-ts-error/30"
                             : hasSavedKey
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                            : "bg-dark-surface text-gray-400 border-dark-border"
+                            ? "bg-ts-successContainer text-ts-onSuccessContainer border-ts-success/30"
+                            : "bg-ts-high text-ts-muted border-ts-border"
                         }`}
                       >
                         {isKeyInvalid && hasSavedKey && !verifyStatus?.valid
@@ -634,17 +638,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           : "Not configured"}
                       </span>
                     </div>
-                    <p className="text-gray-400 mt-0.5 leading-relaxed">
+                    <p className="text-ts-muted mt-0.5 leading-relaxed">
                       A free MDBList API key adds IMDb and Rotten Tomatoes scores to each movie, plus a hover detail card with genres, descriptions, and ratings.
                     </p>
                   </div>
                 </div>
 
                 {/* Display Ratings Toggle */}
-                <div className="flex items-start justify-between py-2 border-y border-dark-border/60 gap-4">
+                <div className="flex items-start justify-between p-3 bg-ts-card border border-ts-border rounded-md gap-4">
                   <div className="space-y-0.5">
-                    <span className="font-medium text-gray-200">Display Ratings Data</span>
-                    <p className="text-gray-400 text-[11px] leading-relaxed">
+                    <span className="font-semibold text-ts-text">Display Ratings Data</span>
+                    <p className="text-ts-muted text-[11px] leading-relaxed">
                       {hasDraftKey
                         ? "Fetch and display Rotten Tomatoes and IMDb badges on movie cards. When disabled, no ratings requests are sent."
                         : "Add an API key below to enable ratings on movie cards."}
@@ -661,72 +665,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Contextual Movie Card Preview */}
                 <div
                   aria-hidden="true"
-                  className="relative overflow-hidden rounded-lg border border-dark-border/60 bg-dark-bg/60 p-2.5 select-none pointer-events-none"
+                  className="relative overflow-hidden rounded-md border border-ts-border bg-ts-dim p-2.5 select-none pointer-events-none"
                 >
                   <div className="flex items-start gap-2.5">
-                    <div className="w-9 h-9 rounded-full bg-dark-surface/60 border border-dark-border/50 flex items-center justify-center flex-shrink-0 opacity-45">
-                      <Film className="w-4 h-4 text-gray-500" />
+                    <div className="w-9 h-9 rounded-full bg-ts-card border border-ts-border flex items-center justify-center flex-shrink-0 opacity-50">
+                      <Film className="w-4 h-4 text-ts-muted" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="text-xs font-bold text-gray-400/60">
+                        <span className="text-xs font-semibold text-ts-text/60">
                           The Odyssey
                         </span>
-                        <span className="text-[10px] text-gray-500/60">2h52m</span>
-                        <span className="text-[9px] bg-dark-surface/50 text-gray-500/70 font-bold px-1 py-0.5 rounded border border-dark-border/40">
+                        <span className="font-mono text-[10px] text-ts-muted/60 tabular-nums">
+                          2h52m
+                        </span>
+                        <span className="font-mono text-[9px] bg-ts-card text-ts-muted/80 font-semibold px-1 py-0.5 rounded-sm border border-ts-border">
                           R
                         </span>
-                        <span className="relative z-10 bg-dark-surface border border-blue-500/50 ring-1 ring-blue-500/20 rounded-md px-2 py-0.5 shadow-sm inline-flex items-center space-x-1.5 text-[10px] whitespace-nowrap">
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                            🍅 94%
-                          </span>
-                          <span className="text-gray-500">·</span>
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                            🍿 96%
-                          </span>
-                          <span className="text-gray-600">|</span>
+                        <span className="relative z-10 bg-ts-card border border-ts-gold/50 rounded-sm px-2 py-0.5 inline-flex items-center space-x-1.5 font-mono text-[10px] tabular-nums whitespace-nowrap">
+                          <span className="text-ts-success font-semibold">🍅 94%</span>
+                          <span className="text-ts-outline">·</span>
+                          <span className="text-ts-success font-semibold">🍿 96%</span>
+                          <span className="text-ts-border">|</span>
                           <span className="inline-flex items-center space-x-1">
-                            <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400 flex-shrink-0" />
-                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                              8.3
-                            </span>
+                            <Star className="w-2.5 h-2.5 fill-ts-warning text-ts-warning flex-shrink-0" />
+                            <span className="text-ts-warning font-semibold">8.3</span>
                           </span>
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 opacity-35 whitespace-nowrap">
-                        <span className="text-[10px] bg-dark-surface border border-dark-border/60 text-gray-400 px-1.5 py-0.5 rounded">
+                      <div className="flex items-center gap-1.5 opacity-40 whitespace-nowrap">
+                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
                           Trailer
                         </span>
-                        <span className="text-[10px] text-gray-500">Formats:</span>
-                        <span className="text-[10px] bg-dark-surface border border-dark-border/60 text-gray-400 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] text-ts-muted">Formats:</span>
+                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
                           ✓ 4DX at AMC
                         </span>
-                        <span className="text-[10px] bg-dark-surface border border-dark-border/60 text-gray-400 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
                           ✓ IMAX with Laser at AMC
                         </span>
-                        <span className="text-[10px] bg-dark-surface border border-dark-border/60 text-gray-400 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
                           ✓ Laser at AMC
                         </span>
                       </div>
                     </div>
                   </div>
                   {/* Fade out irrelevant right-side card area */}
-                  <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-r from-transparent to-dark-bg/95" />
+                  <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-r from-transparent to-ts-dim" />
                 </div>
 
                 {/* Quick 3-step setup guide */}
-                <div className="bg-dark-surface/40 border border-dark-border/60 rounded-lg p-2.5 space-y-1.5">
-                  <div className="text-[11px] font-semibold text-gray-200">
+                <div className="bg-ts-card border border-ts-border rounded-md p-3 space-y-1.5">
+                  <div className="text-[11px] font-semibold text-ts-text">
                     How to get your free key (~30 seconds)
                   </div>
-                  <ol className="list-decimal list-inside space-y-1 text-[11px] text-gray-400">
+                  <ol className="list-decimal list-inside space-y-1 text-[11px] text-ts-muted">
                     <li>
                       Sign in or create a free account at{" "}
                       <a
                         href="https://mdblist.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 font-medium"
+                        className="text-[#ADC6FF] hover:underline inline-flex items-center gap-0.5 font-medium"
                       >
                         <span>mdblist.com</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -734,24 +734,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       .
                     </li>
                     <li>
-                      Click your username dropdown in the top right → <strong className="text-gray-200">Preferences</strong>, then scroll to <strong className="text-gray-200">API Access</strong> and copy your key.
+                      Click your username dropdown in the top right → <strong className="text-ts-text">Preferences</strong>, then scroll to <strong className="text-ts-text">API Access</strong> and copy your key.
                     </li>
                     <li>
-                      Paste it below and click <strong className="text-gray-200">Save Settings</strong>.
+                      Paste it below and click <strong className="text-ts-text">Save Settings</strong>.
                     </li>
                   </ol>
                 </div>
 
-                <div className="space-y-2 bg-dark-surface/50 border border-dark-border/60 rounded-lg p-3">
+                <div className="space-y-2 bg-ts-card border border-ts-border rounded-md p-3">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="settings-mdblist-key" className="font-medium text-gray-200">
+                    <label htmlFor="settings-mdblist-key" className="font-semibold text-ts-text">
                       API Key
                     </label>
                     <a
                       href="https://mdblist.com/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center space-x-1 transition underline decoration-blue-500/40"
+                      className="text-[11px] text-[#ADC6FF] hover:underline flex items-center space-x-1 transition-colors"
                     >
                       <span>Get Free Key</span>
                       <ExternalLink className="w-2.5 h-2.5" />
@@ -775,13 +775,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }}
                         aria-label="MDBList API Key"
                         placeholder="Paste MDBList API key..."
-                        className="w-full bg-dark-bg border border-dark-border focus:border-brand-blue rounded-lg px-3 py-2 pr-9 text-xs text-gray-100 placeholder-gray-500 outline-none transition font-mono"
+                        className="w-full bg-ts-bg border border-ts-border focus:border-ts-gold rounded px-3 py-2 pr-9 text-xs text-ts-text placeholder-ts-muted outline-none transition-colors font-mono"
                       />
                       <button
                         type="button"
                         onClick={() => setShowKey(!showKey)}
                         aria-label={showKey ? "Hide API key" : "Show API key"}
-                        className="absolute right-2 p-1 rounded text-gray-400 hover:text-gray-100 transition"
+                        className="absolute right-2 p-1 rounded text-ts-muted hover:text-ts-text transition-colors"
                       >
                         {showKey ? (
                           <EyeOff className="w-4 h-4" />
@@ -794,7 +794,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       disabled={!inputKey.trim() || isVerifying}
                       onClick={handleVerifyKeyOnly}
-                      className="px-3 py-2 rounded-lg bg-dark-bg hover:bg-dark-hover border border-dark-border disabled:opacity-50 text-gray-200 font-medium transition flex-shrink-0"
+                      className="px-3 py-2 rounded bg-ts-high hover:bg-ts-highest border border-ts-border hover:border-ts-outline disabled:opacity-50 text-ts-text font-semibold transition-colors flex-shrink-0"
                     >
                       {isVerifying ? "Testing..." : "Test Key"}
                     </button>
@@ -805,7 +805,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           setInputKey("");
                           setVerifyStatus(null);
                         }}
-                        className="px-2.5 py-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-dark-hover transition flex-shrink-0"
+                        className="px-2.5 py-2 rounded text-ts-muted hover:text-ts-error hover:bg-ts-high transition-colors flex-shrink-0"
                         title="Clear API key"
                         aria-label="Clear API key"
                       >
@@ -818,22 +818,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div
                       ref={verifyStatusRef}
                       role="status"
-                      className={`text-xs p-2 rounded-lg flex items-center space-x-2 border transition ${
+                      className={`text-xs p-2 rounded flex items-center space-x-2 border transition-colors ${
                         verifyStatus.valid
-                          ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/40"
-                          : "bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800/40"
+                          ? "bg-ts-successContainer/70 text-ts-onSuccessContainer border-ts-success/40"
+                          : "bg-ts-errorContainer/70 text-ts-onErrorContainer border-ts-error/40"
                       }`}
                     >
                       {verifyStatus.valid ? (
-                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                        <Check className="w-4 h-4 text-ts-success flex-shrink-0" />
                       ) : (
-                        <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+                        <AlertCircle className="w-4 h-4 text-ts-error flex-shrink-0" />
                       )}
                       <span className="leading-snug">{verifyStatus.message}</span>
                     </div>
                   )}
 
-                  <p className="text-[10px] text-gray-500 leading-normal">
+                  <p className="text-[10px] text-ts-muted leading-normal">
                     Stored locally in your browser and sent only to api.mdblist.com. Metadata fetched via your key is provided by MDBList.
                   </p>
                 </div>
@@ -843,8 +843,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeTab === "data" && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-100">Local Data & History</h3>
-                  <p className="text-gray-400 mt-0.5 leading-relaxed">
+                  <h3 className="font-headline text-sm font-semibold text-ts-text">
+                    Local Data & History
+                  </h3>
+                  <p className="text-ts-muted mt-0.5 leading-relaxed">
                     Reset movie tracking history or purge local showtimes and ratings caches. Reset actions apply immediately.
                   </p>
                 </div>
@@ -857,8 +859,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked as seen.",
                       buttonLabel: "Reset Watched",
                       Icon: Film,
-                      iconColor: "text-blue-600 dark:text-blue-400",
-                      hoverBorder: "hover:border-blue-500/40",
+                      iconColor: "text-ts-success",
+                      hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
                       showSpinner: false,
@@ -870,8 +872,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked won't watch.",
                       buttonLabel: "Reset Won't Watch",
                       Icon: Ban,
-                      iconColor: "text-amber-600 dark:text-amber-400",
-                      hoverBorder: "hover:border-amber-500/40",
+                      iconColor: "text-ts-error",
+                      hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
                       showSpinner: false,
@@ -883,8 +885,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all cached AMC schedules.",
                       buttonLabel: "Reset Showtimes",
                       Icon: Calendar,
-                      iconColor: "text-blue-600 dark:text-blue-400",
-                      hoverBorder: "hover:border-blue-500/40",
+                      iconColor: "text-[#ADC6FF]",
+                      hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "showtimes",
                       showSpinner: true,
@@ -899,8 +901,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear cached RT & IMDb scores.",
                       buttonLabel: "Reset Ratings",
                       Icon: Sparkles,
-                      iconColor: "text-purple-600 dark:text-purple-400",
-                      hoverBorder: "hover:border-purple-500/40",
+                      iconColor: "text-[#E8CCFF]",
+                      hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "metadata",
                       showSpinner: true,
@@ -915,14 +917,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     return (
                       <div
                         key={card.id}
-                        className="bg-dark-surface/70 border border-dark-border/70 rounded-lg p-3 flex flex-col justify-between space-y-2.5"
+                        className="bg-ts-card border border-ts-border rounded-md p-3 flex flex-col justify-between space-y-2.5"
                       >
                         <div>
-                          <div className="flex items-center space-x-1.5 text-gray-200 font-semibold mb-1">
+                          <div className="flex items-center space-x-1.5 text-ts-text font-semibold mb-1">
                             <CardIcon className={`w-3.5 h-3.5 ${card.iconColor}`} />
                             <span>{card.title}</span>
                           </div>
-                          <p className="text-[11px] text-gray-400 leading-snug">
+                          <p className="text-[11px] text-ts-muted leading-snug">
                             {card.description}
                           </p>
                         </div>
@@ -933,14 +935,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               type="button"
                               disabled={card.disabled}
                               onClick={card.onConfirm}
-                              className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-bold py-1.5 px-2 rounded-lg transition shadow-sm"
+                              className="flex-1 bg-ts-errorContainer hover:bg-red-800 border border-ts-error/40 disabled:opacity-50 text-ts-onErrorContainer text-[11px] font-semibold py-1.5 px-2 rounded transition-colors"
                             >
                               {card.loading ? "Resetting..." : "Confirm"}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmingReset(null)}
-                              className="px-2 py-1.5 text-[11px] text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-border transition"
+                              className="px-2 py-1.5 text-[11px] text-ts-muted hover:text-ts-text rounded hover:bg-ts-high transition-colors"
                             >
                               Cancel
                             </button>
@@ -950,7 +952,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             type="button"
                             disabled={card.disabled}
                             onClick={() => setConfirmingReset(card.id)}
-                            className={`w-full bg-dark-bg hover:bg-dark-hover border border-dark-border ${card.hoverBorder} text-gray-300 hover:text-gray-100 text-[11px] font-semibold py-1.5 px-2.5 rounded-lg flex items-center justify-center space-x-1.5 transition disabled:opacity-50`}
+                            className={`w-full bg-ts-low hover:bg-ts-high border border-ts-border ${card.hoverBorder} text-ts-text text-[11px] font-semibold py-1.5 px-2.5 rounded flex items-center justify-center space-x-1.5 transition-colors disabled:opacity-50`}
                           >
                             {card.showSpinner && card.loading ? (
                               <Loader2 className={`w-3 h-3 animate-spin ${card.iconColor}`} />
@@ -967,16 +969,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {(resetFeedback || clearFeedback) && (
                   <div
-                    className={`text-xs p-2.5 rounded-lg flex items-center space-x-2 border transition ${
+                    className={`text-xs p-2.5 rounded flex items-center space-x-2 border transition-colors ${
                       resetFeedback?.isError || clearFeedback?.isError
-                        ? "bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800/40"
-                        : "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/40"
+                        ? "bg-ts-errorContainer/70 text-ts-onErrorContainer border-ts-error/40"
+                        : "bg-ts-successContainer/70 text-ts-onSuccessContainer border-ts-success/40"
                     }`}
                   >
                     {resetFeedback?.isError || clearFeedback?.isError ? (
-                      <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+                      <AlertCircle className="w-4 h-4 text-ts-error flex-shrink-0" />
                     ) : (
-                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                      <Check className="w-4 h-4 text-ts-success flex-shrink-0" />
                     )}
                     <span className="leading-snug">
                       {resetFeedback ? resetFeedback.message : clearFeedback?.message}
@@ -989,15 +991,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Pinned Footer Actions */}
-        <div className="p-4 px-5 border-t border-dark-border/80 flex items-center justify-between gap-3 flex-shrink-0 bg-dark-card/95">
-          <span className="text-[11px] text-gray-400">
+        <div className="p-4 px-5 border-t border-ts-border flex items-center justify-between gap-3 flex-shrink-0 bg-ts-card">
+          <span className="text-[11px] text-ts-muted">
             {activeTab === "data" ? "Resets apply immediately." : ""}
           </span>
           <div className="flex items-center space-x-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 text-xs text-gray-400 hover:text-gray-100 rounded-lg hover:bg-dark-surface transition"
+              className="px-3.5 py-1.5 text-xs font-semibold text-ts-muted hover:text-ts-text rounded hover:bg-ts-high transition-colors"
             >
               Cancel
             </button>
@@ -1005,7 +1007,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={handleSaveAll}
               disabled={isVerifying}
-              className="bg-brand-blue hover:bg-brand-blueHover disabled:opacity-50 text-brand-text text-xs font-bold px-4 py-1.5 rounded-lg flex items-center space-x-1.5 shadow-md transition"
+              className="bg-ts-gold hover:bg-ts-goldContainer disabled:opacity-50 text-ts-onGold text-xs font-semibold px-4 py-1.5 rounded flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
             >
               {isVerifying ? (
                 <>

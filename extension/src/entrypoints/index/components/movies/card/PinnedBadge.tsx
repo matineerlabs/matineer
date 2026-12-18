@@ -39,8 +39,8 @@ export const PinnedBadge: React.FC<PinnedBadgeProps> = ({
   }
 
   return (
-    <div className="flex items-center space-x-1.5 text-[10px] leading-none bg-blue-100 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-800/80 text-blue-800 dark:text-blue-200 font-semibold px-2 py-0.5 rounded shadow-sm">
-      <Pin className="w-2.5 h-2.5 fill-current text-blue-600 dark:text-blue-400 -rotate-45 flex-shrink-0" />
+    <div className="flex items-center space-x-1.5 text-[10px] leading-none bg-ts-regularContainer border border-[#ADC6FF]/60 text-[#DEE9FF] font-semibold px-2 py-0.5 rounded-sm">
+      <Pin className="w-2.5 h-2.5 fill-current text-white -rotate-45 flex-shrink-0" />
       <span>Pinned: {pinnedShowing.time}</span>
       <button
         type="button"
@@ -49,7 +49,7 @@ export const PinnedBadge: React.FC<PinnedBadgeProps> = ({
           e.stopPropagation();
           onUnpinShowing?.(movie.title);
         }}
-        className="text-blue-600 dark:text-blue-300 hover:text-white ml-0.5 hover:bg-blue-600 dark:hover:bg-blue-800/50 rounded px-1 transition text-[11px] leading-none"
+        className="text-white/80 hover:text-white ml-0.5 hover:bg-ts-regular/50 rounded-sm px-1 transition-colors text-[11px] leading-none"
         title="Unpin this showtime"
       >
         ✕
