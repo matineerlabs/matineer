@@ -411,7 +411,9 @@ export function useShowtimes(
     movies,
     setMovies,
     showtimesUrl,
-    isScraping: externalEnabled ? Boolean(externalSync?.isLoading) : isScraping || isPendingLoad,
+    isScraping: externalEnabled
+      ? Boolean(externalSync?.isLoading) || isScraping
+      : isScraping || isPendingLoad,
     scrapeStatus,
     setScrapeStatus,
     loadError,
