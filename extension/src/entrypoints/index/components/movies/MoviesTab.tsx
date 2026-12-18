@@ -258,6 +258,16 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   const prevDateRef = useRef(selectedDate);
   const prevTheaterRef = useRef(selectedTheaterId);
   const hasInitialAnimated = useRef(false);
+  const pendingAnimateRef = useRef(false);
+  const animateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+      }
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const dateChanged = prevDateRef.current !== selectedDate;
@@ -269,13 +279,21 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     prevTheaterRef.current = selectedTheaterId;
     prevLoadingRef.current = isLoading;
 
-    if ((dateChanged || theaterChanged || justFinishedLoading || initialLoad) && !isLoading && movies.length > 0) {
+    if (dateChanged || theaterChanged || justFinishedLoading || initialLoad) {
+      pendingAnimateRef.current = true;
+    }
+
+    if (pendingAnimateRef.current && !isLoading && movies.length > 0) {
+      pendingAnimateRef.current = false;
       hasInitialAnimated.current = true;
       setShouldAnimate(true);
-      const timer = setTimeout(() => {
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+      }
+      animateTimerRef.current = setTimeout(() => {
         setShouldAnimate(false);
+        animateTimerRef.current = null;
       }, 650);
-      return () => clearTimeout(timer);
     }
   }, [selectedDate, selectedTheaterId, isLoading, movies.length]);
 
@@ -712,7 +730,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       </div>
 
       {/* Active Movies List with Staggered Cascade */}
-      <div className="space-y-2.5">
+      <div key={`${selectedTheaterId}:${selectedDate}`} className="space-y-2.5">
         {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
           <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center space-y-3">
             <p className="text-sm font-semibold text-gray-200">
