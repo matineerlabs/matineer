@@ -34,11 +34,13 @@ const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
 interface ScheduleCountPillProps {
   count: number;
   isActive: boolean;
+  holdWhenZero?: boolean;
 }
 
 const ScheduleCountPill: React.FC<ScheduleCountPillProps> = ({
   count,
   isActive,
+  holdWhenZero = false,
 }) => {
   const prevCountRef = useRef(count);
   const rollSeqRef = useRef(0);
@@ -51,6 +53,10 @@ const ScheduleCountPill: React.FC<ScheduleCountPillProps> = ({
 
   useEffect(() => {
     const prev = prevCountRef.current;
+    if (count === 0 && holdWhenZero) {
+      // Keep the last non-zero count visible while switching/solving dates.
+      return;
+    }
     prevCountRef.current = count;
     if (count === prev) return;
 
@@ -73,9 +79,9 @@ const ScheduleCountPill: React.FC<ScheduleCountPillProps> = ({
       from: prev,
       seq: rollSeqRef.current,
     });
-  }, [count]);
+  }, [count, holdWhenZero]);
 
-  const isVisible = count > 0;
+  const isVisible = count > 0 || (holdWhenZero && displayCount > 0);
 
   return (
     <span
@@ -460,7 +466,6 @@ const AppContent: React.FC = () => {
 
       if (theaterChanged || dateChanged) {
         handleUnpinShowing();
-        setSchedules([]);
       }
 
       prevOverlayTheaterIdRef.current = nextTheaterId;
@@ -527,7 +532,6 @@ const AppContent: React.FC = () => {
         prevOverlayTheaterIdRef.current = targetTheaterId;
         prevOverlayDateRef.current = targetDateStr;
         handleUnpinShowing();
-        setSchedules([]);
         setTheaterId(targetTheaterId);
         setSelectedDate(targetDateStr);
         setOverlayState({
@@ -662,7 +666,6 @@ const AppContent: React.FC = () => {
     }
     setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId);
     setIsTheaterModalOpen(false);
-    setSchedules([]);
     setScrapeStatus("");
 
     if (isOverlayMode) {
@@ -745,7 +748,6 @@ const AppContent: React.FC = () => {
     if (isOverlayMode) {
       if (!dateStr || dateStr === selectedDate) return;
       setActiveTab("movies");
-      setSchedules([]);
       setScrapeStatus("");
       navigateOrLoadCachedOverlay(theaterId, dateStr);
       return;
@@ -754,7 +756,6 @@ const AppContent: React.FC = () => {
     setSelectedDate(dateStr);
     if (dateStr !== selectedDate) {
       setMovies([]);
-      setSchedules([]);
       setScrapeStatus("");
     }
     if (dateStr) {
@@ -1003,6 +1004,7 @@ const AppContent: React.FC = () => {
                     <ScheduleCountPill
                       count={schedules.length}
                       isActive={activeTab === "schedules"}
+                      holdWhenZero={effectiveMoviesIsLoading || effectiveIsSolving}
                     />
                   </button>
 

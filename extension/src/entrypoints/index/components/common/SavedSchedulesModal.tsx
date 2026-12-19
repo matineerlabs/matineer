@@ -246,7 +246,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
   const renderGroupList = (groups: ScheduleGroup[]) =>
     groups.map((group) => (
       <section key={group.key} className="space-y-3">
-        <div className="sticky top-0 z-20 bg-ts-card py-1.5 border-b border-ts-border flex items-center justify-between gap-2">
+        <div className="sticky top-0 z-20 h-9 bg-ts-card border-b border-ts-border flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2 min-w-0">
             {groupBy === "date" ? (
               <Calendar className="w-4 h-4 text-ts-gold flex-shrink-0" />
@@ -271,7 +271,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                 key={subgroup.key}
                 className="flex flex-col gap-2 pl-2.5 border-l-2 border-ts-border"
               >
-                <div className="sticky top-9 z-10 py-1 bg-ts-card flex items-center justify-between gap-3 flex-wrap">
+                <div className="sticky top-[35px] z-10 py-1.5 bg-ts-card flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center space-x-1.5 text-xs font-semibold text-ts-text min-w-0">
                     {groupBy === "date" ? (
                       <MapPin className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />

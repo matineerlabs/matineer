@@ -426,50 +426,116 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       : undefined,
   });
 
-  // Load-in animation control: only runs when loading/reloading a day or switching theater
-  const [shouldAnimate, setShouldAnimate] = useState(false);
+  // Swap-out / fade-in animation control matching SchedulesTab
+  const contextKey = `${selectedTheaterId ?? ""}:${selectedDate ?? ""}`;
+  const moviesListRef = useRef<HTMLDivElement>(null);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAnimRef = useRef<Animation | null>(null);
+  const pendingEnterRef = useRef(false);
   const prevLoadingRef = useRef(isLoading);
-  const prevDateRef = useRef(selectedDate);
-  const prevTheaterRef = useRef(selectedTheaterId);
-  const hasInitialAnimated = useRef(false);
-  const pendingAnimateRef = useRef(false);
-  const animateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestMoviesRef = useRef({ movies, key: contextKey });
+  latestMoviesRef.current = { movies, key: contextKey };
+
+  const [displayedMoviesState, setDisplayedMoviesState] = useState(() => ({
+    movies,
+    key: contextKey,
+  }));
 
   useEffect(() => {
     return () => {
-      if (animateTimerRef.current) {
-        clearTimeout(animateTimerRef.current);
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
       }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
     };
   }, []);
 
-  useLayoutEffect(() => {
-    const dateChanged = prevDateRef.current !== selectedDate;
-    const theaterChanged = prevTheaterRef.current !== selectedTheaterId;
+  useEffect(() => {
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
-    const initialLoad = !hasInitialAnimated.current && !isLoading && movies.length > 0;
-
-    prevDateRef.current = selectedDate;
-    prevTheaterRef.current = selectedTheaterId;
     prevLoadingRef.current = isLoading;
 
-    if (dateChanged || theaterChanged || justFinishedLoading || initialLoad) {
-      pendingAnimateRef.current = true;
+    const listEl = moviesListRef.current;
+    const isVisible = !!listEl && listEl.offsetParent !== null;
+
+    if (contextKey === displayedMoviesState.key) {
+      if (movies !== displayedMoviesState.movies) {
+        setDisplayedMoviesState({ movies, key: contextKey });
+      }
+      if (justFinishedLoading && isVisible && movies.length > 0 && typeof listEl?.animate === "function") {
+        activeAnimRef.current?.cancel();
+        activeAnimRef.current = listEl.animate(
+          [
+            { opacity: 0, transform: "translateY(5px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+      return;
     }
 
-    if (pendingAnimateRef.current && !isLoading && movies.length > 0) {
-      pendingAnimateRef.current = false;
-      hasInitialAnimated.current = true;
-      setShouldAnimate(true);
-      if (animateTimerRef.current) {
-        clearTimeout(animateTimerRef.current);
+    const canAnimate =
+      isVisible &&
+      !isLoading &&
+      typeof listEl?.animate === "function" &&
+      displayedMoviesState.movies.length > 0 &&
+      movies.length > 0;
+
+    if (!canAnimate) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
       }
-      animateTimerRef.current = setTimeout(() => {
-        setShouldAnimate(false);
-        animateTimerRef.current = null;
-      }, 650);
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+      pendingEnterRef.current = !isLoading && movies.length > 0 && isVisible;
+      setDisplayedMoviesState({ movies, key: contextKey });
+      return;
     }
-  }, [selectedDate, selectedTheaterId, isLoading, movies.length]);
+
+    if (swapTimerRef.current) return;
+
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = listEl!.animate(
+      [
+        { opacity: 1, transform: "translateY(0)" },
+        { opacity: 0, transform: "translateY(-4px)" },
+      ],
+      { duration: 90, easing: "ease-in", fill: "forwards" }
+    );
+
+    swapTimerRef.current = setTimeout(() => {
+      swapTimerRef.current = null;
+      pendingEnterRef.current = true;
+      setDisplayedMoviesState({
+        movies: latestMoviesRef.current.movies,
+        key: latestMoviesRef.current.key,
+      });
+    }, 90);
+  }, [contextKey, isLoading, movies, displayedMoviesState.key, displayedMoviesState.movies]);
+
+  useLayoutEffect(() => {
+    if (!pendingEnterRef.current) return;
+    pendingEnterRef.current = false;
+
+    const listEl = moviesListRef.current;
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = null;
+
+    if (!listEl || typeof listEl.animate !== "function") return;
+    activeAnimRef.current = listEl.animate(
+      [
+        { opacity: 0, transform: "translateY(5px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }, [displayedMoviesState.key]);
+
+  const effectiveMoviesList =
+    displayedMoviesState.key === contextKey ? movies : displayedMoviesState.movies;
 
   useEffect(() => {
     if (metadataProgress?.isOpen && metadataProgress.status !== "idle") {
@@ -508,11 +574,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     sortedSeen,
     sortedWontWatch,
   } = useMemo(() => {
-    const active = movies.filter(
+    const active = effectiveMoviesList.filter(
       (m) => !m.user_status || m.user_status === UserMovieStatus.ACTIVE
     );
-    const seen = movies.filter((m) => m.user_status === UserMovieStatus.SEEN);
-    const wontWatch = movies.filter(
+    const seen = effectiveMoviesList.filter((m) => m.user_status === UserMovieStatus.SEEN);
+    const wontWatch = effectiveMoviesList.filter(
       (m) => m.user_status === UserMovieStatus.WONT_WATCH
     );
     const inactive = [...seen, ...wontWatch];
@@ -547,7 +613,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       sortedSeen: sSeen,
       sortedWontWatch: sWontWatch,
     };
-  }, [movies, rankNonAListLast]);
+  }, [effectiveMoviesList, rankNonAListLast]);
 
   // Keep last non-zero counts while the hidden section animates out
   const hasInactive = inactiveMovies.length > 0;
@@ -799,7 +865,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   }
 
   return (
-    <div className={`space-y-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
+    <div className="space-y-4">
       {isOverlayMode && amcFiltersActive && (
         <div
           role="status"
@@ -927,7 +993,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
       {/* Summary Header */}
       {(activeMovies.length > 0 || inactiveMovies.length > 0) && (
-      <div className={`flex items-center justify-between flex-wrap gap-2.5 bg-ts-low border border-ts-border rounded-md p-3 px-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-ts-low border border-ts-border rounded-md p-3 px-4">
         <div className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold flex-wrap gap-y-1">
           <div className="flex items-center space-x-1.5 flex-shrink-0">
             <Film className="w-4 h-4 text-ts-gold" />
@@ -1025,9 +1091,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       </div>
       )}
 
-      {/* Active Movies List with Staggered Cascade */}
+      {/* Active Movies List (swaps out cleanly on date/theater change) */}
+      <div ref={moviesListRef} className="space-y-4">
       <div
-        key={`${selectedTheaterId}:${selectedDate}`}
+        key={displayedMoviesState.key}
       >
         {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
           <div className="flex items-center justify-center py-20 px-6">
@@ -1083,7 +1150,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             </div>
           </div>
         ) : (
-          mergeWithDeparting(sortedActive || [], "active").map(({ movie: m, departing, collapsing }, idx) => {
+          mergeWithDeparting(sortedActive || [], "active").map(({ movie: m, departing, collapsing }) => {
             const isCollapsing = departing && collapsing;
             const isRestored = !departing && restoredTitle === m.title;
             return (
@@ -1095,20 +1162,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                     ? "grid-rows-[0fr] opacity-0 pointer-events-none"
                     : "grid-rows-[1fr] opacity-100"
                 } ${
-                  shouldAnimate && !departing && !isRestored ? "animate-card-cascade" : ""
-                } ${
                   activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
                     ? "relative z-40"
                     : "relative"
                 }`}
-                style={
-                  shouldAnimate && !departing && !isRestored
-                    ? {
-                        animationDelay: `${Math.min(idx * 30, 240)}ms`,
-                        animationFillMode: "both",
-                      }
-                    : undefined
-                }
               >
                 <div className={departing ? "overflow-hidden" : "min-h-0"}>
                   <div className={`pb-2.5 ${isRestored ? "rounded-md" : ""}`}>
@@ -1356,6 +1413,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 });
