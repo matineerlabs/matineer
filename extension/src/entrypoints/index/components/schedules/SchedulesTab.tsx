@@ -196,10 +196,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
         activeAnimRef.current = null;
         pendingEnterRef.current = false;
       }
-      // Same movie lineup (e.g. wait/break tweak): update silently without swapping
-      if (safeSchedules !== displayed.schedules) {
-        setDisplayed({ schedules: safeSchedules, sig: incomingSig });
-      }
+      // Same movie lineup (e.g. wait/break tweak): rendered directly from safeSchedules below without extra state churn
       return;
     }
 
@@ -282,7 +279,8 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     };
   }, []);
 
-  const withKeys = getWithKeys(displayed.schedules);
+  const renderedSchedules = incomingSig === displayed.sig ? safeSchedules : displayed.schedules;
+  const withKeys = getWithKeys(renderedSchedules);
   const strictSchedules = withKeys.filter((e) => !e.schedule.is_relaxed);
   const relaxedSchedules = withKeys.filter((e) => e.schedule.is_relaxed);
 

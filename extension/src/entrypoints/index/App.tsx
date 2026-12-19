@@ -426,7 +426,7 @@ const AppContent: React.FC = () => {
           : savedTheaterId;
 
       if (effectiveTheaterId && effectiveTheaterId !== savedTheaterId) {
-        setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveTheaterId);
+        setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveTheaterId).catch(() => {});
       }
 
       const resolvedFavorites = Array.from(
@@ -484,7 +484,7 @@ const AppContent: React.FC = () => {
       if (event.source !== window.parent) return;
 
       const msg = event.data as MatineerHostToIframeMessage | undefined;
-      if (!msg || msg.type !== "MATINEER_SYNC_STATE") return;
+      if (!msg || msg.type !== "MATINEER_SYNC_STATE" || !msg.payload) return;
 
       const {
         theaterId: nextTheaterId,
@@ -496,11 +496,16 @@ const AppContent: React.FC = () => {
         error,
       } = msg.payload;
 
+      const prevHost = hostPageContextRef.current;
+      const hostContextChanged =
+        Boolean(prevHost.theaterId || prevHost.dateStr) &&
+        (nextTheaterId !== prevHost.theaterId || nextDateStr !== prevHost.dateStr);
       hostPageContextRef.current = { theaterId: nextTheaterId, dateStr: nextDateStr };
 
       const cachedTarget = cachedViewTargetRef.current;
       if (
         cachedTarget &&
+        !hostContextChanged &&
         (nextTheaterId !== cachedTarget.theaterId || nextDateStr !== cachedTarget.dateStr)
       ) {
         return;
@@ -704,7 +709,7 @@ const AppContent: React.FC = () => {
     setFavoriteTheaterIds((prev) => {
       const exists = prev.includes(id);
       const next = exists ? prev.filter((tId) => tId !== id) : [...prev, id];
-      setStorageItem(STORAGE_KEYS.FAVORITE_THEATERS, next);
+      setStorageItem(STORAGE_KEYS.FAVORITE_THEATERS, next).catch(() => {});
       return next;
     });
   };
@@ -725,7 +730,7 @@ const AppContent: React.FC = () => {
       setIsTheaterModalOpen(false);
       return;
     }
-    setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId);
+    setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId).catch(() => {});
     setIsTheaterModalOpen(false);
     setScrapeStatus("");
 
@@ -739,15 +744,16 @@ const AppContent: React.FC = () => {
   };
 
   const handleOpenSavedInPlanner = (targetTheaterId: string, targetDateStr: string) => {
+    const resolvedTargetId = targetTheaterId ? resolveTheaterId(targetTheaterId) : theaterId;
     if (isOverlayMode) {
-      const resolvedTargetId = targetTheaterId ? resolveTheaterId(targetTheaterId) : theaterId;
-      const effectiveDate = targetDateStr || selectedDate;
+      const effectiveDate =
+        targetDateStr && targetDateStr >= todayStr ? targetDateStr : selectedDate;
       const needsNavigation =
         (resolvedTargetId && resolvedTargetId !== theaterId) ||
         (effectiveDate && effectiveDate !== selectedDate);
       if (needsNavigation) {
         if (resolvedTargetId && resolvedTargetId !== theaterId) {
-          setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTargetId);
+          setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTargetId).catch(() => {});
         }
         navigateOrLoadCachedOverlay(resolvedTargetId, effectiveDate);
       }
@@ -759,8 +765,8 @@ const AppContent: React.FC = () => {
     if (targetDateStr && targetDateStr >= todayStr && targetDateStr !== selectedDate) {
       handleSelectDate(targetDateStr);
     }
-    if (targetTheaterId && targetTheaterId !== theaterId) {
-      handleSelectTheater(targetTheaterId);
+    if (resolvedTargetId && resolvedTargetId !== resolveTheaterId(theaterId)) {
+      handleSelectTheater(resolvedTargetId);
     }
     setIsSavedModalOpen(false);
   };

@@ -132,6 +132,7 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
       <div
         ref={modalRef}
         role="dialog"
+        aria-modal="true"
         aria-label="Choose Theater"
         className="w-full max-w-2xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col h-[min(640px,85vh)]"
       >
@@ -241,27 +242,20 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
               return (
                 <div
                   key={t.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    onSelectTheater(t.id);
-                    onClose();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectTheater(t.id);
-                      onClose();
-                    }
-                  }}
-                  className={`cursor-pointer flex items-center justify-between gap-2 px-3 py-2 rounded border transition-colors ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded border transition-colors ${
                     isSelected
                       ? "border-ts-gold bg-ts-high"
                       : "border-ts-border bg-ts-low hover:border-ts-outline hover:bg-ts-card"
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTheater(t.id);
+                      onClose();
+                    }}
+                    className="flex items-center gap-2 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ts-gold rounded-sm"
+                  >
                     <Check
                       className={`w-4 h-4 shrink-0 ${
                         isSelected ? "text-ts-gold" : "text-transparent"
@@ -284,7 +278,7 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
                         </div>
                       )}
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {t.google_maps_url && (
@@ -292,7 +286,6 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
                         href={t.google_maps_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
                         title={`Open ${t.name} in Google Maps`}
                         className="h-8 inline-flex items-center justify-center gap-1 px-2.5 rounded-sm border border-ts-border bg-ts-card text-ts-muted hover:text-[#ADC6FF] text-xs font-semibold transition-colors"
                       >
@@ -303,10 +296,7 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
                     {onToggleFavorite && (
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleFavorite(t.id);
-                        }}
+                        onClick={() => onToggleFavorite(t.id)}
                         title={isFav ? "Unfavorite" : "Favorite"}
                         className={`h-8 w-8 inline-flex items-center justify-center rounded-sm border transition-colors ${
                           isFav

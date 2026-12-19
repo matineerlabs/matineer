@@ -480,7 +480,13 @@ export default defineContentScript({
       url: string;
     }) {
       const { theaterId, dateStr, url } = payload;
-      if (typeof url !== 'string' || !url.startsWith('https://www.amctheatres.com/')) {
+      if (typeof url !== 'string') return;
+      try {
+        const parsed = new URL(url);
+        if (parsed.origin !== 'https://www.amctheatres.com' || !isAmcShowtimesPath(parsed.pathname)) {
+          return;
+        }
+      } catch {
         return;
       }
 

@@ -355,7 +355,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setClearFeedback(null);
     try {
       await clearCache(target);
-      const label = target === "showtimes" ? "showtimes cache" : "ratings cache";
+      const label =
+        target === "showtimes"
+          ? "showtimes cache"
+          : target === "metadata"
+            ? "ratings cache"
+            : "all cached data";
       setClearFeedback({ target, message: `Successfully reset ${label}.` });
       onCacheCleared?.(target);
       if (clearFeedbackTimerRef.current) clearTimeout(clearFeedbackTimerRef.current);
@@ -412,6 +417,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
         className="w-full max-w-2xl bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text h-[min(680px,90vh)] flex flex-col"
       >
         {/* Pinned Header */}
@@ -421,7 +429,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Settings className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="font-headline text-base font-semibold text-ts-text leading-tight">
+              <h2 id="settings-modal-title" className="font-headline text-base font-semibold text-ts-text leading-tight">
                 Settings & Preferences
               </h2>
               <p className="text-xs text-ts-muted">
@@ -986,7 +994,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 type="button"
                                 disabled={card.disabled}
                                 onClick={card.onConfirm}
-                                className="bg-ts-errorContainer hover:bg-red-800 border border-ts-error/40 disabled:opacity-50 text-ts-onErrorContainer text-[11px] font-semibold py-1.5 px-2.5 rounded transition-colors"
+                                className="bg-ts-errorContainer hover:opacity-90 border border-ts-error/40 disabled:opacity-50 text-ts-onErrorContainer text-[11px] font-semibold py-1.5 px-2.5 rounded transition-opacity"
                               >
                                 {card.loading ? "Resetting..." : "Confirm"}
                               </button>
