@@ -32,49 +32,58 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   if (selectedMoviesCount !== undefined && selectedMoviesCount < numMovies) {
     const deficit = numMovies - selectedMoviesCount;
     return (
-      <div className="bg-ts-card border border-ts-border rounded-md p-12 text-center text-ts-muted space-y-3">
-        <div className="flex items-center justify-center space-x-2 text-ts-text font-semibold text-sm">
-          <Film className="w-4 h-4 flex-shrink-0 text-ts-gold" />
-          <span>At least {numMovies} movies must be selected for this marathon.</span>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-w-md w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <Film className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              Select at least {numMovies} movies
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              You have {selectedMoviesCount} movie{selectedMoviesCount === 1 ? "" : "s"} included so far. Go to{" "}
+              <strong className="text-ts-text font-medium">Available Movies</strong> and mark {deficit} more as{" "}
+              <strong className="text-ts-text font-medium">Included</strong> or{" "}
+              <strong className="text-ts-text font-medium">Must-See</strong>.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 max-w-md mx-auto">
-          You currently have {selectedMoviesCount} movie{selectedMoviesCount === 1 ? "" : "s"} included.
-          Go to the <strong className="text-gray-200 font-medium">Available Movies</strong> tab and mark at least{" "}
-          {deficit} more movie{deficit === 1 ? "" : "s"} as{" "}
-          <strong className="text-gray-200 font-medium">Included</strong> or{" "}
-          <strong className="text-gray-200 font-medium">Must-See</strong>.
-        </p>
       </div>
     );
   }
 
   // 2. Too many Must-See movies for chosen marathon size
   if (mustSeeTitles.length > numMovies) {
+    const excess = mustSeeTitles.length - numMovies;
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center text-gray-400 space-y-3">
-        <div className="flex items-center justify-center space-x-2 text-gray-200 font-semibold text-sm">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 text-gray-400" />
-          <span>
-            Too many Must-See movies selected ({mustSeeTitles.length}) for a {numMovies}-movie marathon.
-          </span>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              Too many Must-See movies selected
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              Your marathon is set to{" "}
+              <strong className="text-ts-text font-medium">{numMovies}</strong> movies, so you can select up to{" "}
+              {numMovies} Must-See movies. You currently have {mustSeeTitles.length} (
+              <strong className="text-ts-text font-medium">{mustSeeTitles.join(", ")}</strong>). Unmark {excess} in{" "}
+              <strong className="text-ts-text font-medium">Available Movies</strong>
+              {numMovies < 4 ? ", or raise your marathon size in the sidebar." : "."}
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 max-w-lg mx-auto">
-          A {numMovies}-movie schedule cannot include all {mustSeeTitles.length} of your Must-See movies (
-          <strong className="text-gray-200 font-medium">{mustSeeTitles.join(", ")}</strong>).{" "}
-          {numMovies < 4 && mustSeeTitles.length <= 4 ? (
-            <>
-              Please either reduce your Must-See selections in the{" "}
-              <strong className="text-gray-200 font-medium">Available Movies</strong> tab or increase the marathon size in the
-              sidebar.
-            </>
-          ) : (
-            <>
-              Please reduce your Must-See selections in the{" "}
-              <strong className="text-gray-200 font-medium">Available Movies</strong> tab (the maximum marathon size supported is 4
-              movies).
-            </>
-          )}
-        </p>
       </div>
     );
   }
@@ -82,23 +91,31 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   // 3. Pinned screening conflict
   if (pinnedShowing) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center text-gray-400 space-y-3">
-        <div className="flex items-center justify-center space-x-2 text-gray-200 font-semibold text-sm">
-          <Pin className="w-4 h-4 flex-shrink-0 text-gray-400" />
-          <span>
-            No valid schedules could accommodate your pinned screening:{" "}
-            <strong className="text-gray-200 font-medium">
-              {pinnedShowing.title} @ {pinnedShowing.time} ({pinnedShowing.format_name})
-            </strong>
-          </span>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <Pin className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              No schedules fit your pinned showtime
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              We couldn&apos;t build a lineup around{" "}
+              <strong className="text-ts-gold font-medium">
+                {pinnedShowing.title} at {pinnedShowing.time} ({pinnedShowing.format_name})
+              </strong>
+              . Try increasing{" "}
+              <strong className="text-ts-text font-medium">Wait Between Movies</strong>, widening your time window or
+              breaks, or unpinning this showtime in{" "}
+              <strong className="text-ts-text font-medium">Available Movies</strong>.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 max-w-lg mx-auto">
-          Other screenings around this showtime may exceed your Max Wait limit, violate break rules, or fall outside
-          your Earliest/Latest time window. Try increasing the{" "}
-          <strong className="text-gray-200 font-medium">Wait Between Movies</strong> slider in the
-          sidebar, adjusting break rules, or unpinning this showtime in the{" "}
-          <strong className="text-gray-200 font-medium">Available Movies</strong> tab.
-        </p>
       </div>
     );
   }
@@ -106,50 +123,68 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   // 4. Must-See chain connection conflict
   if (mustSeeTitles.length > 0) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center text-gray-400 space-y-3">
-        <div className="flex items-center justify-center space-x-2 text-gray-200 font-semibold text-sm">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 text-gray-400" />
-          <span>
-            No valid schedules could accommodate your Must-See movie{mustSeeTitles.length > 1 ? "s" : ""}:{" "}
-            <strong className="text-gray-200 font-medium">{mustSeeTitles.join(", ")}</strong>
-          </span>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              No schedules fit your Must-See selections
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              We couldn&apos;t find a lineup that includes{" "}
+              <strong className="text-ts-gold font-medium">{mustSeeTitles.join(", ")}</strong>. Try increasing{" "}
+              <strong className="text-ts-text font-medium">Wait Between Movies</strong>, widening your time window, or
+              enabling more formats in{" "}
+              <strong className="text-ts-text font-medium">Available Movies</strong>.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 max-w-lg mx-auto">
-          The available showtimes for the selected format(s) may exceed your Max Wait limit or fall outside your
-          Earliest/Latest time window. Try increasing the{" "}
-          <strong className="text-gray-200 font-medium">Wait Between Movies</strong> slider in the sidebar or
-          enabling additional formats in the{" "}
-          <strong className="text-gray-200 font-medium">Available Movies</strong> tab.
-        </p>
       </div>
     );
   }
 
   // 5. General fallback
   return (
-    <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center text-gray-400 space-y-3">
-      <div className="flex items-center justify-center space-x-2 text-gray-200 font-semibold text-sm">
-        <Info className="w-4 h-4 flex-shrink-0 text-gray-400" />
-        <span>No valid schedules found matching the constraints.</span>
+    <div className="flex items-center justify-center py-20 px-6">
+      <div
+        role="status"
+        aria-live="polite"
+        className="max-w-md w-full flex flex-col items-center text-center gap-3"
+      >
+        <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+          <Info className="w-5 h-5" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+            No matching schedules found
+          </h3>
+          <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+            Try widening your start and end times, increasing{" "}
+            <strong className="text-ts-text font-medium">Wait Between Movies</strong>, or removing a break to see more options.
+          </p>
+        </div>
       </div>
-      <p className="text-xs text-gray-400 max-w-md mx-auto">
-        Try broadening your time bounds, adjusting wait window sliders, or removing one or more breaks.
-      </p>
     </div>
   );
 };
 
 function getScheduleKey(schedule: Schedule, fallbackIdx: number): string {
-  const items = Array.isArray(schedule.timeline_items)
+  const movieItems = Array.isArray(schedule.timeline_items)
     ? schedule.timeline_items
-        .map((it) =>
-          it.item_type === "movie"
-            ? `m:${it.showing?.title ?? it.label}@${it.start_min}:${it.showing?.format_name ?? ""}`
-            : `${it.item_type}:${it.label}@${it.start_min}-${it.end_min}`
+        .filter((it) => it.item_type === "movie")
+        .map(
+          (it) =>
+            `m:${it.showing?.title ?? it.label}@${it.start_min}:${it.showing?.format_name ?? ""}`
         )
         .join(",")
     : "";
-  return items || `${schedule.schedule_id}-${fallbackIdx}`;
+  return movieItems || `${schedule.schedule_id}-${fallbackIdx}`;
 }
 
 export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
@@ -165,126 +200,120 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   const marathonConfig = useOptionalMarathonConfig();
   const numMovies = propNumMovies ?? marathonConfig?.numMovies ?? 3;
   const safeSchedules = Array.isArray(schedules) ? schedules : [];
-  const withKeys = (() => {
+
+  const getWithKeys = (list: Schedule[]) => {
     const counts = new Map<string, number>();
-    return safeSchedules.map((schedule, idx) => {
+    return list.map((schedule, idx) => {
       const base = getScheduleKey(schedule, idx);
       const count = counts.get(base) ?? 0;
       counts.set(base, count + 1);
       const key = count === 0 ? base : `${base}#${count}`;
       return { schedule, key };
     });
-  })();
-  const strictSchedules = withKeys.filter((e) => !e.schedule.is_relaxed);
-  const relaxedSchedules = withKeys.filter((e) => e.schedule.is_relaxed);
-  const schedulesSig = withKeys
-    .map((e) => `${e.schedule.is_relaxed ? "r" : "s"}:${e.key}`)
-    .join("|");
+  };
+  const getSig = (items: { schedule: Schedule; key: string }[]) =>
+    items.map((e) => `${e.schedule.is_relaxed ? "r" : "s"}:${e.key}`).join("|");
 
-  // Hybrid FLIP + fade-in animation refs
+  const incomingWithKeys = getWithKeys(safeSchedules);
+  const incomingSig = getSig(incomingWithKeys);
+
+  // Swap-out / fade-in transition state so old cards exit cleanly before new ones enter
   const listRef = useRef<HTMLDivElement>(null);
-  const prevPositionsRef = useRef<Map<string, number>>(new Map());
-  const prevSigRef = useRef<string>("");
-  const activeAnimsRef = useRef<Animation[]>([]);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAnimRef = useRef<Animation | null>(null);
+  const pendingEnterRef = useRef(false);
+  const latestRef = useRef({ schedules: safeSchedules, sig: incomingSig });
+  latestRef.current = { schedules: safeSchedules, sig: incomingSig };
+
+  const [displayed, setDisplayed] = useState(() => ({
+    schedules: safeSchedules,
+    sig: incomingSig,
+  }));
+
+  useEffect(() => {
+    const listEl = listRef.current;
+    const isVisible = !!listEl && listEl.offsetParent !== null;
+
+    if (incomingSig === displayed.sig) {
+      // Same movie lineup (e.g. wait/break tweak): update silently without swapping
+      if (safeSchedules !== displayed.schedules) {
+        setDisplayed({ schedules: safeSchedules, sig: incomingSig });
+      }
+      return;
+    }
+
+    const canAnimate =
+      isVisible &&
+      typeof listEl?.animate === "function" &&
+      displayed.schedules.length > 0 &&
+      safeSchedules.length > 0;
+
+    if (!canAnimate) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+      }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+      pendingEnterRef.current = false;
+      setDisplayed({ schedules: safeSchedules, sig: incomingSig });
+      return;
+    }
+
+    // Already mid-exit: let the pending timer commit the newest schedule set
+    if (swapTimerRef.current) return;
+
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = listEl!.animate(
+      [
+        { opacity: 1, transform: "translateY(0)" },
+        { opacity: 0, transform: "translateY(-4px)" },
+      ],
+      { duration: 90, easing: "ease-in", fill: "forwards" }
+    );
+
+    swapTimerRef.current = setTimeout(() => {
+      swapTimerRef.current = null;
+      pendingEnterRef.current = true;
+      setDisplayed({
+        schedules: latestRef.current.schedules,
+        sig: latestRef.current.sig,
+      });
+    }, 90);
+  }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules]);
 
   useLayoutEffect(() => {
+    if (!pendingEnterRef.current) return;
+    pendingEnterRef.current = false;
+
     const listEl = listRef.current;
-    if (!listEl) return;
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = null;
 
-    const isVisible = listEl.offsetParent !== null;
-    if (!isVisible) {
-      prevPositionsRef.current = new Map();
-      prevSigRef.current = schedulesSig;
-      return;
-    }
-
-    const cardEls = Array.from(
-      listEl.querySelectorAll<HTMLElement>("[data-schedule-id]")
+    if (!listEl || typeof listEl.animate !== "function") return;
+    activeAnimRef.current = listEl.animate(
+      [
+        { opacity: 0, transform: "translateY(5px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
-    const nextPositions = new Map<string, number>();
-    for (const el of cardEls) {
-      const id = el.dataset.scheduleId;
-      if (id) {
-        nextPositions.set(id, el.getBoundingClientRect().top);
+  }, [displayed.sig]);
+
+  useEffect(() => {
+    return () => {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
       }
-    }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+    };
+  }, []);
 
-    const prevPositions = prevPositionsRef.current;
-    const prevSig = prevSigRef.current;
-    prevPositionsRef.current = nextPositions;
-    prevSigRef.current = schedulesSig;
-
-    // Skip on initial mount or when the order/set hasn't changed
-    if (prevSig === schedulesSig || cardEls.length === 0 || prevPositions.size === 0) {
-      return;
-    }
-
-    // Cancel any in-flight animations from rapid slider/filter changes
-    for (const anim of activeAnimsRef.current) {
-      anim.cancel();
-    }
-    activeAnimsRef.current = [];
-
-    let sharedCount = 0;
-    for (const id of nextPositions.keys()) {
-      if (prevPositions.has(id)) sharedCount += 1;
-    }
-
-    const canAnimate = typeof cardEls[0]?.animate === "function";
-    if (!canAnimate) return;
-
-    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
-    const newAnims: Animation[] = [];
-
-    if (sharedCount === 0) {
-      // Complete replacement (e.g. 2 → 3 movies): gentle simultaneous settle (no flash to black)
-      for (const el of cardEls.slice(0, 8)) {
-        newAnims.push(
-          el.animate(
-            [
-              { opacity: 0.65, transform: "translateY(6px)" },
-              { opacity: 1, transform: "translateY(0)" },
-            ],
-            { duration: 180, easing }
-          )
-        );
-      }
-    } else {
-      // Hybrid FLIP: shared cards glide to new rank, new cards settle in gently
-      for (const el of cardEls) {
-        const id = el.dataset.scheduleId;
-        if (!id) continue;
-        const prevTop = prevPositions.get(id);
-        const nextTop = nextPositions.get(id);
-        if (prevTop !== undefined && nextTop !== undefined) {
-          const deltaY = prevTop - nextTop;
-          if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < 1800) {
-            newAnims.push(
-              el.animate(
-                [
-                  { transform: `translateY(${deltaY}px)` },
-                  { transform: "translateY(0)" },
-                ],
-                { duration: 220, easing }
-              )
-            );
-          }
-        } else {
-          newAnims.push(
-            el.animate(
-              [
-                { opacity: 0.55, transform: "translateY(6px)" },
-                { opacity: 1, transform: "translateY(0)" },
-              ],
-              { duration: 180, easing }
-            )
-          );
-        }
-      }
-    }
-
-    activeAnimsRef.current = newAnims;
-  }, [schedulesSig]);
+  const withKeys = getWithKeys(displayed.schedules);
+  const strictSchedules = withKeys.filter((e) => !e.schedule.is_relaxed);
+  const relaxedSchedules = withKeys.filter((e) => e.schedule.is_relaxed);
 
   // Only show "Recalculating..." spinner if solving takes longer than 250ms (avoids flicker)
   const [showRecalculating, setShowRecalculating] = useState(false);
@@ -317,12 +346,20 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
       {/* Schedule Cards List */}
       <div ref={listRef} className="space-y-4">
         {isSolving && safeSchedules.length === 0 ? (
-          <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center text-gray-400 space-y-3 shadow-sm">
-            <Loader2 className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-spin mx-auto" />
-            <p className="font-semibold text-sm text-gray-200">Finding Marathon Schedules...</p>
-            <p className="text-xs text-gray-400 max-w-sm mx-auto">
-              Evaluating candidate showtimes, connections, and break windows.
-            </p>
+          <div className="flex items-center justify-center py-20 px-6">
+            <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center">
+                <Loader2 className="w-5 h-5 text-ts-gold animate-spin" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                  Building your schedules...
+                </h3>
+                <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                  Checking showtimes against your time window, wait limits, and breaks.
+                </p>
+              </div>
+            </div>
           </div>
         ) : safeSchedules.length === 0 ? (
           <EmptyScheduleNotice

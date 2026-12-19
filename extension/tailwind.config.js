@@ -45,6 +45,7 @@ export default {
           warning: "#F7BE1D",
           onWarning: "#3F2E00",
           error: "#FFB4AB",
+          onError: "#690005",
           errorContainer: "#93000A",
           onErrorContainer: "#FFDAD6",
         },

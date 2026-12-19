@@ -91,33 +91,21 @@ interface QuickStartCardProps {
 
 export const QuickStartCard: React.FC<QuickStartCardProps> = ({
   selectedTheaterId,
-  onDismiss,
 }) => (
   <div className="bg-ts-low border border-ts-border rounded-md p-6 sm:p-7 my-4 max-w-2xl mx-auto space-y-5">
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <h3 className="font-headline text-base font-semibold text-ts-text">Welcome to Matineer!</h3>
-        <p className="text-xs text-ts-muted">
-          {selectedTheaterId ? (
-            <>
-              Choose a date under <strong className="text-ts-text">Date Selection</strong> on the left to load showtimes.
-            </>
-          ) : (
-            <>
-              Click <strong className="text-ts-text">Select AMC Theater</strong> on the left to choose your theater.
-            </>
-          )}
-        </p>
-      </div>
-      {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="text-xs font-semibold text-ts-muted hover:text-ts-text px-2.5 py-1 rounded hover:bg-ts-high border border-transparent hover:border-ts-border transition-colors flex-shrink-0"
-        >
-          Dismiss
-        </button>
-      )}
+    <div>
+      <h3 className="font-headline text-base font-semibold text-ts-text">Welcome to Matineer!</h3>
+      <p className="text-xs text-ts-muted">
+        {selectedTheaterId ? (
+          <>
+            Choose a date under <strong className="text-ts-text">Date Selection</strong> on the left to load showtimes.
+          </>
+        ) : (
+          <>
+            Click <strong className="text-ts-text">Select AMC Theater</strong> on the left to choose your theater.
+          </>
+        )}
+      </p>
     </div>
 
     <QuickStartSteps />

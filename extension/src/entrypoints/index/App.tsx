@@ -1021,10 +1021,10 @@ const AppContent: React.FC = () => {
                     title="View saved schedules across dates and theaters"
                   >
                     <Bookmark
-                      className={`w-3.5 h-3.5 ${
+                      className={`w-3.5 h-3.5 transition-[color,fill] duration-200 ease-out ${
                         savedSchedules.length > 0
-                          ? "text-ts-gold fill-current"
-                          : "text-ts-muted"
+                          ? "text-ts-gold fill-ts-gold"
+                          : "text-ts-muted fill-transparent"
                       }`}
                     />
                     <span>Saved</span>
@@ -1202,7 +1202,7 @@ const AppContent: React.FC = () => {
                       : "hidden"
                   }
                 >
-                  <HeaderBanner />
+                  {effectiveSchedules.length > 0 && <HeaderBanner />}
                   <SchedulesTab
                     schedules={effectiveSchedules}
                     isSolving={effectiveIsSolving}

@@ -33,8 +33,8 @@ describe('SchedulesTab component', () => {
       root!.render(<SchedulesTab schedules={[]} isSolving={true} />);
     });
 
-    expect(container!.textContent).toContain('Finding Marathon Schedules...');
-    expect(container!.textContent).not.toContain('No valid schedules found');
+    expect(container!.textContent).toContain('Building your schedules...');
+    expect(container!.textContent).not.toContain('No matching schedules found');
   });
 
   it('renders empty constraint message when not solving and no schedules found', () => {
@@ -42,7 +42,7 @@ describe('SchedulesTab component', () => {
       root!.render(<SchedulesTab schedules={[]} isSolving={false} />);
     });
 
-    expect(container!.textContent).toContain('No valid schedules found matching the constraints');
+    expect(container!.textContent).toContain('No matching schedules found');
   });
 
   it('renders deficit message when fewer movies are included than target marathon count', () => {
@@ -57,8 +57,8 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('At least 3 movies must be selected');
-    expect(container!.textContent).toContain('mark at least 2 more movies');
+    expect(container!.textContent).toContain('Select at least 3 movies');
+    expect(container!.textContent).toContain('mark 2 more as Included or Must-See');
   });
 
   it('renders warning when too many Must-See movies are selected', () => {
@@ -73,7 +73,7 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('Too many Must-See movies selected (3) for a 2-movie marathon');
+    expect(container!.textContent).toContain('Too many Must-See movies selected');
     expect(container!.textContent).toContain('Movie A, Movie B, Movie C');
   });
 
@@ -93,8 +93,8 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('No valid schedules could accommodate your pinned screening:');
-    expect(container!.textContent).toContain('Dune: Part Two @ 2:00pm (IMAX)');
+    expect(container!.textContent).toContain('No schedules fit your pinned showtime');
+    expect(container!.textContent).toContain('Dune: Part Two at 2:00pm (IMAX)');
   });
 
   it('renders Must-See constraint message when Must-See titles cannot connect', () => {
@@ -109,7 +109,7 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('No valid schedules could accommodate your Must-See movie:');
+    expect(container!.textContent).toContain('No schedules fit your Must-See selections');
     expect(container!.textContent).toContain('Oppenheimer');
   });
 

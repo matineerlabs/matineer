@@ -69,7 +69,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("Optional: Show Rotten Tomatoes & IMDb ratings");
+    expect(container?.textContent).toContain("See Rotten Tomatoes & IMDb scores on every movie");
 
     const setupBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Set Up Ratings")
@@ -211,7 +211,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("AMC waiting room check required");
+    expect(container?.textContent).toContain("AMC waiting room active");
     const openLink = container?.querySelector(
       'a[href="https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17"]'
     ) as HTMLAnchorElement;
@@ -223,7 +223,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       openLink.click();
     });
 
-    expect(container?.textContent).toContain("Waiting for you to return from AMC");
+    expect(container?.textContent).toContain("Complete the queue on AMC");
     expect(onRefreshShowtimes).not.toHaveBeenCalled();
 
     // Returning to the tab triggers a single automatic refresh
@@ -255,8 +255,8 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).not.toContain("No Theater Selected");
-    expect(container?.textContent).not.toContain("No Date Selected");
+    expect(container?.textContent).not.toContain("Select your theater");
+    expect(container?.textContent).not.toContain("Choose a date");
     expect(container?.textContent).toContain("Loading showtimes & formats...");
   });
 

@@ -632,32 +632,44 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
   if (!isOverlayMode && !selectedTheaterId) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
-        <MapPin className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
-        <h3 className="text-base font-bold text-gray-200">No Theater Selected</h3>
-        <p className="text-xs text-gray-400 max-w-sm mx-auto">
-          Please select your local AMC theater to browse available dates and showtimes.
-        </p>
-        {onOpenTheaterModal && (
-          <button
-            onClick={onOpenTheaterModal}
-            className="px-4 py-2 bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-bold rounded-lg shadow transition mt-2"
-          >
-            Select AMC Theater
-          </button>
-        )}
+      <div className="flex items-center justify-center py-20 px-6">
+        <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <MapPin className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">Select your theater</h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              Choose your local AMC theater to browse available dates and showtimes.
+            </p>
+          </div>
+          {onOpenTheaterModal && (
+            <button
+              onClick={onOpenTheaterModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold mt-1"
+            >
+              Select AMC Theater
+            </button>
+          )}
+        </div>
       </div>
     );
   }
 
   if (!isOverlayMode && !selectedDate) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
-        <Calendar className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
-        <h3 className="text-base font-bold text-gray-200">No Date Selected</h3>
-        <p className="text-xs text-gray-400 max-w-sm mx-auto">
-          Choose a day from the <strong className="text-gray-200">Date Selection</strong> panel on the left to load available showtimes and plan your cinema marathon.
-        </p>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">Choose a date</h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              Select a day in the sidebar to load showtimes for your marathon.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -675,49 +687,57 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   if (loadError) {
     if (isQueueError) {
       return (
-        <div className="bg-dark-card border border-amber-500/35 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
-          <Clock className="w-10 h-10 text-amber-400 mx-auto opacity-90" />
-          <h3 className="text-sm font-bold text-gray-200">
-            AMC waiting room check required
-          </h3>
-          <div className="space-y-1.5 max-w-md mx-auto">
-            <p className="text-xs text-gray-300 leading-relaxed">
-              {awaitingQueueReturn
-                ? "Waiting for you to return from AMC... Showtimes will refresh automatically once you switch back to this tab."
-                : "AMC redirected this request to its waiting room. Open the AMC showtimes page in a new tab to clear the queue, then switch back and Matineer will refresh automatically."}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              AMC sometimes enables a brief waiting room when tickets are in high demand or when refreshing your browser session.
-            </p>
-          </div>
-          <div className="flex items-center justify-center gap-2.5 pt-1">
-            {showtimesUrl && (
-              <a
-                href={showtimesUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  queueOpenedAtRef.current = Date.now();
-                  setAwaitingQueueReturn(true);
-                }}
-                className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
-              >
-                <span>Open AMC Page</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {onRefreshShowtimes && (
-              <button
-                onClick={() => {
-                  setAwaitingQueueReturn(false);
-                  onRefreshShowtimes();
-                }}
-                className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Try Again</span>
-              </button>
-            )}
+        <div className="flex items-center justify-center py-20 px-6">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="max-w-md w-full flex flex-col items-center text-center gap-3"
+          >
+            <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                AMC waiting room active
+              </h3>
+              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                {awaitingQueueReturn
+                  ? "Complete the queue on AMC, then switch back to this tab. Your showtimes will refresh automatically."
+                  : "Open the AMC page in a new tab to clear the queue. Once you return, Matineer will refresh your showtimes automatically."}
+              </p>
+              <p className="text-[11px] text-ts-outline pt-0.5 text-pretty">
+                AMC turns on a brief waiting room when ticket demand is high or after a session reset.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {showtimesUrl && (
+                <a
+                  href={showtimesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    queueOpenedAtRef.current = Date.now();
+                    setAwaitingQueueReturn(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <span>Open AMC Page</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              {onRefreshShowtimes && (
+                <button
+                  onClick={() => {
+                    setAwaitingQueueReturn(false);
+                    onRefreshShowtimes();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Try Again</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       );
@@ -725,44 +745,54 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
     const isNetworkError = /failed to fetch|networkerror/i.test(loadError);
     const friendlyMessage = isNetworkError
-      ? "Could not connect to AMCTheatres.com. Please check your internet connection or try again in a moment."
-      : "Something went wrong while fetching showtimes from AMC. You can retry below or open the theater page directly on AMC.";
+      ? `We couldn't reach AMCTheatres.com for ${formatFriendlyDate(selectedDate)}. Check your internet connection and try again.`
+      : "Showtimes couldn't be retrieved from AMC right now. Try again in a moment, or open the theater page directly on AMC.";
 
     return (
-      <div className="bg-dark-card border border-red-500/30 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
-        <AlertTriangle className="w-10 h-10 text-red-400 mx-auto opacity-85" />
-        <h3 className="text-sm font-bold text-gray-200">
-          Unable to load showtimes for {formatFriendlyDate(selectedDate)}
-        </h3>
-        <div className="space-y-1 max-w-md mx-auto">
-          <p className="text-xs text-gray-300 leading-relaxed">
-            {friendlyMessage}
-          </p>
-          <p className="text-[11px] text-gray-500 font-mono">
-            Details: {loadError}
-          </p>
-        </div>
-        <div className="flex items-center justify-center gap-2.5 pt-1">
-          {onRefreshShowtimes && (
-            <button
-              onClick={onRefreshShowtimes}
-              className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Try Again</span>
-            </button>
-          )}
-          {showtimesUrl && (
-            <a
-              href={showtimesUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-            >
-              <span>View on AMCTheatres.com</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="max-w-md w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-errorContainer border border-ts-error/40 flex items-center justify-center text-ts-onErrorContainer">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              {isNetworkError
+                ? "Couldn't connect to AMC"
+                : `Couldn't load showtimes for ${formatFriendlyDate(selectedDate)}`}
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              {friendlyMessage}
+            </p>
+            <p className="text-[11px] text-ts-outline font-mono pt-0.5">
+              Details: {loadError}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {onRefreshShowtimes && (
+              <button
+                onClick={onRefreshShowtimes}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Try Again</span>
+              </button>
+            )}
+            {showtimesUrl && (
+              <a
+                href={showtimesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <span>View on AMCTheatres.com</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -866,9 +896,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <Sparkles className="w-4 h-4 text-ts-warning shrink-0" />
             <p className="text-ts-text leading-snug">
-              <strong className="font-semibold">Optional: Show Rotten Tomatoes &amp; IMDb ratings</strong>
+              <strong className="font-semibold">See Rotten Tomatoes &amp; IMDb scores on every movie</strong>
               <span className="text-ts-muted">
-                {" — "}on movie cards with a free ratings key.
+                {" — "}Connect a free MDBList key in under a minute so you can pick the best lineup without leaving this page.
               </span>
             </p>
           </div>
@@ -896,6 +926,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       )}
 
       {/* Summary Header */}
+      {(activeMovies.length > 0 || inactiveMovies.length > 0) && (
       <div className={`flex items-center justify-between flex-wrap gap-2.5 bg-ts-low border border-ts-border rounded-md p-3 px-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
         <div className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold flex-wrap gap-y-1">
           <div className="flex items-center space-x-1.5 flex-shrink-0">
@@ -992,45 +1023,64 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
           )}
         </div>
       </div>
+      )}
 
       {/* Active Movies List with Staggered Cascade */}
       <div
         key={`${selectedTheaterId}:${selectedDate}`}
       >
         {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
-          <div className="bg-ts-card border border-ts-border rounded-md p-12 text-center space-y-3">
-            <p className="text-sm font-semibold text-ts-text">
-              No showtimes found for this theater on this date.
-            </p>
-            <p className="text-xs text-ts-muted max-w-md mx-auto leading-relaxed">
-              Theaters typically post their full weekly schedules by Tuesday or Wednesday afternoon. Try selecting another date in the sidebar, or verify directly on AMC.
-            </p>
-            <div className="flex items-center justify-center gap-2.5 pt-2">
-              {onRefreshShowtimes && (
-                <button
-                  onClick={onRefreshShowtimes}
-                  className="bg-ts-high hover:bg-ts-highest border border-ts-border text-ts-text text-xs font-semibold px-3.5 py-1.5 rounded flex items-center space-x-1.5 transition-colors"
-                >
-                  <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF]" />
-                  <span>Refresh Showtimes</span>
-                </button>
-              )}
-              {showtimesUrl && (
-                <a
-                  href={showtimesUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-ts-regularContainer/60 hover:bg-ts-regularContainer border border-[#ADC6FF]/40 text-ts-onRegularContainer text-xs font-semibold px-3.5 py-1.5 rounded flex items-center space-x-1.5 transition-colors"
-                >
-                  <span>View on AMCTheatres.com</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
+          <div className="flex items-center justify-center py-20 px-6">
+            <div
+              role="status"
+              aria-live="polite"
+              className="max-w-md w-full flex flex-col items-center text-center gap-3"
+            >
+              <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                  No showtimes available yet
+                </h3>
+                <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                  Theaters usually post the week&apos;s schedule on Tuesday or Wednesday afternoon. Try another date, or check AMC directly.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {onRefreshShowtimes && (
+                  <button
+                    onClick={onRefreshShowtimes}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Refresh Showtimes</span>
+                  </button>
+                )}
+                {showtimesUrl && (
+                  <a
+                    href={showtimesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                  >
+                    <span>View on AMCTheatres.com</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         ) : activeMovies.length === 0 && !Object.values(departingCards).some((d) => d.from === "active") ? (
-          <div className="bg-ts-card border border-ts-border rounded-md p-8 text-center text-ts-muted text-sm">
-            All available movies on this date are marked as Watched or Won&apos;t Watch. Expand the section below to view or restore them.
+          <div className="flex items-center justify-center py-12 px-6">
+            <div className="max-w-md w-full flex flex-col items-center text-center gap-2.5">
+              <div className="w-10 h-10 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+                <EyeOff className="w-4 h-4" />
+              </div>
+              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                Every movie on this date is marked as Watched or Won&apos;t Watch. Expand the hidden list below to restore any movie.
+              </p>
+            </div>
           </div>
         ) : (
           mergeWithDeparting(sortedActive || [], "active").map(({ movie: m, departing, collapsing }, idx) => {
