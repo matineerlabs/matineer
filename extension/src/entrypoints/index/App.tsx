@@ -449,6 +449,8 @@ const AppContent: React.FC = () => {
         setIsTheaterModalOpen(false);
         setShowQuickStart(!quickStartSeen);
       }
+    }).catch((err) => {
+      console.error("Failed to load initial startup data:", err);
     });
   }, [isOverlayMode]);
 

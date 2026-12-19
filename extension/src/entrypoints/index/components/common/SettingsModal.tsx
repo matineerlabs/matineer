@@ -99,6 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const keyInputRef = useRef<HTMLInputElement>(null);
   const verifyStatusRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef<boolean>(false);
+  const verifySeqRef = useRef<number>(0);
   const clearFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -117,6 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [draftTrailerMin, setDraftTrailerMin] = useState<number>(
     currentSettings.defaultTrailerMin
   );
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [draftMinWaitMin, setDraftMinWaitMin] = useState<number>(
     currentSettings.defaultMinWaitMin
   );
@@ -222,9 +224,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Time window adjustments
   const handleEarliestStartChange = (val: string) => {
-    setDraftEarliestStart(val);
     const startMins = parseMarathonDayMinutes(val);
     const endMins = parseMarathonDayMinutes(draftLatestEnd);
+    if (startMins >= 1560) {
+      setDraftEarliestStart(minutesToTimeString(1530 % 1440));
+      setDraftLatestEnd(minutesToTimeString(1560 % 1440));
+      return;
+    }
+    setDraftEarliestStart(val);
     if (startMins >= endMins) {
       const bumpedMins = Math.min(1560, startMins + 120);
       setDraftLatestEnd(minutesToTimeString(bumpedMins % 1440));
@@ -247,26 +254,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (draftMinWaitMin < minLimit) {
       setDraftMinWaitMin(minLimit);
     }
+    if (draftMaxWaitMin < minLimit + 5) {
+      setDraftMaxWaitMin(minLimit + 5);
+    }
   };
 
   const handleVerifyKeyOnly = async () => {
     const trimmedKey = inputKey.trim();
     if (!trimmedKey) return;
+    const seq = ++verifySeqRef.current;
     setIsVerifying(true);
     setVerifyStatus(null);
     try {
       const res = await verifyMdblistKey(trimmedKey);
+      if (seq !== verifySeqRef.current || (keyInputRef.current && keyInputRef.current.value.trim() !== trimmedKey)) {
+        return;
+      }
       setVerifyStatus(res);
       if (res.valid) {
         onKeyVerified?.(trimmedKey);
       }
     } catch {
+      if (seq !== verifySeqRef.current) return;
       setVerifyStatus({
         valid: false,
         message: "Network error verifying API key",
       });
     } finally {
-      setIsVerifying(false);
+      if (seq === verifySeqRef.current) {
+        setIsVerifying(false);
+      }
     }
   };
 
@@ -310,8 +327,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       mdblistApiKey: trimmedKey,
     };
 
+    setSaveError(null);
     if (settingsContext) {
-      await settingsContext.updateSettings(updatedSettings);
+      try {
+        await settingsContext.updateSettings(updatedSettings);
+      } catch (err) {
+        console.error("Failed to save app settings:", err);
+        setSaveError("Could not save settings to browser storage. Please try again.");
+        return;
+      }
     }
     if (onSaveKey) {
       onSaveKey(trimmedKey);
@@ -1015,8 +1039,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Pinned Footer Actions */}
         <div className="p-4 px-5 border-t border-ts-border flex items-center justify-between gap-3 flex-shrink-0 bg-ts-card">
-          <span className="text-[11px] text-ts-muted">
-            {activeTab === "data" ? "Resets apply immediately." : ""}
+          <span className={`text-[11px] ${saveError ? "text-ts-error" : "text-ts-muted"}`}>
+            {saveError ?? (activeTab === "data" ? "Resets apply immediately." : "")}
           </span>
           <div className="flex items-center space-x-2">
             <button

@@ -325,12 +325,14 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
             );
           } else if (item.item_type === TimelineItemType.GAP && item.duration_min > 0) {
             // Find the next movie in the timeline to check for wait relaxations
-            const nextMovieItem = schedule.timeline_items
-              .slice(idx + 1)
-              .find((it) => it.item_type === TimelineItemType.MOVIE);
+            const nextMovieIdx = schedule.timeline_items.findIndex(
+              (it, i) => i > idx && it.item_type === TimelineItemType.MOVIE
+            );
+            const nextMovieItem = nextMovieIdx !== -1 ? schedule.timeline_items[nextMovieIdx] : undefined;
             const isLastGapBeforeNextMovie =
+              nextMovieIdx !== -1 &&
               !schedule.timeline_items
-                .slice(idx + 1, schedule.timeline_items.indexOf(nextMovieItem!))
+                .slice(idx + 1, nextMovieIdx)
                 .some((it) => it.item_type === TimelineItemType.GAP && it.duration_min > 0);
             const waitRel =
               nextMovieItem?.showing && isLastGapBeforeNextMovie

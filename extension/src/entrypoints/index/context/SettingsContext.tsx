@@ -43,14 +43,10 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
   }, [initialSettings]);
 
   const updateSettings = useCallback(async (partial: Partial<AppSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...partial };
-      saveAppSettings(next).catch((err) => {
-        console.error("Failed to save app settings:", err);
-      });
-      return next;
-    });
-  }, []);
+    const next = { ...settings, ...partial };
+    await saveAppSettings(next);
+    setSettings(next);
+  }, [settings]);
 
   const resetHistory = useCallback(async (status: UserMovieStatus): Promise<number> => {
     const count = await resetMovieStatuses(status);

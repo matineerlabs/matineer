@@ -86,6 +86,10 @@ export const MovieCard: React.FC<MovieCardProps> = ({
 
   const handleDetailMouseEnter = () => {
     if (!hasRichDetails) return;
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;

@@ -743,7 +743,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     );
   }
 
-  if (isLoading || (isOverlayMode && (!selectedTheaterId || !selectedDate))) {
+  if (!loadError && (isLoading || (isOverlayMode && (!selectedTheaterId || !selectedDate)))) {
     return (
       <MoviesTabSkeleton
         selectedDate={selectedDate}

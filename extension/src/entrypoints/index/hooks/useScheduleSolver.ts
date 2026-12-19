@@ -145,9 +145,15 @@ export function useScheduleSolver({
 
   const handleEarliestStartChange = useCallback(
     (val: string) => {
-      setEarliestStart(val);
       const startMins = parseMarathonDayMinutes(val);
       const endMins = parseMarathonDayMinutes(latestEnd);
+      if (startMins >= latestEndMaxMinutes) {
+        const clampedStart = Math.max(360, latestEndMaxMinutes - 30);
+        setEarliestStart(minutesToTimeString(clampedStart % 1440));
+        setLatestEnd(minutesToTimeString(latestEndMaxMinutes % 1440));
+        return;
+      }
+      setEarliestStart(val);
       if (startMins >= endMins) {
         // Auto-bump latestEnd to be at least 2h after earliestStart (clamped to latestEndMaxMinutes)
         const bumpedMins = Math.min(latestEndMaxMinutes, startMins + 120);

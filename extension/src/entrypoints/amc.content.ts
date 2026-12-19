@@ -297,6 +297,10 @@ export default defineContentScript({
       syncSeq += 1;
       void setTabOverlayOpen(false);
       closeOverlay();
+      if (domObserver) {
+        domObserver.disconnect();
+        domObserver = null;
+      }
       clearFastPathTimer();
       if (debounceTimer) {
         clearTimeout(debounceTimer);
