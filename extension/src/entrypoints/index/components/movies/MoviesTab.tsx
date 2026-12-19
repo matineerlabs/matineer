@@ -1,7 +1,7 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie';
 import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
-import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Info, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
 import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
@@ -773,11 +773,17 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       {isOverlayMode && amcFiltersActive && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-md px-4 py-2 text-xs border border-[#1D63D0]/40 bg-ts-regularContainer/40 text-[#DEE9FF]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2 text-xs border border-ts-warning/40 bg-ts-card text-ts-text"
         >
-          <span>
-            AMC page filters (Movie or Format) are active on the AMC page and may limit the showtimes shown here.
-          </span>
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <Info className="w-4 h-4 text-ts-warning shrink-0" />
+            <p className="leading-snug">
+              <strong className="font-semibold text-ts-text">AMC page filters active</strong>
+              <span className="text-ts-muted">
+                {" — "}Movie or Format filters set on the AMC page may limit the showtimes shown here.
+              </span>
+            </p>
+          </div>
         </div>
       )}
       {metadataError && (

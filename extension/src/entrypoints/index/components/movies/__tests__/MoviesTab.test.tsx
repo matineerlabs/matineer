@@ -280,6 +280,6 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("AMC page filters (Movie or Format) are active on the AMC page");
+    expect(container?.textContent).toContain("AMC page filters active");
   });
 });

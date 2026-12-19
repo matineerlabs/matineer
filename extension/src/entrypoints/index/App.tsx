@@ -9,6 +9,12 @@ import { SettingsModal, SettingsTab } from "./components/common/SettingsModal";
 import { AboutModal } from "./components/common/AboutModal";
 import { QuickStartModal } from "./components/common/QuickStartGuide";
 import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
+import {
+  DebugStatesPane,
+  DebugStatesConfig,
+  DEFAULT_DEBUG_STATES,
+} from "./components/common/DebugStatesPane";
+import { AMC_QUEUE_ERROR_MESSAGE } from "../../shared/utils/amcQueue";
 import { MoviesTab } from "./components/movies/MoviesTab";
 import { SchedulesTab } from "./components/schedules/SchedulesTab";
 import { Schedule, Theater } from "./types/api";
@@ -177,6 +183,8 @@ const AppContent: React.FC = () => {
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
   const [showQuickStart, setShowQuickStart] = useState<boolean>(false);
+  const [debugStates, setDebugStates] =
+    useState<DebugStatesConfig>(DEFAULT_DEBUG_STATES);
 
   // Saved Schedules
   const {
@@ -790,6 +798,154 @@ const AppContent: React.FC = () => {
     [handleToggleSaveSchedule, theaterId, currentTheater?.name, selectedDate]
   );
 
+  // Derived debug overrides (only active when toggled in DebugStatesPane)
+  const effectiveRemoteStatus: RemoteStatusResponse | null = useMemo(() => {
+    if (debugStates.banner === "update_required") {
+      return {
+        min_version: "2.0.0",
+        is_outdated: true,
+        update_available: true,
+      } as RemoteStatusResponse;
+    }
+    if (debugStates.banner === "maintenance") {
+      return {
+        min_version: "2.0.0",
+        is_outdated: true,
+        update_available: false,
+      } as RemoteStatusResponse;
+    }
+    return remoteStatus;
+  }, [debugStates.banner, remoteStatus]);
+
+  const showSettingsKeyDot =
+    debugStates.settingsKeyInvalidBadge ||
+    (mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()));
+
+  const effectiveMoviesIsOverlayMode =
+    debugStates.movies === "quick_start" ||
+    debugStates.movies === "no_theater" ||
+    debugStates.movies === "no_date"
+      ? false
+      : debugStates.amcFiltersActive
+      ? true
+      : isOverlayMode;
+
+  const effectiveMoviesShowQuickStart =
+    debugStates.movies === "quick_start" ? true : showQuickStart;
+
+  const effectiveMoviesTheaterId =
+    debugStates.movies === "quick_start" || debugStates.movies === "no_theater"
+      ? ""
+      : theaterId;
+
+  const effectiveMoviesSelectedDate =
+    debugStates.movies === "quick_start" || debugStates.movies === "no_date"
+      ? ""
+      : selectedDate;
+
+  const effectiveMoviesIsLoading =
+    debugStates.movies === "loading" ? true : isScraping;
+
+  const effectiveMoviesLoadError =
+    debugStates.movies === "queue_error"
+      ? AMC_QUEUE_ERROR_MESSAGE
+      : debugStates.movies === "network_error"
+      ? "Failed to fetch showtimes"
+      : debugStates.movies === "generic_error"
+      ? "Unexpected response from AMC (HTTP 500)"
+      : loadError;
+
+  const effectiveMovies = useMemo(() => {
+    if (debugStates.movies === "empty_showtimes") return [];
+    if (debugStates.movies === "all_hidden") {
+      if (movies.length > 0) {
+        return movies.map((m) => ({ ...m, user_status: UserMovieStatus.SEEN }));
+      }
+      return [
+        {
+          title: "Sample Hidden Movie",
+          runtime_min: 120,
+          all_formats: ["Standard"],
+          allowed_formats: ["Standard"],
+          showings_by_format: {},
+          status: MovieDayStatus.INCLUDE,
+          user_status: UserMovieStatus.SEEN,
+        },
+      ] as typeof movies;
+    }
+    return movies;
+  }, [debugStates.movies, movies]);
+
+  const effectiveMetadataError = useMemo(() => {
+    if (debugStates.metadataError === "invalid_key") {
+      return {
+        reason: "invalid_key" as const,
+        message: "Invalid MDBList API key.",
+      };
+    }
+    if (debugStates.metadataError === "rate_limited") {
+      return {
+        reason: "rate_limited" as const,
+        message: "Daily request limit reached.",
+      };
+    }
+    return metadataError;
+  }, [debugStates.metadataError, metadataError]);
+
+  const effectiveMetadataProgress = useMemo(() => {
+    if (debugStates.metadataProgress === "running") {
+      return {
+        isOpen: true,
+        status: "running" as const,
+        current: 3,
+        total: 10,
+        currentTitle: "Dune: Part Two",
+      };
+    }
+    if (debugStates.metadataProgress === "complete") {
+      return {
+        isOpen: true,
+        status: "complete" as const,
+        current: 10,
+        total: 10,
+      };
+    }
+    return metadataProgress;
+  }, [debugStates.metadataProgress, metadataProgress]);
+
+  const effectiveAmcFiltersActive =
+    debugStates.amcFiltersActive || overlayState.amcFiltersActive;
+
+  const effectiveSchedules =
+    debugStates.schedules === "normal" ? schedules : [];
+
+  const effectiveIsSolving =
+    debugStates.schedules === "solving" ? true : isSolving;
+
+  const effectiveSelectedMoviesCount =
+    debugStates.schedules === "too_few_movies" ? 1 : selectedMoviesCount;
+
+  const effectiveMustSeeTitles = useMemo(() => {
+    if (debugStates.schedules === "too_many_must_see") {
+      return ["Dune: Part Two", "Oppenheimer", "Interstellar", "Arrival", "Blade Runner 2049"];
+    }
+    if (debugStates.schedules === "must_see_conflict") {
+      return ["Dune: Part Two"];
+    }
+    return mustSeeTitles;
+  }, [debugStates.schedules, mustSeeTitles]);
+
+  const effectivePinnedShowing = useMemo(() => {
+    if (debugStates.schedules === "pinned_conflict") {
+      return {
+        title: "Dune: Part Two",
+        time: "7:00 PM",
+        format_name: "IMAX",
+      } as NonNullable<typeof pinnedShowing>;
+    }
+    return pinnedShowing;
+  }, [debugStates.schedules, pinnedShowing]);
+
   return (
     <MarathonConfigProvider value={marathonConfig}>
       <div className="flex h-screen w-screen overflow-x-auto overflow-y-hidden min-w-[960px] bg-ts-bg text-ts-text justify-center">
@@ -899,7 +1055,7 @@ const AppContent: React.FC = () => {
                   >
                     <Settings className="w-3.5 h-3.5 text-ts-muted group-hover:text-ts-gold transition-colors" />
                     <span className="text-xs font-semibold">Settings</span>
-                    {mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()) && (
+                    {showSettingsKeyDot && (
                       <span
                         aria-label="MDBList API key invalid"
                         className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"
@@ -932,9 +1088,9 @@ const AppContent: React.FC = () => {
               </div>
 
               {/* Remote Version Gate / Maintenance Status Banner (Only shown when currentVersion < min_version) */}
-              {remoteStatus &&
-                remoteStatus.is_outdated &&
-                (remoteStatus.update_available || !isStatusDismissed) && (
+              {effectiveRemoteStatus &&
+                effectiveRemoteStatus.is_outdated &&
+                (effectiveRemoteStatus.update_available || !isStatusDismissed) && (
                   <div
                     role="region"
                     aria-label="Update available"
@@ -945,16 +1101,16 @@ const AppContent: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-ts-text leading-snug">
                           <strong className="font-semibold text-ts-text">
-                            {remoteStatus.update_available
-                              ? `Update Required (v${remoteStatus.min_version} Available)`
-                              : `Maintenance Notice (v${remoteStatus.min_version} In Progress)`}
+                            {effectiveRemoteStatus.update_available
+                              ? `Update Required (v${effectiveRemoteStatus.min_version} Available)`
+                              : `Maintenance Notice (v${effectiveRemoteStatus.min_version} In Progress)`}
                           </strong>
                           <span className="text-ts-muted">
                             {" — "}
-                            {remoteStatus.message ||
-                              (remoteStatus.update_available
-                                ? `Matineer v${remoteStatus.min_version} is available with support for AMC's latest page layout. Please update to ensure showtimes load properly.`
-                                : `AMC recently changed their page layout. A fix (v${remoteStatus.min_version}) is currently rolling out and will be available soon.`)}
+                            {effectiveRemoteStatus.message ||
+                              (effectiveRemoteStatus.update_available
+                                ? `Matineer v${effectiveRemoteStatus.min_version} is available with support for AMC's latest page layout. Please update to ensure showtimes load properly.`
+                                : `AMC recently changed their page layout. A fix (v${effectiveRemoteStatus.min_version}) is currently rolling out and will be available soon.`)}
                           </span>
                         </p>
                         {updateFeedback && (
@@ -965,7 +1121,7 @@ const AppContent: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {remoteStatus.update_available ? (
+                      {effectiveRemoteStatus.update_available ? (
                         <button
                           type="button"
                           onClick={handleTriggerUpdate}
@@ -1006,15 +1162,15 @@ const AppContent: React.FC = () => {
                   }
                 >
                   <MoviesTab
-                    movies={movies}
-                    isLoading={isScraping}
-                    loadError={loadError}
-                    selectedDate={selectedDate}
-                    selectedTheaterId={theaterId}
+                    movies={effectiveMovies}
+                    isLoading={effectiveMoviesIsLoading}
+                    loadError={effectiveMoviesLoadError}
+                    selectedDate={effectiveMoviesSelectedDate}
+                    selectedTheaterId={effectiveMoviesTheaterId}
                     theaterName={currentTheater?.name || overlayState.theaterName}
                     showtimesUrl={effectiveShowtimesUrl}
-                    metadataProgress={metadataProgress}
-                    metadataError={metadataError}
+                    metadataProgress={effectiveMetadataProgress}
+                    metadataError={effectiveMetadataError}
                     onDismissMetadataError={dismissMetadataError}
                     onRetryMetadata={handleRetryMetadata}
                     onCancelLoading={handleCancelShowtimesLoading}
@@ -1030,10 +1186,10 @@ const AppContent: React.FC = () => {
                     onIncludeAll={handleIncludeAll}
                     onExcludeAll={handleExcludeAll}
                     onRefreshShowtimes={handleRefreshShowtimes}
-                    showQuickStart={showQuickStart}
+                    showQuickStart={effectiveMoviesShowQuickStart}
                     onDismissQuickStart={dismissQuickStart}
-                    isOverlayMode={isOverlayMode}
-                    amcFiltersActive={overlayState.amcFiltersActive}
+                    isOverlayMode={effectiveMoviesIsOverlayMode}
+                    amcFiltersActive={effectiveAmcFiltersActive}
                   />
                 </div>
 
@@ -1048,11 +1204,11 @@ const AppContent: React.FC = () => {
                 >
                   <HeaderBanner />
                   <SchedulesTab
-                    schedules={schedules}
-                    isSolving={isSolving}
-                    mustSeeTitles={mustSeeTitles}
-                    selectedMoviesCount={selectedMoviesCount}
-                    pinnedShowing={pinnedShowing}
+                    schedules={effectiveSchedules}
+                    isSolving={effectiveIsSolving}
+                    mustSeeTitles={effectiveMustSeeTitles}
+                    selectedMoviesCount={effectiveSelectedMoviesCount}
+                    pinnedShowing={effectivePinnedShowing}
                     isScheduleSaved={handleIsScheduleSaved}
                     onToggleSaveSchedule={handleToggleSaveCurrentSchedule}
                   />
@@ -1101,6 +1257,12 @@ const AppContent: React.FC = () => {
               setIsSavedModalOpen(false);
               setActiveTab("schedules");
             }}
+          />
+
+          <DebugStatesPane
+            value={debugStates}
+            onChange={setDebugStates}
+            onSwitchTab={setActiveTab}
           />
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Clapperboard, ExternalLink, Film, SlidersHorizontal, Ticket, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 
 const FULL_GUIDE_URL = "https://github.com/matineerlabs/matineer#readme";
@@ -45,9 +45,8 @@ const QuickStartSteps: React.FC = () => (
         1
       </div>
       <div className="space-y-1 text-xs">
-        <div className="font-semibold text-ts-text flex items-center gap-1.5">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-ts-gold" />
-          <span>Set your schedule rules (Left sidebar)</span>
+        <div className="font-semibold text-ts-text">
+          Set your schedule rules (Left sidebar)
         </div>
         <p className="text-ts-muted leading-relaxed">
           Pick how many movies you want to see, your time window, how long you&apos;re willing to wait between showings, and any breaks for food or errands.
@@ -60,9 +59,8 @@ const QuickStartSteps: React.FC = () => (
         2
       </div>
       <div className="space-y-1.5 text-xs">
-        <div className="font-semibold text-ts-text flex items-center gap-1.5">
-          <Film className="w-3.5 h-3.5 text-ts-gold" />
-          <span>Narrow down your movies (Available Movies tab)</span>
+        <div className="font-semibold text-ts-text">
+          Narrow down your movies (Available Movies tab)
         </div>
         <p className="text-ts-muted leading-relaxed">
           Every movie starts as <strong className="text-ts-text">Include</strong>, so it&apos;s already in the mix. Mark anything you want to skip as <strong className="text-ts-text">Exclude</strong>, and save <strong className="text-ts-text">Must See</strong> for movies that have to be in every schedule. You can also toggle format chips (like IMAX or Dolby) or pin a specific showtime.
@@ -75,9 +73,8 @@ const QuickStartSteps: React.FC = () => (
         3
       </div>
       <div className="space-y-1 text-xs">
-        <div className="font-semibold text-ts-text flex items-center gap-1.5">
-          <Ticket className="w-3.5 h-3.5 text-ts-gold" />
-          <span>Pick a marathon (Schedules tab)</span>
+        <div className="font-semibold text-ts-text">
+          Pick a marathon (Schedules tab)
         </div>
         <p className="text-ts-muted leading-relaxed">
           Matineer finds valid back-to-back combinations, ranks them by least wait time, and gives you direct links to book on AMC.
@@ -98,24 +95,19 @@ export const QuickStartCard: React.FC<QuickStartCardProps> = ({
 }) => (
   <div className="bg-ts-low border border-ts-border rounded-md p-6 sm:p-7 my-4 max-w-2xl mx-auto space-y-5">
     <div className="flex items-start justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold flex-shrink-0">
-          <Clapperboard className="w-4 h-4" />
-        </div>
-        <div>
-          <h3 className="font-headline text-base font-semibold text-ts-text">Welcome to Matineer!</h3>
-          <p className="text-xs text-ts-muted">
-            {selectedTheaterId ? (
-              <>
-                Choose a date under <strong className="text-ts-text">Date Selection</strong> on the left to load showtimes.
-              </>
-            ) : (
-              <>
-                Click <strong className="text-ts-text">Select AMC Theater</strong> on the left to choose your theater.
-              </>
-            )}
-          </p>
-        </div>
+      <div>
+        <h3 className="font-headline text-base font-semibold text-ts-text">Welcome to Matineer!</h3>
+        <p className="text-xs text-ts-muted">
+          {selectedTheaterId ? (
+            <>
+              Choose a date under <strong className="text-ts-text">Date Selection</strong> on the left to load showtimes.
+            </>
+          ) : (
+            <>
+              Click <strong className="text-ts-text">Select AMC Theater</strong> on the left to choose your theater.
+            </>
+          )}
+        </p>
       </div>
       {onDismiss && (
         <button
@@ -163,19 +155,14 @@ export const QuickStartModal: React.FC<QuickStartModalProps> = ({ isOpen, onClos
         className="w-full max-w-lg bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col"
       >
         <div className="flex items-center justify-between p-4 px-5 border-b border-ts-border bg-ts-card">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-              <Clapperboard className="w-4 h-4" />
-            </div>
-            <div>
-              <h2
-                id="quick-start-modal-title"
-                className="font-headline text-base font-semibold text-ts-text leading-tight"
-              >
-                Quick Start Guide
-              </h2>
-              <p className="text-xs text-ts-muted">How to plan a movie marathon with Matineer</p>
-            </div>
+          <div>
+            <h2
+              id="quick-start-modal-title"
+              className="font-headline text-base font-semibold text-ts-text leading-tight"
+            >
+              Quick Start Guide
+            </h2>
+            <p className="text-xs text-ts-muted">How to plan a movie marathon with Matineer</p>
           </div>
           <button
             type="button"
