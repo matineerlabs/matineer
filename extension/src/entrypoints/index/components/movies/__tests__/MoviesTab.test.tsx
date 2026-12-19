@@ -285,6 +285,31 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(container?.textContent).not.toContain("Loading showtimes & formats...");
   });
 
+  it("shows non-queue loadError in overlay mode without dangling 'for' when date is empty", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            loadError="Failed to fetch"
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("We couldn't reach AMCTheatres.com.");
+    expect(container?.textContent).not.toContain(" for .");
+    expect(container?.textContent).not.toContain("showtimes for ");
+  });
+
   it("shows AMC page filters notice when isOverlayMode and amcFiltersActive are true", async () => {
     await act(async () => {
       root!.render(

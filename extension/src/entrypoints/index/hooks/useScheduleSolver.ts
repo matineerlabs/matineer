@@ -156,7 +156,7 @@ export function useScheduleSolver({
   // Coordinated rule changes
   const latestEndMaxMinutes = useMemo(() => {
     const BASE_MAX = 1560; // 2:00am next day
-    const HARD_MAX = 1785; // 5:45am next day (stays < 6:00am wraparound in parseMarathonTime)
+    const HARD_MAX = 1770; // 5:30am next day (stays on 30m grid & < 6:00am wraparound)
     let maxEnd = BASE_MAX;
     for (const movie of movies) {
       const runtime = movie.runtime_min || 0;

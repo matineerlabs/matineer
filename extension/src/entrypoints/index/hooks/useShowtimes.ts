@@ -289,7 +289,7 @@ export function useShowtimes(
         }
       }
     },
-    [theaterId, selectedDate, currentKey, startMetadataStream, clearDismissTimer, externalEnabled]
+    [theaterId, selectedDate, currentKey, startMetadataStream, stopMetadataStream, externalEnabled]
   );
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream
@@ -322,11 +322,14 @@ export function useShowtimes(
     }
   }, [externalEnabled, theaterId, selectedDate, loadShowtimes, handleCancelShowtimesLoading]);
 
+  const lastAppliedOverlaySigRef = useRef<string>("");
+
   // Sync externally pushed showtimes (overlay mode)
   useEffect(() => {
     if (!externalEnabled || !externalSync) return;
 
     if (externalSync.isLoading) {
+      lastAppliedOverlaySigRef.current = "";
       stopMetadataStream();
       setMovies([]);
       setIsScraping(true);
@@ -336,6 +339,7 @@ export function useShowtimes(
     }
 
     if (externalSync.error) {
+      lastAppliedOverlaySigRef.current = "";
       stopMetadataStream();
       setMovies([]);
       setLoadError(externalSync.error);
@@ -350,6 +354,7 @@ export function useShowtimes(
         (selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
         (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
       ) {
+        lastAppliedOverlaySigRef.current = "";
         stopMetadataStream();
         setMovies([]);
         setShowtimesUrl("");
@@ -357,7 +362,28 @@ export function useShowtimes(
         setScrapeStatus("Syncing AMC page showtimes...");
         return;
       }
-      const sanitizedMovies = sanitizeMovies(externalSync.showtimes.movies || []);
+      const rawMovies = externalSync.showtimes.movies || [];
+      const overlaySig = JSON.stringify([
+        currentKey,
+        externalSync.showtimes.showtimes_url || "",
+        rawMovies.map((m) => [
+          m.title,
+          m.status,
+          m.user_status,
+          m.showings_by_format
+            ? Object.entries(m.showings_by_format).map(([f, list]) => [
+                f,
+                list.map((s) => `${s.time}|${s.url ?? ""}`),
+              ])
+            : [],
+        ]),
+      ]);
+      if (overlaySig === lastAppliedOverlaySigRef.current) {
+        return;
+      }
+      lastAppliedOverlaySigRef.current = overlaySig;
+
+      const sanitizedMovies = sanitizeMovies(rawMovies);
       setMovies(sanitizedMovies);
       setShowtimesUrl(externalSync.showtimes.showtimes_url || "");
       setLoadError(null);
@@ -371,6 +397,7 @@ export function useShowtimes(
       return;
     }
 
+    lastAppliedOverlaySigRef.current = "";
     setIsScraping(false);
   }, [
     externalEnabled,
@@ -381,7 +408,7 @@ export function useShowtimes(
     theaterId,
     selectedDate,
     startMetadataStream,
-    clearDismissTimer,
+    stopMetadataStream,
   ]);
 
   // Clean up metadata stream and timers on unmount
@@ -412,15 +439,20 @@ export function useShowtimes(
     [showRatings, startMetadataStream]
   );
 
+  const overlayShowtimesMismatch = Boolean(
+    externalSync?.showtimes &&
+      ((selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
+        (theaterId &&
+          externalSync.showtimes.theater_id &&
+          String(externalSync.showtimes.theater_id) !== String(theaterId)))
+  );
   const isPendingLoad = !externalEnabled && Boolean(currentKey) && settledKey !== currentKey;
   const isPendingOverlaySync =
     externalEnabled &&
     !externalSync?.isLoading &&
     !externalSync?.error &&
     Boolean(externalSync?.showtimes) &&
-    movies.length === 0 &&
-    Boolean(currentKey) &&
-    settledKey !== currentKey;
+    (overlayShowtimesMismatch || (movies.length === 0 && Boolean(currentKey) && settledKey !== currentKey));
 
   return {
     movies,

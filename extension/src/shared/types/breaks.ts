@@ -84,10 +84,16 @@ export function getBreakDisplayName(intentOrLabel: string): string {
     : intentOrLabel;
 }
 
+const LEGACY_BREAK_SIZE_ALIASES: Record<string, BreakSizeKey> = {
+  "60m": "1h",
+  "90m": "1.5h",
+};
+
 export function resolveBreakDuration(intent: BreakIntent, size: string): [number, number] {
   const def = BREAK_INTENTS_MAP[intent];
   if (!def) return [30, 60];
-  return def.sizeRanges[size] ?? def.sizeRanges[def.defaultSize] ?? [30, 60];
+  const normalizedSize = LEGACY_BREAK_SIZE_ALIASES[size] ?? size;
+  return def.sizeRanges[normalizedSize] ?? def.sizeRanges[def.defaultSize] ?? [30, 60];
 }
 
 export const DEFAULT_BREAK_SIZES: Record<BreakIntent, string> = {

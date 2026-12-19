@@ -291,6 +291,6 @@ describe("useScheduleSolver", () => {
     act(() => {
       root!.render(<TestComponent movies={withExtremeShowing} />);
     });
-    expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1785);
+    expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1770);
   });
 });

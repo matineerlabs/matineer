@@ -1,5 +1,5 @@
-import theaters from '../shared/data/amc_theaters.json';
 /// <reference types="wxt/vite-builder-env" />
+import theaters from '../shared/data/amc_theaters.json';
 import type { IpcMessage } from '../shared/types/ipc';
 import { preferencesRepo } from '../shared/db/repositories/preferencesRepo';
 import { cacheRepo } from '../shared/db/repositories/cacheRepo';
@@ -27,6 +27,7 @@ const CONTENT_SCRIPT_ACTIONS = new Set<string>([
 ]);
 
 const AMC_ORIGIN = 'https://www.amctheatres.com/';
+const AMC_QUEUE_ORIGIN = 'https://queue.amctheatres.com/';
 
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
@@ -95,6 +96,13 @@ export default defineBackground(() => {
         return false;
       }
       if (message.action === 'INGEST_AMC_SHOWTIMES' && !senderUrl.startsWith(AMC_ORIGIN)) {
+        return false;
+      }
+      if (
+        (message.action === 'SET_TAB_OVERLAY_STATE' || message.action === 'GET_TAB_OVERLAY_STATE') &&
+        !senderUrl.startsWith(AMC_ORIGIN) &&
+        !senderUrl.startsWith(AMC_QUEUE_ORIGIN)
+      ) {
         return false;
       }
     }

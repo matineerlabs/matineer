@@ -130,6 +130,32 @@ describe("SettingsContext", () => {
     }).toThrow("useSettings must be used within a SettingsProvider");
   });
 
+  it("preserves both changes on back-to-back updateSettings calls", async () => {
+    let ctxRef: any;
+    const Consumer = () => {
+      ctxRef = useSettings();
+      return null;
+    };
+
+    act(() => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, defaultTrailerMin: 20, showRatings: true }}>
+          <Consumer />
+        </SettingsProvider>
+      );
+    });
+
+    await act(async () => {
+      await Promise.all([
+        ctxRef.updateSettings({ defaultTrailerMin: 30 }),
+        ctxRef.updateSettings({ showRatings: false }),
+      ]);
+    });
+
+    expect(ctxRef.settings.defaultTrailerMin).toBe(30);
+    expect(ctxRef.settings.showRatings).toBe(false);
+  });
+
   it("returns null when useOptionalSettings is used outside provider", () => {
     let optionalResult: any = "unset";
     const SafeComponent = () => {
