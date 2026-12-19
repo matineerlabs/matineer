@@ -428,7 +428,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     onClose: () => setActiveScreeningDropdown(null),
     enabled: Boolean(activeScreeningDropdown),
     ignoreSelector: activeScreeningDropdown
-      ? `[data-screening-menu="${activeScreeningDropdown.key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`
+      ? `[data-screening-menu="${
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(activeScreeningDropdown.key)
+            : activeScreeningDropdown.key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+        }"]`
       : undefined,
   });
 

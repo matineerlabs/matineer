@@ -279,8 +279,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     };
   }, []);
 
-  const renderedSchedules = incomingSig === displayed.sig ? safeSchedules : displayed.schedules;
-  const withKeys = getWithKeys(renderedSchedules);
+  const withKeys = incomingSig === displayed.sig ? incomingWithKeys : getWithKeys(displayed.schedules);
   const strictSchedules = withKeys.filter((e) => !e.schedule.is_relaxed);
   const relaxedSchedules = withKeys.filter((e) => e.schedule.is_relaxed);
 

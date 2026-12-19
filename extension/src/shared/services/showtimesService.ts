@@ -151,7 +151,7 @@ export async function getShowtimesService(
   }
 
   const cleanBase = baseUrl.split('?')[0];
-  const url = `${cleanBase}?date=${date_str}`;
+  const url = `${cleanBase}?date=${encodeURIComponent(date_str)}`;
 
   const res = await fetch(url, {
     headers: {

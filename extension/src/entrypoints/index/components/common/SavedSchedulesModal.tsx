@@ -209,7 +209,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
       if (e.key === "Tab" && modalRef.current) {
         const focusables = Array.from(
           modalRef.current.querySelectorAll<HTMLElement>(
-            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
           )
         ).filter((el) => el.offsetParent !== null);
 

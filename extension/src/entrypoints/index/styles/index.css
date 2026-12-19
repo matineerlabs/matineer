@@ -59,16 +59,6 @@
   background: rgb(var(--color-gray-500));
 }
 
-/* Subtle Cinema Logo Shimmer */
-@keyframes logoShimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
 /* Ambient Projector Breathing Glow */
 @keyframes ambientGlow {
   0%, 100% {

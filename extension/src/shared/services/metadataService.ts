@@ -246,7 +246,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
       } else {
         updatedMeta = {
           title: m.title,
-          year: existing?.year ?? m.year,
+          year: existing?.year ?? m.year ?? null,
           released: existing?.released ?? m.released ?? null,
           rt_score: existing?.rt_score ?? m.rt_score ?? null,
           audience_score: existing?.audience_score ?? m.audience_score ?? null,

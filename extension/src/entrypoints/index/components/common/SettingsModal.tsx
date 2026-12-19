@@ -913,8 +913,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked as seen.",
                       buttonLabel: "Reset Watched",
                       Icon: Film,
-                      iconColor: "text-ts-gold",
-                      hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
                       showSpinner: false,
@@ -926,8 +924,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked won't watch.",
                       buttonLabel: "Reset Won't Watch",
                       Icon: Ban,
-                      iconColor: "text-ts-gold",
-                      hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
                       showSpinner: false,
@@ -939,8 +935,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all cached AMC schedules.",
                       buttonLabel: "Reset Showtimes",
                       Icon: Calendar,
-                      iconColor: "text-ts-gold",
-                      hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "showtimes",
                       showSpinner: true,
@@ -955,8 +949,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear cached RT & IMDb scores.",
                       buttonLabel: "Reset Ratings",
                       Icon: Sparkles,
-                      iconColor: "text-ts-gold",
-                      hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "metadata",
                       showSpinner: true,
@@ -975,7 +967,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <div className="flex items-start space-x-2.5 min-w-0">
                           <div className="w-7 h-7 rounded bg-ts-low border border-ts-border flex items-center justify-center flex-shrink-0 mt-0.5">
-                            <CardIcon className={`w-3.5 h-3.5 ${card.iconColor}`} />
+                            <CardIcon className="w-3.5 h-3.5 text-ts-gold" />
                           </div>
                           <div className="min-w-0">
                             <div className="text-ts-text font-semibold leading-snug">
@@ -1011,12 +1003,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               type="button"
                               disabled={card.disabled}
                               onClick={() => setConfirmingReset(card.id)}
-                              className={`bg-ts-low hover:bg-ts-high border border-ts-border ${card.hoverBorder} text-ts-text text-[11px] font-semibold py-1.5 px-3 rounded flex items-center space-x-1.5 transition-colors disabled:opacity-50 whitespace-nowrap`}
+                              className="bg-ts-low hover:bg-ts-high border border-ts-border hover:border-ts-outline text-ts-text text-[11px] font-semibold py-1.5 px-3 rounded flex items-center space-x-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
                             >
                               {card.showSpinner && card.loading ? (
-                                <Loader2 className={`w-3 h-3 animate-spin ${card.iconColor}`} />
+                                <Loader2 className="w-3 h-3 animate-spin text-ts-gold" />
                               ) : (
-                                <RotateCcw className={`w-3 h-3 ${card.iconColor}`} />
+                                <RotateCcw className="w-3 h-3 text-ts-gold" />
                               )}
                               <span>{card.buttonLabel}</span>
                             </button>

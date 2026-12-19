@@ -153,7 +153,11 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     onClose: () => setInternalScreeningDropdownKey(null),
     enabled: controlledScreeningDropdownKey === undefined && Boolean(internalScreeningDropdownKey),
     ignoreSelector: internalScreeningDropdownKey
-      ? `[data-screening-menu="${internalScreeningDropdownKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`
+      ? `[data-screening-menu="${
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(internalScreeningDropdownKey)
+            : internalScreeningDropdownKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+        }"]`
       : undefined,
   });
 

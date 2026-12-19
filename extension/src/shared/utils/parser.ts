@@ -111,9 +111,9 @@ export class AmcHtmlParser {
     const img = card.querySelector('img');
     if (img) {
       const currentSrc = (img as HTMLImageElement).currentSrc;
-      if (currentSrc && currentSrc.startsWith('http')) return currentSrc;
+      if (currentSrc && /^https?:\/\//i.test(currentSrc)) return currentSrc;
       const src = img.getAttribute('src') || img.getAttribute('data-src');
-      if (src && src.startsWith('http')) return src;
+      if (src && /^https?:\/\//i.test(src)) return src;
     }
     return null;
   }

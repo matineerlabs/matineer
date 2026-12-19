@@ -1,5 +1,5 @@
 import { useClickOutside } from "../../hooks/useClickOutside";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { Clock, ChevronDown } from "lucide-react";
 import { parseMarathonDayMinutes, minutesToTimeString } from "../../../../shared/utils/time";
 
@@ -11,7 +11,7 @@ interface TimePickerProps {
   stepMinutes?: number;
   minTime?: string;
   maxTime?: string;
-  // Upper selectable bound in marathon-day minutes (default 1560 = 2:00am +1, max 1785 = 5:45am +1)
+  // Upper selectable bound in marathon-day minutes (default 1560 = 2:00am +1, max 1770 = 5:30am +1)
   rangeEndMinutes?: number;
 }
 
@@ -25,11 +25,12 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   rangeEndMinutes = 1560,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Generate options throughout the day from 6:00am to rangeEndMinutes (default 2:00am next day = 1560m)
-  const effectiveRangeEnd = Math.min(1785, Math.max(1560, rangeEndMinutes));
+  const effectiveRangeEnd = Math.min(1770, Math.max(1560, rangeEndMinutes));
   const timeOptions: {
     label: string;
     displayLabel: string;
@@ -77,9 +78,12 @@ export const TimePicker: React.FC<TimePickerProps> = ({
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="text-xs text-ts-muted block mb-1 font-medium">{label}</label>
+      <label htmlFor={triggerId} className="text-xs text-ts-muted block mb-1 font-medium">
+        {label}
+      </label>
 
       <button
+        id={triggerId}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         title={isNextDay ? `${baseDisplay} (+1 day)` : baseDisplay}

@@ -130,7 +130,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
           </div>
 
           {/* Legal Notice */}
-          <div className="max-h-96 overflow-y-auto bg-ts-card border border-ts-border rounded-md p-4 text-xs text-ts-muted leading-relaxed whitespace-pre-line">
+          <div className="bg-ts-card border border-ts-border rounded-md p-4 text-xs text-ts-muted leading-relaxed whitespace-pre-line">
             {LEGAL_NOTICE}
           </div>
         </div>
