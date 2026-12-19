@@ -108,13 +108,15 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
           }}
           disabled={!selectedTheaterId || isScraping}
           className={`w-full py-1.5 px-2.5 rounded text-xs font-medium border flex items-center justify-between transition-colors duration-100 select-none ${
-            !selectedTheaterId || isScraping
+            !selectedTheaterId
               ? "opacity-50 cursor-not-allowed bg-ts-low border-ts-border/50 text-ts-outline"
-              : isCustomDateSelected
-              ? "bg-ts-gold text-ts-onGold border-ts-gold font-semibold"
-              : isDatePickerOpen
-              ? "bg-ts-high text-ts-text border-ts-gold"
-              : "bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text border-ts-border"
+              : `${isScraping ? "opacity-60 cursor-not-allowed " : ""}${
+                  isCustomDateSelected
+                    ? "bg-ts-gold text-ts-onGold border-ts-gold font-semibold"
+                    : isDatePickerOpen
+                    ? "bg-ts-high text-ts-text border-ts-gold"
+                    : "bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text border-ts-border"
+                }`
           }`}
           title={
             isScraping

@@ -28,6 +28,43 @@ describe('SchedulesTab component', () => {
     }
   });
 
+  it('suppresses empty state and spinner flash while a debounced solve is pending', () => {
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        root!.render(
+          <SchedulesTab
+            schedules={[]}
+            isSolving={false}
+            isPendingSolve={true}
+            mustSeeTitles={['Dune: Part Three']}
+          />
+        );
+      });
+      expect(container!.textContent).not.toContain('No schedules fit your Must-See selections');
+      expect(container!.textContent).not.toContain('Building your schedules...');
+
+      act(() => {
+        root!.render(
+          <SchedulesTab
+            schedules={[]}
+            isSolving={true}
+            isPendingSolve={true}
+            mustSeeTitles={['Dune: Part Three']}
+          />
+        );
+      });
+      expect(container!.textContent).not.toContain('Building your schedules...');
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(container!.textContent).toContain('Building your schedules...');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders solving state when isSolving is true and schedules are empty', () => {
     act(() => {
       root!.render(<SchedulesTab schedules={[]} isSolving={true} />);

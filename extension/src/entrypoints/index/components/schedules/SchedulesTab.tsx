@@ -7,6 +7,7 @@ import { useOptionalMarathonConfig } from "../../context/MarathonConfigContext";
 export interface SchedulesTabProps {
   schedules: Schedule[];
   isSolving: boolean;
+  isPendingSolve?: boolean;
   mustSeeTitles?: string[];
   numMovies?: number;
   selectedMoviesCount?: number;
@@ -142,6 +143,7 @@ function getScheduleKey(schedule: Schedule, fallbackIdx: number): string {
 export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   schedules,
   isSolving,
+  isPendingSolve = false,
   mustSeeTitles = [],
   numMovies: propNumMovies,
   selectedMoviesCount,
@@ -201,20 +203,26 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
       return;
     }
 
-    const canAnimate =
+    const canAnimateExit =
       isVisible &&
       typeof listEl?.animate === "function" &&
       displayed.schedules.length > 0 &&
       safeSchedules.length > 0;
 
-    if (!canAnimate) {
+    const shouldEnterOnly =
+      isVisible &&
+      typeof listEl?.animate === "function" &&
+      displayed.schedules.length === 0 &&
+      safeSchedules.length > 0;
+
+    if (!canAnimateExit) {
       if (swapTimerRef.current) {
         clearTimeout(swapTimerRef.current);
         swapTimerRef.current = null;
       }
       activeAnimRef.current?.cancel();
       activeAnimRef.current = null;
-      pendingEnterRef.current = false;
+      pendingEnterRef.current = shouldEnterOnly;
       setDisplayed({ schedules: safeSchedules, sig: incomingSig });
       return;
     }
@@ -308,7 +316,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
 
       {/* Schedule Cards List */}
       <div ref={listRef} className="space-y-4">
-        {isSolving && safeSchedules.length === 0 ? (
+        {isSolving && safeSchedules.length === 0 && (!isPendingSolve || showRecalculating) ? (
           <div className="flex items-center justify-center py-20 px-6">
             <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
               <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center">
@@ -324,7 +332,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
               </div>
             </div>
           </div>
-        ) : safeSchedules.length === 0 ? (
+        ) : (isPendingSolve || isSolving) && safeSchedules.length === 0 ? null : safeSchedules.length === 0 ? (
           <EmptyScheduleNotice
             numMovies={numMovies}
             selectedMoviesCount={selectedMoviesCount}

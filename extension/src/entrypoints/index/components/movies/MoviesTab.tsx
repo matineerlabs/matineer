@@ -37,6 +37,7 @@ interface MoviesTabProps {
   onExcludeAll: () => void;
   onRefreshShowtimes?: () => void;
   showQuickStart?: boolean;
+  isInitializing?: boolean;
   isOverlayMode?: boolean;
   amcFiltersActive?: boolean;
 }
@@ -154,6 +155,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   onExcludeAll,
   onRefreshShowtimes,
   showQuickStart = false,
+  isInitializing = false,
   isOverlayMode = false,
   amcFiltersActive = false,
 }) => {
@@ -702,6 +704,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     }
     return items;
   };
+
+  if (!isOverlayMode && isInitializing && !selectedTheaterId) {
+    return null;
+  }
 
   if (!isOverlayMode && showQuickStart && (!selectedTheaterId || !selectedDate)) {
     return (

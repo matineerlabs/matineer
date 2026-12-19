@@ -72,6 +72,7 @@ export function useScheduleSolver({
   // Schedules state
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [isSolving, setIsSolving] = useState<boolean>(false);
+  const [lastSolvedKey, setLastSolvedKey] = useState<string>("");
 
   const moviesRef = useRef<Movie[]>(movies);
   moviesRef.current = movies;
@@ -110,6 +111,47 @@ export function useScheduleSolver({
     selectedMoviesCount !== undefined ? selectedMoviesCount : derivedCandidateCount;
   const effectiveMustSeeTitles = mustSeeTitles ?? derivedMustSeeTitles;
   const effectiveMustSeeCount = effectiveMustSeeTitles.length;
+
+  const canSolve =
+    Boolean(selectedDate && theaterId) &&
+    effectiveCandidateCount >= numMovies &&
+    effectiveMustSeeCount <= numMovies &&
+    parseMarathonDayMinutes(latestEnd) > parseMarathonDayMinutes(earliestStart);
+
+  const solveKey = useMemo(() => {
+    const pinSig = pinnedShowing
+      ? `${pinnedShowing.title}|${pinnedShowing.format_name}|${pinnedShowing.time}`
+      : "";
+    return JSON.stringify([
+      theaterId,
+      selectedDate,
+      numMovies,
+      earliestStart,
+      latestEnd,
+      trailerMin,
+      minWaitMin,
+      maxWaitMin,
+      breaks,
+      solverMovieSignature,
+      pinSig,
+      settings?.preferPremiumFormats ?? true,
+    ]);
+  }, [
+    theaterId,
+    selectedDate,
+    numMovies,
+    earliestStart,
+    latestEnd,
+    trailerMin,
+    minWaitMin,
+    maxWaitMin,
+    breaks,
+    solverMovieSignature,
+    pinnedShowing,
+    settings?.preferPremiumFormats,
+  ]);
+
+  const isPendingSolve = canSolve && solveKey !== lastSolvedKey;
 
   // Coordinated rule changes
   const latestEndMaxMinutes = useMemo(() => {
@@ -336,12 +378,14 @@ export function useScheduleSolver({
 
       if (currentRequestId === solveRequestIdRef.current) {
         setSchedules(results);
+        setLastSolvedKey(solveKey);
       }
     } catch (e: any) {
       if (e?.name === "AbortError" || currentRequestId !== solveRequestIdRef.current) {
         return;
       }
       console.error(e);
+      setLastSolvedKey(solveKey);
     } finally {
       if (currentRequestId === solveRequestIdRef.current) {
         setIsSolving(false);
@@ -362,15 +406,27 @@ export function useScheduleSolver({
     effectiveCandidateCount,
     effectiveMustSeeCount,
     settings?.preferPremiumFormats,
+    solveKey,
   ]);
 
   // Debounced auto-solve on rules, schedule inputs, or pinned showing change
   useEffect(() => {
+    if (!canSolve) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      solveRequestIdRef.current += 1;
+      setIsSolving(false);
+      setLastSolvedKey("");
+      setSchedules([]);
+      return;
+    }
+
     const timer = setTimeout(() => {
       handleSolve();
     }, 250);
     return () => clearTimeout(timer);
-  }, [handleSolve]);
+  }, [handleSolve, canSolve]);
 
   // Clear schedules when theater or date is unselected
   useEffect(() => {
@@ -411,6 +467,7 @@ export function useScheduleSolver({
     schedules,
     setSchedules,
     isSolving,
+    isPendingSolve,
     handleSolve,
   };
 }

@@ -50,9 +50,9 @@ export function hasMoviePopoverDetails(movie: Pick<Movie, "genre" | "plot" | "re
         .filter(Boolean).length > 0
   );
   const hasPlot = Boolean(movie.plot?.trim());
-  const hasRelease = Boolean(formatReleaseDate(movie.released, movie.year));
+  const hasExactRelease = Boolean(formatReleaseDate(movie.released, null));
   const hasBackdrop = Boolean(movie.backdrop_url?.trim());
-  return hasGenres || hasPlot || hasRelease || hasBackdrop;
+  return hasGenres || hasPlot || hasExactRelease || hasBackdrop;
 }
 
 export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
@@ -85,11 +85,12 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
         .filter(Boolean)
     : [];
 
+  const hasExactRelease = Boolean(formatReleaseDate(movie.released, null));
   const releaseLabel = formatReleaseDate(movie.released, movie.year);
   const plot = movie.plot?.trim();
   const backdropUrl = !backdropFailed ? movie.backdrop_url?.trim() || null : null;
 
-  if (genres.length === 0 && !plot && !releaseLabel && !backdropUrl) return null;
+  if (genres.length === 0 && !plot && !hasExactRelease && !backdropUrl) return null;
 
   const hasHeader = genres.length > 0 || Boolean(releaseLabel);
 

@@ -150,6 +150,7 @@ const AppContent: React.FC = () => {
   // Theaters & Dates
   const [theaters, setTheaters] = useState<Theater[]>([]);
   const [theaterId, setTheaterId] = useState<string>("");
+  const [isInitializing, setIsInitializing] = useState<boolean>(!isOverlayMode);
   const [isTheaterModalOpen, setIsTheaterModalOpen] = useState<boolean>(false);
   const [favoriteTheaterIds, setFavoriteTheaterIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -382,6 +383,7 @@ const AppContent: React.FC = () => {
     schedules,
     setSchedules,
     isSolving,
+    isPendingSolve,
   } = useScheduleSolver({
     theaterId,
     selectedDate,
@@ -451,6 +453,8 @@ const AppContent: React.FC = () => {
       }
     }).catch((err) => {
       console.error("Failed to load initial startup data:", err);
+    }).finally(() => {
+      setIsInitializing(false);
     });
   }, [isOverlayMode]);
 
@@ -1241,6 +1245,7 @@ const AppContent: React.FC = () => {
                     onExcludeAll={handleExcludeAll}
                     onRefreshShowtimes={handleRefreshShowtimes}
                     showQuickStart={effectiveMoviesShowQuickStart}
+                    isInitializing={isInitializing}
                     isOverlayMode={effectiveMoviesIsOverlayMode}
                     amcFiltersActive={effectiveAmcFiltersActive}
                   />
@@ -1259,6 +1264,7 @@ const AppContent: React.FC = () => {
                   <SchedulesTab
                     schedules={effectiveSchedules}
                     isSolving={effectiveIsSolving}
+                    isPendingSolve={isPendingSolve}
                     mustSeeTitles={effectiveMustSeeTitles}
                     selectedMoviesCount={effectiveSelectedMoviesCount}
                     pinnedShowing={effectivePinnedShowing}

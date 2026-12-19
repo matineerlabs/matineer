@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MovieDetailPopover } from "../MovieDetailPopover";
+import { MovieDetailPopover, hasMoviePopoverDetails } from "../MovieDetailPopover";
 import type { Movie } from "../../../../types/api";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -64,6 +64,43 @@ describe("MovieDetailPopover", () => {
     expect(container?.textContent).not.toContain("92%");
     expect(container?.textContent).not.toContain("Fan Faves");
     expect(container?.textContent).not.toContain("Dolby Cinema at AMC");
+  });
+
+  it("returns null when only year is available", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      released: null,
+      year: "2024",
+      backdrop_url: null,
+    });
+    expect(hasMoviePopoverDetails(movie)).toBe(false);
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
+  it("returns null when backdrop fails and only year remains", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      released: null,
+      year: "2024",
+      backdrop_url: "https://image.tmdb.org/t/p/w780/broken.jpg",
+    });
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
+
+    act(() => {
+      img!.dispatchEvent(new Event("error"));
+    });
+
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it("returns null when no popover metadata is available", () => {
