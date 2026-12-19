@@ -1023,7 +1023,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
           {/* Integrated Header Pill */}
           {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "running" && (
             <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded bg-ts-regularContainer/70 border border-[#ADC6FF]/40 text-ts-onRegularContainer text-xs flex-shrink-0 ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 mr-1 sm:mr-1.5 rounded-sm bg-ts-low border border-ts-border text-ts-text text-xs flex-shrink-0 ${
                 isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
               }`}
               title={
@@ -1032,14 +1032,14 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                   : `Loading ratings (${renderedProgress.current}/${renderedProgress.total})`
               }
             >
-              <Loader2 className="w-3.5 h-3.5 text-[#ADC6FF] animate-spin flex-shrink-0" />
+              <Loader2 className="w-3.5 h-3.5 text-ts-gold animate-spin flex-shrink-0" />
               <span className="font-medium whitespace-nowrap">
-                Fetch Ratings
+                Loading ratings
               </span>
               {onCancelMetadata && (
                 <button
                   onClick={onCancelMetadata}
-                  className="p-0.5 hover:bg-ts-high rounded text-[#ADC6FF] hover:text-white transition-colors"
+                  className="p-0.5 hover:bg-ts-high rounded-sm text-ts-muted hover:text-ts-text transition-colors"
                   title="Stop fetching ratings"
                 >
                   <X className="w-3 h-3" />
@@ -1050,12 +1050,12 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
           {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "complete" && renderedProgress.total > 0 && (
             <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded bg-ts-successContainer/70 border border-ts-success/40 text-ts-onSuccessContainer text-xs ${
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 mr-1 sm:mr-1.5 rounded-sm bg-ts-low border border-ts-success/40 text-ts-text text-xs flex-shrink-0 ${
                 isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
               }`}
             >
-              <Check className="w-3.5 h-3.5 text-ts-success flex-shrink-0 stroke-[2.5]" />
-              <span className="font-semibold text-[11px]">Ratings up to date</span>
+              <Check className="w-3.5 h-3.5 text-ts-success flex-shrink-0 stroke-[2.25]" />
+              <span className="font-medium whitespace-nowrap">Ratings up to date</span>
             </div>
           )}
 
@@ -1225,15 +1225,26 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             <div className="pt-2">
           <div
             ref={inactiveBarRef}
-            className={`bg-ts-low border border-ts-border rounded-md p-3 px-4 transition-colors scroll-mt-4 ${
+            className={`bg-ts-low border border-ts-border rounded-md transition-colors scroll-mt-4 ${
               inactiveBarPulse ? "animate-hidden-bar-pulse" : ""
             }`}
           >
             <button
               type="button"
-              onClick={() => setInactiveExpanded(!inactiveExpanded)}
+              onClick={() => {
+                const willExpand = !inactiveExpanded;
+                setInactiveExpanded(willExpand);
+                if (willExpand) {
+                  setTimeout(() => {
+                    inactiveBarRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }, 160);
+                }
+              }}
               aria-expanded={inactiveExpanded}
-              className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold w-full text-left flex-wrap gap-y-1 group"
+              className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold w-full text-left flex-wrap gap-y-1 p-3 px-4 group cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold focus-visible:ring-inset"
             >
               <div className="flex items-center space-x-1.5 flex-shrink-0">
                 <ChevronRight
@@ -1265,7 +1276,8 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 }`}
               >
                 <div className={`min-h-0 ${isInactiveFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
-                  <div className="space-y-4 mt-3 pt-3 border-t border-ts-border">
+                  <div className="px-4 pb-3">
+                    <div className="space-y-4 pt-3 border-t border-ts-border">
                 {/* Watched Movies Subheader & Cards */}
                 {sortedSeen.length > 0 && (
                   <div className="space-y-2.5">
@@ -1407,6 +1419,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                     </div>
                   </div>
                 )}
+                    </div>
                   </div>
                 </div>
               </div>

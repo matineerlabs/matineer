@@ -245,8 +245,8 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
 
   const renderGroupList = (groups: ScheduleGroup[]) =>
     groups.map((group) => (
-      <section key={group.key} className="space-y-3">
-        <div className="sticky top-0 z-20 h-9 bg-ts-card border-b border-ts-border flex items-center justify-between gap-2">
+      <section key={group.key} className="space-y-1.5">
+        <div className="sticky top-0 z-20 h-8 bg-ts-card border-b border-ts-border flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2 min-w-0">
             {groupBy === "date" ? (
               <Calendar className="w-4 h-4 text-ts-gold flex-shrink-0" />
@@ -262,16 +262,16 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {group.subgroups.map((subgroup) => {
             const isUpcoming = !todayStr || subgroup.dateStr >= todayStr;
 
             return (
               <div
                 key={subgroup.key}
-                className="flex flex-col gap-2 pl-2.5 border-l-2 border-ts-border"
+                className="flex flex-col gap-1.5 pl-2.5 border-l-2 border-ts-border"
               >
-                <div className="sticky top-[35px] z-10 py-1.5 bg-ts-card flex items-center justify-between gap-3">
+                <div className="sticky top-[31px] z-10 py-1 bg-ts-card flex items-center justify-between gap-3">
                   <div className="flex items-center space-x-1.5 text-xs font-semibold text-ts-text min-w-0 flex-1">
                     {groupBy === "date" ? (
                       <MapPin className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
@@ -291,7 +291,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                       type="button"
                       onClick={() => onOpenInPlanner(subgroup.theaterId, subgroup.dateStr)}
                       title="Switch planner to this theater and date"
-                      className="px-2 py-1 rounded text-[11px] font-semibold text-[#ADC6FF] hover:text-ts-gold hover:bg-ts-high inline-flex items-center gap-1 transition-colors flex-shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                      className="px-2 py-0.5 rounded text-[11px] font-semibold text-[#ADC6FF] hover:text-ts-gold hover:bg-ts-high inline-flex items-center gap-1 transition-colors flex-shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
                     >
                       <span>Open in planner</span>
                       <ArrowRight className="w-3 h-3" />
@@ -299,7 +299,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {subgroup.items.map((item) => (
                     <ScheduleCard
                       key={item.id}
@@ -324,7 +324,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Saved Schedules"
-        className="w-full max-w-4xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden p-5 space-y-4 text-ts-text flex flex-col max-h-[88vh] focus:outline-none"
+        className="w-full max-w-4xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden p-5 space-y-3 text-ts-text flex flex-col max-h-[88vh] focus:outline-none"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-ts-border flex-shrink-0 flex-wrap">
@@ -420,7 +420,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
               )}
             </div>
           ) : (
-            <div className="space-y-6">{renderGroupList(groups)}</div>
+            <div className="space-y-4">{renderGroupList(groups)}</div>
           )}
         </div>
       </div>
