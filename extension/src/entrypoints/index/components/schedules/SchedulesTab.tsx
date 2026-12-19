@@ -46,10 +46,13 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
               Select at least {numMovies} movies
             </h3>
             <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-              You have {selectedMoviesCount} movie{selectedMoviesCount === 1 ? "" : "s"} included so far. Go to{" "}
+              Your marathon is set to{" "}
+              <strong className="text-ts-text font-medium">{numMovies}</strong> movies, and you have{" "}
+              {selectedMoviesCount} included so far. Go to{" "}
               <strong className="text-ts-text font-medium">Available Movies</strong> and mark {deficit} more as{" "}
               <strong className="text-ts-text font-medium">Included</strong> or{" "}
-              <strong className="text-ts-text font-medium">Must-See</strong>.
+              <strong className="text-ts-text font-medium">Must-See</strong>
+              {numMovies > 2 ? ", or lower Target Movie Count in the sidebar." : "."}
             </p>
           </div>
         </div>
@@ -67,7 +70,7 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
           aria-live="polite"
           className="max-w-lg w-full flex flex-col items-center text-center gap-3"
         >
-          <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="flex flex-col gap-1">
@@ -109,9 +112,9 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
               <strong className="text-ts-gold font-medium">
                 {pinnedShowing.title} at {pinnedShowing.time} ({pinnedShowing.format_name})
               </strong>
-              . Try increasing{" "}
-              <strong className="text-ts-text font-medium">Wait Between Movies</strong>, widening your time window or
-              breaks, or unpinning this showtime in{" "}
+              . Try adjusting{" "}
+              <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
+              adjusting your breaks, or including more movies (or unpinning this showtime) in{" "}
               <strong className="text-ts-text font-medium">Available Movies</strong>.
             </p>
           </div>
@@ -129,7 +132,7 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
           aria-live="polite"
           className="max-w-lg w-full flex flex-col items-center text-center gap-3"
         >
-          <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="flex flex-col gap-1">
@@ -138,9 +141,9 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
             </h3>
             <p className="text-xs text-ts-muted leading-relaxed text-pretty">
               We couldn&apos;t find a lineup that includes{" "}
-              <strong className="text-ts-gold font-medium">{mustSeeTitles.join(", ")}</strong>. Try increasing{" "}
-              <strong className="text-ts-text font-medium">Wait Between Movies</strong>, widening your time window, or
-              enabling more formats in{" "}
+              <strong className="text-ts-gold font-medium">{mustSeeTitles.join(", ")}</strong>. Try adjusting{" "}
+              <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
+              adding or removing a break, or including more movies and formats in{" "}
               <strong className="text-ts-text font-medium">Available Movies</strong>.
             </p>
           </div>
@@ -165,8 +168,10 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
             No matching schedules found
           </h3>
           <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-            Try widening your start and end times, increasing{" "}
-            <strong className="text-ts-text font-medium">Wait Between Movies</strong>, or removing a break to see more options.
+            Try widening your start and end times, adjusting{" "}
+            <strong className="text-ts-text font-medium">Time Between Movies</strong>, adding or removing a break, or
+            including more movies in{" "}
+            <strong className="text-ts-text font-medium">Available Movies</strong>.
           </p>
         </div>
       </div>
