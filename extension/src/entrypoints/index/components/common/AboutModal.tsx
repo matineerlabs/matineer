@@ -1,9 +1,7 @@
 import React, { useRef } from "react";
 import { ExternalLink, Info, Mail, MessageSquareWarning, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
-
-const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
-const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
+import { FEEDBACK_EMAIL, GITHUB_ISSUES_URL } from "./QuickStartGuide";
 
 interface AboutModalProps {
   isOpen: boolean;

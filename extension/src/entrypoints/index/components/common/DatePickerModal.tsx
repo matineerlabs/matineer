@@ -97,11 +97,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   const quickDates = new Set<string>();
   for (let i = 0; i < 8; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    quickDates.add(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-        d.getDate()
-      ).padStart(2, "0")}`
-    );
+    quickDates.add(formatLocalDateStr(d));
   }
 
   return (

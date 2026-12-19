@@ -46,7 +46,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
         return dateStr;
       }
       const dt = new Date(y, m - 1, d);
-      return dt.toLocaleDateString(undefined, {
+      return dt.toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
         weekday: "short",

@@ -1,5 +1,5 @@
 import { useClickOutside } from "../../../hooks/useClickOutside";
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { Check, ChevronDown, MapPin, Search } from "lucide-react";
 import { Theater } from "../../../types/api";
 import { TheaterPickerModal } from "../../common/TheaterPickerModal";

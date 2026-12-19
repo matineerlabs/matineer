@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Ticket } from "lucide-react";
 
 export interface AuditoriumDropdownProps {
@@ -23,7 +23,7 @@ export const AuditoriumDropdown: React.FC<AuditoriumDropdownProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [openUpward, setOpenUpward] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) {
       setOpenUpward(false);
       return;

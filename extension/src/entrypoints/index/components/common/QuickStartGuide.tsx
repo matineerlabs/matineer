@@ -3,8 +3,8 @@ import { ExternalLink, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 
 const FULL_GUIDE_URL = "https://github.com/matineerlabs/matineer#readme";
-const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
-const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
+export const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
+export const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
 
 const FeedbackLinks: React.FC = () => (
   <>
@@ -86,7 +86,6 @@ const QuickStartSteps: React.FC = () => (
 
 interface QuickStartCardProps {
   selectedTheaterId?: string;
-  onDismiss?: () => void;
 }
 
 export const QuickStartCard: React.FC<QuickStartCardProps> = ({

@@ -395,7 +395,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               >
                 <span className={`w-0.5 h-3 flex-shrink-0 ${isHovered ? "bg-slate-200" : "bg-slate-400/70"}`} />
                 <span>
-                  Skip {overlapMin}m of trailers · {remainingTrailerMin}m until the next feature begins
+                  Skip {formatDurationMinutes(overlapMin)} of trailers · {formatDurationMinutes(remainingTrailerMin)} until the next feature begins
                   {waitRel && (
                     <span className="text-ts-warning">
                       {" "}· {waitRel.note || waitRel.description}

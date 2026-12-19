@@ -1052,7 +1052,7 @@ const AppContent: React.FC = () => {
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
                     <ScheduleCountPill
-                      count={schedules.length}
+                      count={effectiveSchedules.length}
                       isActive={activeTab === "schedules"}
                       holdWhenZero={effectiveMoviesIsLoading || effectiveIsSolving}
                     />

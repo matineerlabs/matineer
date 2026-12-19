@@ -696,7 +696,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     return (
       <QuickStartCard
         selectedTheaterId={selectedTheaterId}
-        onDismiss={onDismissQuickStart}
       />
     );
   }
