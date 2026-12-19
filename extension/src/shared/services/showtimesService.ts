@@ -130,18 +130,9 @@ export async function getShowtimesService(
   }
 
   if (!force_refresh) {
-    const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theater_id, date_str);
-    if (cachedShowtimes && Array.isArray(cachedShowtimes.movies) && cachedShowtimes.movies.length > 0) {
-      const enriched = await enrichMoviesWithPreferences(cachedShowtimes.movies, date_str);
-      const cleanCachedBase = baseUrl ? baseUrl.split('?')[0] : undefined;
-      return {
-        theater_id: cachedShowtimes.theater_id || theater_id,
-        theater_name: cachedShowtimes.theater_name || theaterObj?.name || 'AMC Theatre',
-        date: cachedShowtimes.date || date_str,
-        movies: enriched.movies,
-        total_showings: enriched.total_showings,
-        showtimes_url: cleanCachedBase ? `${cleanCachedBase}?date=${date_str}` : undefined,
-      };
+    const cached = await getCachedShowtimesService({ theater_id, date_str });
+    if (cached) {
+      return cached;
     }
   }
 
@@ -274,7 +265,7 @@ export async function ingestShowtimesService(
 
   // Only persist non-empty, unfiltered schedules into IndexedDB so filtered AMC views
   // or unposted future dates never overwrite a full-day cache.
-  if (rawMovies.length > 0 && !amc_filters_active) {
+  if (theater_id && date_str && rawMovies.length > 0 && !amc_filters_active) {
     await cacheRepo.saveShowtimes(providerId, theater_id, date_str, {
       theater_id,
       theater_name,

@@ -4,7 +4,7 @@ const BANNER_DELAY_MS = 1500;
 const BANNER_HOST_ID = 'matineer-queue-banner-host';
 
 export default defineContentScript({
-  matches: ['*://queue.amctheatres.com/*'],
+  matches: ['https://queue.amctheatres.com/*'],
   runAt: 'document_idle',
 
   main() {
@@ -93,8 +93,12 @@ export default defineContentScript({
 
       const text = document.createElement('span');
       text.className = 'text';
-      text.innerHTML =
-        '<strong>Matineer:</strong> AMC&apos;s waiting room is active due to high demand. Keep this tab open and Matineer will automatically resume once you&apos;re through.';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Matineer:';
+      text.append(
+        strong,
+        " AMC's waiting room is active due to high demand. Keep this tab open and Matineer will automatically resume once you're through."
+      );
 
       left.append(icon, text);
 

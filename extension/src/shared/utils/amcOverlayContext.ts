@@ -107,15 +107,20 @@ export function computeShowtimesFingerprint(params: {
   movies: MovieResponse[];
   amcFiltersActive: boolean;
 }): string {
-  let totalShowings = 0;
-  for (const movie of params.movies) {
-    for (const showings of Object.values(movie.showings_by_format || {})) {
-      totalShowings += showings.length;
-    }
-  }
-  return `${params.theaterId}|${params.dateStr}|${params.movies.length}|${totalShowings}|${
-    params.amcFiltersActive ? 1 : 0
-  }`;
+  const movieParts = params.movies
+    .map((movie) => {
+      const formats = Object.entries(movie.showings_by_format || {})
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([fmt, showings]) => {
+          const times = showings.map((s) => s.time).sort().join(',');
+          return `${fmt}:${times}`;
+        })
+        .join(';');
+      return `${movie.title}[${formats}]`;
+    })
+    .sort()
+    .join('||');
+  return `${params.theaterId}|${params.dateStr}|${params.amcFiltersActive ? 1 : 0}|${movieParts}`;
 }
 
 function applyReactSelectValue(select: HTMLSelectElement, nextValue: string): void {

@@ -24,7 +24,7 @@ const MATINEER_TAB_TITLE = 'Matineer';
 const SESSION_OPEN_KEY = 'matineer_overlay_open';
 
 export default defineContentScript({
-  matches: ['*://www.amctheatres.com/*'],
+  matches: ['https://www.amctheatres.com/movie-theatres/*/*/showtimes*'],
   runAt: 'document_start',
 
   main() {
@@ -560,7 +560,7 @@ export default defineContentScript({
     window.addEventListener('hashchange', handleRouteChange);
 
     function startDomObservation() {
-      if (!document.body || domObserver) return;
+      if (!isOverlayOpen || !document.body || domObserver) return;
 
       domObserver = new MutationObserver(() => {
         if (window.location.href !== lastUrl) {

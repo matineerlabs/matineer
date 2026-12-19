@@ -30,6 +30,8 @@ import {
 import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 
 const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
+const ENABLE_DEBUG_PANE =
+  import.meta.env.DEV || import.meta.env.VITE_DEBUG_STATES === "true";
 
 interface ScheduleCountPillProps {
   count: number;
@@ -189,12 +191,11 @@ const AppContent: React.FC = () => {
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
   const [showQuickStart, setShowQuickStart] = useState<boolean>(false);
-  const [debugStates, setDebugStates] =
-    useState<DebugStatesConfig>(DEFAULT_DEBUG_STATES);
+  const [debugStates, setDebugStates] = useState<DebugStatesConfig | null>(() =>
+    ENABLE_DEBUG_PANE ? DEFAULT_DEBUG_STATES : null
+  );
   const [isDebugPaneVisible, setIsDebugPaneVisible] = useState<boolean>(() => {
-    if (!(import.meta.env.DEV || import.meta.env.VITE_DEBUG_STATES === "true")) {
-      return false;
-    }
+    if (!ENABLE_DEBUG_PANE) return false;
     try {
       return window.localStorage.getItem("matineer:debug-pane-visible") !== "false";
     } catch {
@@ -203,9 +204,7 @@ const AppContent: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!(import.meta.env.DEV || import.meta.env.VITE_DEBUG_STATES === "true")) {
-      return;
-    }
+    if (!ENABLE_DEBUG_PANE) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {
         e.preventDefault();
@@ -833,12 +832,9 @@ const AppContent: React.FC = () => {
     [handleToggleSaveSchedule, theaterId, currentTheater?.name, selectedDate]
   );
 
-const ENABLE_DEBUG_PANE =
-  import.meta.env.DEV || import.meta.env.VITE_DEBUG_STATES === "true";
-
 // Derived debug overrides (only active when toggled in DebugStatesPane)
   const effectiveRemoteStatus: RemoteStatusResponse | null = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return remoteStatus;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return remoteStatus;
     if (debugStates.banner === "update_required") {
       return {
         min_version: "2.0.0",
@@ -854,52 +850,52 @@ const ENABLE_DEBUG_PANE =
       } as RemoteStatusResponse;
     }
     return remoteStatus;
-  }, [debugStates.banner, remoteStatus]);
+  }, [debugStates, remoteStatus]);
 
   const showSettingsKeyDot =
-    (ENABLE_DEBUG_PANE && debugStates.settingsKeyInvalidBadge) ||
+    (ENABLE_DEBUG_PANE && Boolean(debugStates?.settingsKeyInvalidBadge)) ||
     (mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()));
 
   const effectiveMoviesIsOverlayMode =
     ENABLE_DEBUG_PANE &&
-    (debugStates.movies === "quick_start" ||
-      debugStates.movies === "no_theater" ||
-      debugStates.movies === "no_date")
+    (debugStates?.movies === "quick_start" ||
+      debugStates?.movies === "no_theater" ||
+      debugStates?.movies === "no_date")
       ? false
-      : ENABLE_DEBUG_PANE && debugStates.amcFiltersActive
+      : ENABLE_DEBUG_PANE && debugStates?.amcFiltersActive
       ? true
       : isOverlayMode;
 
   const effectiveMoviesShowQuickStart =
-    ENABLE_DEBUG_PANE && debugStates.movies === "quick_start" ? true : showQuickStart;
+    ENABLE_DEBUG_PANE && debugStates?.movies === "quick_start" ? true : showQuickStart;
 
   const effectiveMoviesTheaterId =
     ENABLE_DEBUG_PANE &&
-    (debugStates.movies === "quick_start" || debugStates.movies === "no_theater")
+    (debugStates?.movies === "quick_start" || debugStates?.movies === "no_theater")
       ? ""
       : theaterId;
 
   const effectiveMoviesSelectedDate =
     ENABLE_DEBUG_PANE &&
-    (debugStates.movies === "quick_start" || debugStates.movies === "no_date")
+    (debugStates?.movies === "quick_start" || debugStates?.movies === "no_date")
       ? ""
       : selectedDate;
 
   const effectiveMoviesIsLoading =
-    ENABLE_DEBUG_PANE && debugStates.movies === "loading" ? true : isScraping;
+    ENABLE_DEBUG_PANE && debugStates?.movies === "loading" ? true : isScraping;
 
   const effectiveMoviesLoadError = !ENABLE_DEBUG_PANE
     ? loadError
-    : debugStates.movies === "queue_error"
+    : debugStates?.movies === "queue_error"
     ? AMC_QUEUE_ERROR_MESSAGE
-    : debugStates.movies === "network_error"
+    : debugStates?.movies === "network_error"
     ? "Failed to fetch showtimes"
-    : debugStates.movies === "generic_error"
+    : debugStates?.movies === "generic_error"
     ? "Unexpected response from AMC (HTTP 500)"
     : loadError;
 
   const effectiveMovies = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return movies;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return movies;
     if (debugStates.movies === "empty_showtimes") return [];
     if (debugStates.movies === "all_hidden") {
       if (movies.length > 0) {
@@ -918,10 +914,10 @@ const ENABLE_DEBUG_PANE =
       ] as typeof movies;
     }
     return movies;
-  }, [debugStates.movies, movies]);
+  }, [debugStates, movies]);
 
   const effectiveMetadataError = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return metadataError;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return metadataError;
     if (debugStates.metadataError === "invalid_key") {
       return {
         reason: "invalid_key" as const,
@@ -935,10 +931,10 @@ const ENABLE_DEBUG_PANE =
       };
     }
     return metadataError;
-  }, [debugStates.metadataError, metadataError]);
+  }, [debugStates, metadataError]);
 
   const effectiveMetadataProgress = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return metadataProgress;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return metadataProgress;
     if (debugStates.metadataProgress === "running") {
       return {
         isOpen: true,
@@ -957,24 +953,24 @@ const ENABLE_DEBUG_PANE =
       };
     }
     return metadataProgress;
-  }, [debugStates.metadataProgress, metadataProgress]);
+  }, [debugStates, metadataProgress]);
 
   const effectiveAmcFiltersActive =
-    (ENABLE_DEBUG_PANE && debugStates.amcFiltersActive) || overlayState.amcFiltersActive;
+    (ENABLE_DEBUG_PANE && Boolean(debugStates?.amcFiltersActive)) || overlayState.amcFiltersActive;
 
   const effectiveSchedules =
-    !ENABLE_DEBUG_PANE || debugStates.schedules === "normal" ? schedules : [];
+    !ENABLE_DEBUG_PANE || debugStates?.schedules === "normal" ? schedules : [];
 
   const effectiveIsSolving =
-    ENABLE_DEBUG_PANE && debugStates.schedules === "solving" ? true : isSolving;
+    ENABLE_DEBUG_PANE && debugStates?.schedules === "solving" ? true : isSolving;
 
   const effectiveSelectedMoviesCount =
-    ENABLE_DEBUG_PANE && debugStates.schedules === "too_few_movies"
+    ENABLE_DEBUG_PANE && debugStates?.schedules === "too_few_movies"
       ? 1
       : selectedMoviesCount;
 
   const effectiveMustSeeTitles = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return mustSeeTitles;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return mustSeeTitles;
     if (debugStates.schedules === "too_many_must_see") {
       return ["Dune: Part Two", "Oppenheimer", "Interstellar", "Arrival", "Blade Runner 2049"];
     }
@@ -982,10 +978,10 @@ const ENABLE_DEBUG_PANE =
       return ["Dune: Part Two"];
     }
     return mustSeeTitles;
-  }, [debugStates.schedules, mustSeeTitles]);
+  }, [debugStates, mustSeeTitles]);
 
   const effectivePinnedShowing = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE) return pinnedShowing;
+    if (!ENABLE_DEBUG_PANE || !debugStates) return pinnedShowing;
     if (debugStates.schedules === "pinned_conflict") {
       return {
         title: "Dune: Part Two",
@@ -994,7 +990,7 @@ const ENABLE_DEBUG_PANE =
       } as NonNullable<typeof pinnedShowing>;
     }
     return pinnedShowing;
-  }, [debugStates.schedules, pinnedShowing]);
+  }, [debugStates, pinnedShowing]);
 
   return (
     <MarathonConfigProvider value={marathonConfig}>
@@ -1310,7 +1306,7 @@ const ENABLE_DEBUG_PANE =
             }}
           />
 
-          {ENABLE_DEBUG_PANE && isDebugPaneVisible && (
+          {ENABLE_DEBUG_PANE && isDebugPaneVisible && debugStates && (
             <DebugStatesPane
               value={debugStates}
               onChange={setDebugStates}

@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { parseRuntimeStr, getAvailableDates } from '../time';
+import { parseRuntimeStr, getAvailableDates, formatDurationMinutes } from '../time';
+
+describe('formatDurationMinutes', () => {
+  it('formats minutes compactly across hour boundaries', () => {
+    expect(formatDurationMinutes(0)).toBe('0m');
+    expect(formatDurationMinutes(45)).toBe('45m');
+    expect(formatDurationMinutes(60)).toBe('1h');
+    expect(formatDurationMinutes(75)).toBe('1h 15m');
+    expect(formatDurationMinutes(59.6)).toBe('1h');
+    expect(formatDurationMinutes(-10)).toBe('0m');
+  });
+});
 
 describe('parseRuntimeStr', () => {
   it('parses runtime strings', () => {

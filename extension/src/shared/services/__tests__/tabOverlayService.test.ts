@@ -50,4 +50,22 @@ describe('tabOverlayService', () => {
     expect(await getTabOverlayState(404)).toEqual({ open: true });
     expect(await getOpenOverlayTabIds()).toEqual([404]);
   });
+
+  it('serializes concurrent writes without losing updates for other tabs', async () => {
+    await Promise.all([
+      setTabOverlayStateForTab(501, true),
+      setTabOverlayStateForTab(502, true),
+      setTabOverlayStateForTab(503, true),
+    ]);
+
+    expect(await getOpenOverlayTabIds()).toEqual([501, 502, 503]);
+  });
+
+  it('falls back to in-memory storage when chrome.storage.session is unavailable', async () => {
+    (globalThis as any).chrome = { storage: {} };
+    await setTabOverlayStateForTab(777, true);
+    expect(await getTabOverlayState(777)).toEqual({ open: true });
+    await removeTabOverlayState(777);
+    expect(await getTabOverlayState(777)).toEqual({ open: false });
+  });
 });

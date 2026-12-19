@@ -155,8 +155,8 @@ describe('amcOverlayContext', () => {
         amcFiltersActive: true,
       });
 
-      expect(base).toBe('amc-1|2026-12-17|1|2|0');
-      expect(filtered).toBe('amc-1|2026-12-17|1|2|1');
+      expect(base).toBe('amc-1|2026-12-17|0|Movie A[Digital:1:00pm,4:00pm]');
+      expect(filtered).toBe('amc-1|2026-12-17|1|Movie A[Digital:1:00pm,4:00pm]');
       expect(base).not.toBe(filtered);
     });
   });
@@ -266,6 +266,67 @@ describe('amcOverlayContext', () => {
 
       expect(tryFastPathTheaterSelectSwitch(doc, 'amc-lincoln-square-13')).toBe(false);
       expect(tryFastPathTheaterSelectSwitch(doc, 'change-location')).toBe(false);
+    });
+  });
+
+  describe('computeShowtimesFingerprint', () => {
+    it('changes when showtimes, formats, or titles change with equal showing counts', () => {
+      const base = computeShowtimesFingerprint({
+        theaterId: 'amc-1',
+        dateStr: '2026-12-17',
+        amcFiltersActive: false,
+        movies: [
+          {
+            title: 'Dune',
+            runtime_min: 155,
+            runtime_str: '2h35m',
+            showings_by_format: { Digital: [{ time: '7:00pm' }] },
+          },
+        ],
+      });
+      const changedTime = computeShowtimesFingerprint({
+        theaterId: 'amc-1',
+        dateStr: '2026-12-17',
+        amcFiltersActive: false,
+        movies: [
+          {
+            title: 'Dune',
+            runtime_min: 155,
+            runtime_str: '2h35m',
+            showings_by_format: { Digital: [{ time: '7:15pm' }] },
+          },
+        ],
+      });
+      const changedFormat = computeShowtimesFingerprint({
+        theaterId: 'amc-1',
+        dateStr: '2026-12-17',
+        amcFiltersActive: false,
+        movies: [
+          {
+            title: 'Dune',
+            runtime_min: 155,
+            runtime_str: '2h35m',
+            showings_by_format: { IMAX: [{ time: '7:00pm' }] },
+          },
+        ],
+      });
+      const changedTitle = computeShowtimesFingerprint({
+        theaterId: 'amc-1',
+        dateStr: '2026-12-17',
+        amcFiltersActive: false,
+        movies: [
+          {
+            title: 'Arrival',
+            runtime_min: 116,
+            runtime_str: '1h56m',
+            showings_by_format: { Digital: [{ time: '7:00pm' }] },
+          },
+        ],
+      });
+
+      expect(changedTime).not.toBe(base);
+      expect(changedFormat).not.toBe(base);
+      expect(changedTitle).not.toBe(base);
     });
   });
 });

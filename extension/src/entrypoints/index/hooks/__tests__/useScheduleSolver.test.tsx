@@ -220,4 +220,54 @@ describe("useScheduleSolver", () => {
       expect.anything()
     );
   });
+
+  it("extends latestEndMaxMinutes for late-night showings and ignores unparseable times", () => {
+    let latestMax = 0;
+    function TestComponent({ movies }: { movies: Movie[] }) {
+      const res = useScheduleSolver({
+        theaterId: "theater-1",
+        selectedDate: "2026-10-15",
+        movies,
+      });
+      latestMax = res.marathonConfig.latestEndMaxMinutes ?? 0;
+      return null;
+    }
+
+    const withTbd: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 150,
+        showings_by_format: { Digital: [{ time: "TBD" }, { time: "7:00pm" }] },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withTbd} />);
+    });
+    expect(latestMax).toBe(1560);
+
+    const withLateShowing: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 180,
+        showings_by_format: { Digital: [{ time: "11:45pm" }] },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withLateShowing} />);
+    });
+    // 11:45pm (1425) + 25m trailers + 180m runtime = 1630 -> ceil to 30m = 1650 (3:30am +1)
+    expect(latestMax).toBe(1650);
+
+    const withExtremeShowing: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 240,
+        showings_by_format: { Digital: [{ time: "3:00am" }] },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withExtremeShowing} />);
+    });
+    expect(latestMax).toBe(1785);
+  });
 });
