@@ -409,13 +409,21 @@ export function useShowtimes(
   );
 
   const isPendingLoad = !externalEnabled && Boolean(currentKey) && settledKey !== currentKey;
+  const isPendingOverlaySync =
+    externalEnabled &&
+    !externalSync?.isLoading &&
+    !externalSync?.error &&
+    Boolean(externalSync?.showtimes) &&
+    movies.length === 0 &&
+    Boolean(currentKey) &&
+    settledKey !== currentKey;
 
   return {
     movies,
     setMovies,
     showtimesUrl,
     isScraping: externalEnabled
-      ? Boolean(externalSync?.isLoading) || isScraping
+      ? Boolean(externalSync?.isLoading) || isScraping || isPendingOverlaySync
       : isScraping || isPendingLoad,
     scrapeStatus,
     setScrapeStatus,

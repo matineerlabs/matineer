@@ -46,6 +46,8 @@ export default defineContentScript({
     let iframeEl: HTMLIFrameElement | null = null;
     let domObserver: MutationObserver | null = null;
     let headObserver: MutationObserver | null = null;
+    let originalTitle: string | null = null;
+    const originalIconHrefs = new Map<HTMLLinkElement, string>();
 
     function getSessionOverlayFlag(): boolean {
       try {
@@ -143,6 +145,7 @@ export default defineContentScript({
     function applyMatineerTabBranding() {
       if (!isOverlayOpen) return;
       if (document.title !== MATINEER_TAB_TITLE) {
+        originalTitle = document.title;
         document.title = MATINEER_TAB_TITLE;
       }
       const head = document.head;
@@ -153,6 +156,9 @@ export default defineContentScript({
       if (existingIcons.length > 0) {
         for (const link of existingIcons) {
           if (link.href !== matineerIconUrl) {
+            if (!originalIconHrefs.has(link)) {
+              originalIconHrefs.set(link, link.href);
+            }
             link.href = matineerIconUrl;
           }
         }
@@ -195,14 +201,32 @@ export default defineContentScript({
         headObserver = null;
       }
       document.getElementById(MATINEER_FAVICON_ID)?.remove();
+      for (const [link, origHref] of originalIconHrefs) {
+        if (link.isConnected && link.href !== origHref) {
+          link.href = origHref;
+        }
+      }
+      originalIconHrefs.clear();
+      if (originalTitle !== null && document.title === MATINEER_TAB_TITLE) {
+        document.title = originalTitle;
+      }
+      originalTitle = null;
     }
 
-    function openOverlay() {
-      if (isOverlayOpen) return;
+    function openOverlay(options: { applyBranding?: boolean } = {}) {
+      const { applyBranding = true } = options;
+      if (isOverlayOpen) {
+        if (applyBranding) {
+          startTabBrandingGuard();
+        }
+        return;
+      }
       isOverlayOpen = true;
       lockHostScroll();
       installOverlaySuppressStyle();
-      startTabBrandingGuard();
+      if (applyBranding) {
+        startTabBrandingGuard();
+      }
 
       if (!overlayHost) {
         overlayHost = document.createElement('div');
@@ -556,7 +580,7 @@ export default defineContentScript({
     if (isAmcShowtimesPath(window.location.pathname)) {
       if (getSessionOverlayFlag()) {
         installEarlyMask();
-        openOverlay();
+        openOverlay({ applyBranding: false });
       }
 
       chrome.runtime
@@ -564,7 +588,7 @@ export default defineContentScript({
         .then((res: IpcResponse<'GET_TAB_OVERLAY_STATE'> | undefined) => {
           if (res?.open && isAmcShowtimesPath(window.location.pathname)) {
             setSessionOverlayFlag(true);
-            openOverlay();
+            openOverlay({ applyBranding: true });
             if (document.body) {
               startDomObservation();
             } else {

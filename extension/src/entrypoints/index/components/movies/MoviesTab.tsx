@@ -42,8 +42,11 @@ interface MoviesTabProps {
   amcFiltersActive?: boolean;
 }
 
-const MovieCardSkeleton: React.FC = () => (
-  <div className="bg-ts-card border border-ts-border rounded-md p-3.5 space-y-2.5 animate-pulse">
+const MovieCardSkeleton: React.FC<{ delayMs?: number }> = ({ delayMs = 0 }) => (
+  <div
+    className="bg-ts-card border border-ts-border rounded-md p-3.5 space-y-2.5 animate-pulse"
+    style={{ animationDelay: `${delayMs}ms` }}
+  >
     <div className="flex items-start justify-between gap-3 min-h-[50px]">
       {/* Left: Poster + Details */}
       <div className="flex items-start space-x-3 min-w-0 flex-1">
@@ -117,8 +120,8 @@ const MoviesTabSkeleton: React.FC<{
 
       {/* Skeleton Cards */}
       <div className="space-y-2.5">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <MovieCardSkeleton key={i} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <MovieCardSkeleton key={i} delayMs={i * 140} />
         ))}
       </div>
     </div>
@@ -452,7 +455,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
     prevLoadingRef.current = isLoading;
 
