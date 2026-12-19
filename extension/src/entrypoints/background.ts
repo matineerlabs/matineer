@@ -19,6 +19,14 @@ import { solveSchedulesService } from '../shared/services/solverService';
 import { streamMetadataService, cancelMetadataStream } from '../shared/services/metadataService';
 import { getRemoteStatus } from '../shared/config/remoteStatus';
 
+const CONTENT_SCRIPT_ACTIONS = new Set<string>([
+  'SET_TAB_OVERLAY_STATE',
+  'GET_TAB_OVERLAY_STATE',
+  'INGEST_AMC_SHOWTIMES',
+]);
+
+const AMC_ORIGIN = 'https://www.amctheatres.com/';
+
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
   'GET_SHOWTIMES',
@@ -74,6 +82,20 @@ export default defineBackground(() => {
     // Ignore messages that are not actions meant for the background worker (e.g. METADATA_UPDATE)
     if (!message || !message.action || !BACKGROUND_ACTIONS.has(message.action)) {
       return false;
+    }
+
+    // Enforce sender origin boundaries between extension pages and content scripts
+    const extensionBaseUrl =
+      typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('') : '';
+    const senderUrl = sender?.url || '';
+    const isExtensionPage = Boolean(extensionBaseUrl && senderUrl.startsWith(extensionBaseUrl));
+    if (!isExtensionPage) {
+      if (!CONTENT_SCRIPT_ACTIONS.has(message.action)) {
+        return false;
+      }
+      if (message.action === 'INGEST_AMC_SHOWTIMES' && !senderUrl.startsWith(AMC_ORIGIN)) {
+        return false;
+      }
     }
 
     (async () => {

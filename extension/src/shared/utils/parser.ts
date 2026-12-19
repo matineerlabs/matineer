@@ -424,6 +424,9 @@ export class AmcHtmlParser {
       }
 
       let card = link.closest('div[class*="ShowtimesByTheatre-film"], div[class*="ShowtimesByTheatre-film" i], div[class*="Film" i], section, div.movie');
+      if (card && doc instanceof Element && !doc.contains(card)) {
+        card = null;
+      }
       if (!card) {
         let curr: Element | null = link;
         while (curr && curr !== doc && curr.tagName.toLowerCase() !== 'body') {

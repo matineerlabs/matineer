@@ -552,7 +552,7 @@ const AppContent: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl, currentTheater?.name]);
+  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl]);
 
   const navigateOrLoadCachedOverlay = (targetTheaterId: string, targetDateStr: string) => {
     const seq = ++cacheLookupSeqRef.current;

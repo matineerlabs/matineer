@@ -33,6 +33,7 @@ export default defineContentScript({
 
     let isOverlayOpen = false;
     let isAwaitingFastPathSwap = false;
+    let syncSeq = 0;
     let prevHtmlOverflow: string | null = null;
     let lastUrl = window.location.href;
     let lastFingerprint = '';
@@ -293,6 +294,7 @@ export default defineContentScript({
     }
 
     function cleanupOnRouteExit() {
+      syncSeq += 1;
       void setTabOverlayOpen(false);
       closeOverlay();
       clearFastPathTimer();
@@ -364,6 +366,7 @@ export default defineContentScript({
 
       clearFastPathTimer();
       lastFingerprint = fingerprint;
+      const seq = ++syncSeq;
 
       try {
         const response = (await chrome.runtime.sendMessage({
@@ -378,6 +381,8 @@ export default defineContentScript({
           },
         })) as IpcResponse<'INGEST_AMC_SHOWTIMES'> & { error?: string };
 
+        if (!isOverlayOpen || seq !== syncSeq) return;
+
         if (response?.error) {
           throw new Error(response.error);
         }
@@ -390,6 +395,7 @@ export default defineContentScript({
         };
         postStateToIframe();
       } catch (err: any) {
+        if (!isOverlayOpen || seq !== syncSeq) return;
         lastState = {
           ...ctx,
           isLoading: false,
@@ -428,6 +434,7 @@ export default defineContentScript({
 
       if (!isOverlayOpen) return;
 
+      syncSeq += 1;
       lastFingerprint = '';
       const ctx = extractAmcPageContext(document, window.location);
       lastState = {
@@ -600,9 +607,8 @@ export default defineContentScript({
           }
         })
         .catch(() => {
-          if (!getSessionOverlayFlag()) {
-            removeEarlyMask();
-          }
+          setSessionOverlayFlag(false);
+          closeOverlay();
         });
     }
   },

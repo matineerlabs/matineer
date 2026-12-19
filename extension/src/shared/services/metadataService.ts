@@ -246,6 +246,8 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
       } else {
         updatedMeta = {
           title: m.title,
+          year: existing?.year ?? m.year,
+          released: existing?.released ?? m.released ?? null,
           rt_score: existing?.rt_score ?? m.rt_score ?? null,
           audience_score: existing?.audience_score ?? m.audience_score ?? null,
           imdb_rating: existing?.imdb_rating ?? m.imdb_rating ?? null,
@@ -254,6 +256,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           genre: existing?.genre ?? m.genre ?? null,
           plot: existing?.plot ?? m.plot ?? null,
           poster_url: existing?.poster_url ?? m.poster_url ?? null,
+          backdrop_url: existing?.backdrop_url ?? m.backdrop_url ?? null,
           rt_fetch_attempted: existing?.rt_fetch_attempted ?? false,
           rt_lookup_done: existing?.rt_lookup_done ?? false,
           imdb_fetch_attempted: existing?.imdb_fetch_attempted ?? false,

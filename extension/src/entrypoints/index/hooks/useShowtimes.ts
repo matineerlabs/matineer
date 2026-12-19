@@ -356,6 +356,12 @@ export function useShowtimes(
     }
 
     if (externalSync.showtimes) {
+      if (
+        (selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
+        (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
+      ) {
+        return;
+      }
       const sanitizedMovies = sanitizeMovies(externalSync.showtimes.movies || []);
       setMovies(sanitizedMovies);
       setShowtimesUrl(externalSync.showtimes.showtimes_url || "");

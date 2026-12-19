@@ -122,7 +122,7 @@ export function useScheduleSolver({
       if (!byFormat) continue;
       for (const showings of Object.values(byFormat)) {
         for (const showing of showings) {
-          if (!showing?.time) continue;
+          if (!showing?.time || !/\d{1,2}:\d{2}/.test(showing.time)) continue;
           const endMin = parseMarathonDayMinutes(showing.time) + trailerMin + runtime;
           if (endMin > maxEnd) {
             maxEnd = endMin;
