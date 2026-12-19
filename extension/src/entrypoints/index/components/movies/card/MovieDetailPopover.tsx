@@ -41,6 +41,20 @@ function formatReleaseDate(released?: string | null, year?: string | null): stri
   return null;
 }
 
+export function hasMoviePopoverDetails(movie: Pick<Movie, "genre" | "plot" | "released" | "year" | "backdrop_url">): boolean {
+  const hasGenres = Boolean(
+    movie.genre &&
+      movie.genre
+        .split(/[,/•]/)
+        .map((g) => g.trim())
+        .filter(Boolean).length > 0
+  );
+  const hasPlot = Boolean(movie.plot?.trim());
+  const hasRelease = Boolean(formatReleaseDate(movie.released, movie.year));
+  const hasBackdrop = Boolean(movie.backdrop_url?.trim());
+  return hasGenres || hasPlot || hasRelease || hasBackdrop;
+}
+
 export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
   movie,
   placement = "bottom",

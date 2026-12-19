@@ -8,24 +8,23 @@ export interface MoviePosterProps {
 
 export const MoviePoster: React.FC<MoviePosterProps> = ({ posterUrl, title }) => {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const activeUrlRef = useRef(posterUrl);
+  const loadSeqRef = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
 
   useEffect(() => {
-    activeUrlRef.current = posterUrl;
+    loadSeqRef.current += 1;
     setErrored(false);
+    setLoaded(false);
     const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth > 0) {
+    if (posterUrl && img && img.complete && img.naturalWidth > 0 && img.currentSrc === posterUrl) {
       setLoaded(true);
-    } else {
-      setLoaded(false);
     }
   }, [posterUrl]);
 
   const handleLoad = () => {
     const img = imgRef.current;
-    const currentUrl = posterUrl;
+    const seq = ++loadSeqRef.current;
     if (!img || typeof img.decode !== "function") {
       setLoaded(true);
       return;
@@ -34,7 +33,7 @@ export const MoviePoster: React.FC<MoviePosterProps> = ({ posterUrl, title }) =>
       .decode()
       .catch(() => {})
       .finally(() => {
-        if (activeUrlRef.current === currentUrl) {
+        if (loadSeqRef.current === seq) {
           setLoaded(true);
         }
       });

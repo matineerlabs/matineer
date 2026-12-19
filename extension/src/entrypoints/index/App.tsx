@@ -455,6 +455,7 @@ const AppContent: React.FC = () => {
 
   const prevOverlayTheaterIdRef = useRef<string>("");
   const prevOverlayDateRef = useRef<string>("");
+  const lastRolloverTargetRef = useRef<string>("");
 
   // Overlay mode: listen for MATINEER_SYNC_STATE from content script & notify readiness
   useEffect(() => {
@@ -518,7 +519,7 @@ const AppContent: React.FC = () => {
     window.addEventListener("message", handleMessage);
     postToHost({ type: "MATINEER_IFRAME_READY" });
     return () => window.removeEventListener("message", handleMessage);
-  }, [isOverlayMode, handleUnpinShowing, setSchedules]);
+  }, [isOverlayMode, handleUnpinShowing]);
 
   // Launcher mode: serve 1h cached showtimes immediately if available; otherwise enable tab overlay and redirect to AMC
   useEffect(() => {
@@ -638,8 +639,11 @@ const AppContent: React.FC = () => {
       handleUnpinShowing();
       setSchedules([]);
       if (isOverlayMode) {
+        const rolloverKey = `${theaterId}|${todayStr}`;
+        if (lastRolloverTargetRef.current === rolloverKey) return;
         const url = buildAmcShowtimesUrl(theaterId, todayStr);
         if (url) {
+          lastRolloverTargetRef.current = rolloverKey;
           postToHost({
             type: "MATINEER_NAVIGATE_AMC",
             payload: { theaterId, dateStr: todayStr, url },

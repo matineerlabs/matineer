@@ -213,6 +213,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   const transitionTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restoredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inactiveScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [renderedProgress, setRenderedProgress] = useState(metadataProgress);
 
   useEffect(() => {
@@ -252,6 +253,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       timers.clear();
       if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
       if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current);
+      if (inactiveScrollTimerRef.current) clearTimeout(inactiveScrollTimerRef.current);
     };
   }, []);
 
@@ -772,7 +774,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               <p className="text-xs text-ts-muted leading-relaxed text-pretty">
                 {awaitingQueueReturn
                   ? "Complete the queue on AMC, then switch back to this tab. Your showtimes will refresh automatically."
-                  : "Open the AMC page in a new tab to clear the queue. Once you return, Matineer will refresh your showtimes automatically."}
+                  : showtimesUrl
+                  ? "Open the AMC page in a new tab to clear the queue. Once you return, Matineer will refresh your showtimes automatically."
+                  : "Open AMC Theatres in a new tab to clear the queue, then click refresh once you're through."}
               </p>
               <p className="text-[11px] text-ts-outline pt-0.5 text-pretty">
                 AMC turns on a brief waiting room when ticket demand is high or after a session reset.
@@ -1070,7 +1074,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             </button>
           )}
 
-          {movies.length > 0 && (
+          {activeMovies.length > 0 && (
               <>
                 <button
                     onClick={onIncludeAll}
@@ -1201,7 +1205,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                               : { title: m.title, key }
                           )
                         }
-                        onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                        onCloseScreeningDropdown={() =>
+                          setActiveScreeningDropdown((prev) =>
+                            prev?.title === m.title ? null : prev
+                          )
+                        }
                       />
                     </div>
                   </div>
@@ -1234,8 +1242,13 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               onClick={() => {
                 const willExpand = !inactiveExpanded;
                 setInactiveExpanded(willExpand);
+                if (inactiveScrollTimerRef.current) {
+                  clearTimeout(inactiveScrollTimerRef.current);
+                  inactiveScrollTimerRef.current = null;
+                }
                 if (willExpand) {
-                  setTimeout(() => {
+                  inactiveScrollTimerRef.current = setTimeout(() => {
+                    inactiveScrollTimerRef.current = null;
                     inactiveBarRef.current?.scrollIntoView({
                       behavior: "smooth",
                       block: "start",
@@ -1336,7 +1349,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                                         : { title: m.title, key }
                                     )
                                   }
-                                    onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                                    onCloseScreeningDropdown={() =>
+                          setActiveScreeningDropdown((prev) =>
+                            prev?.title === m.title ? null : prev
+                          )
+                        }
                                   />
                                 </div>
                               </div>
@@ -1408,7 +1425,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                                         : { title: m.title, key }
                                     )
                                   }
-                                    onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                                    onCloseScreeningDropdown={() =>
+                          setActiveScreeningDropdown((prev) =>
+                            prev?.title === m.title ? null : prev
+                          )
+                        }
                                   />
                                 </div>
                               </div>

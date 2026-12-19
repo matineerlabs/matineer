@@ -78,4 +78,45 @@ describe("App overlay mode", () => {
       "https://www.amctheatres.com"
     );
   });
+
+  it("ignores MATINEER_SYNC_STATE messages from untrusted origins", async () => {
+    Object.defineProperty(window, "location", {
+      value: new URL("chrome-extension://test-id/index.html?mode=overlay"),
+      writable: true,
+    });
+
+    const mockParent = { postMessage: vi.fn() };
+    Object.defineProperty(window, "parent", {
+      value: mockParent,
+      configurable: true,
+    });
+
+    await act(async () => {
+      root!.render(<App />);
+    });
+
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "https://evil.example.com",
+          source: mockParent as any,
+          data: {
+            type: "MATINEER_SYNC_STATE",
+            payload: {
+              theaterId: "amc-westminster-promenade-24",
+              theaterName: "Spoofed Theater",
+              dateStr: "2026-12-20",
+              showtimesUrl: "https://evil.example.com",
+              amcFiltersActive: false,
+              isLoading: false,
+              error: null,
+              showtimes: null,
+            },
+          },
+        })
+      );
+    });
+
+    expect(container?.textContent).not.toContain("Spoofed Theater");
+  });
 });

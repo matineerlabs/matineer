@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronDown, Pin, Ticket } from "lucide-react";
 import { Movie, PinnedShowing, ShowingItem } from "../../../types/api";
 import { formatComparator } from "./FormatChipList";
+import { isPremiumFormat } from "../../../../../shared/types/formats";
 
 export interface ShowtimesAccordionProps {
   movie: Movie;
@@ -85,7 +86,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
             !rawFmtName || rawFmtName.toLowerCase() === "undefined"
               ? "Digital"
               : rawFmtName;
-          const isPrem = /dolby|imax|prime|4dx|screenx|\bxl\b/i.test(fmtName);
+          const isPrem = isPremiumFormat(fmtName);
           const hasOpenDropdownInRow = showList.some(
             (s) => `${fmtName}-${s.time}` === screeningDropdownKey
           );

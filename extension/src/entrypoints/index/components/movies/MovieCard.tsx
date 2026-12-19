@@ -20,6 +20,7 @@ import {
   ShowtimesAccordion,
   PinnedBadge,
 } from "./card/index";
+import { hasMoviePopoverDetails } from "./card/MovieDetailPopover";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useOptionalSettings } from "../../context/SettingsContext";
 
@@ -65,7 +66,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   const [internalScreeningDropdownKey, setInternalScreeningDropdownKey] = useState<string | null>(null);
 
   // Detail Popover state & handlers
-  const hasRichDetails = Boolean(movie.plot || movie.genre);
+  const hasRichDetails = hasMoviePopoverDetails(movie);
   const [isDetailHovered, setIsDetailHovered] = useState(false);
   const [renderDetailPopover, setRenderDetailPopover] = useState(false);
   const [detailPlacement, setDetailPlacement] = useState<"bottom" | "top">("bottom");
