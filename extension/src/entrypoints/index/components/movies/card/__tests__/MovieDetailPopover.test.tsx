@@ -46,47 +46,33 @@ describe("MovieDetailPopover", () => {
     root = null;
   });
 
-  it("renders movie title, specs, and normalized MPAA rating", () => {
+  it("renders genres and synopsis without redundant row metadata", () => {
     const movie = createMockMovie();
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
-    expect(container?.textContent).toContain("Dune: Part Two");
-    expect(container?.textContent).toContain("2h 46m");
-    expect(container?.textContent).toContain("PG-13");
+    expect(container?.textContent).toContain("Action");
+    expect(container?.textContent).toContain("Adventure");
+    expect(container?.textContent).toContain("Sci-Fi");
+    expect(container?.textContent).toContain(
+      "Paul Atreides unites with Chani and the Fremen while seeking revenge."
+    );
+    expect(container?.textContent).not.toContain("Dune: Part Two");
+    expect(container?.textContent).not.toContain("2h 46m");
+    expect(container?.textContent).not.toContain("PG-13");
+    expect(container?.textContent).not.toContain("92%");
+    expect(container?.textContent).not.toContain("Fan Faves");
+    expect(container?.textContent).not.toContain("Dolby Cinema at AMC");
   });
 
-  it("renders genres and overview synopsis", () => {
-    const movie = createMockMovie();
+  it("returns null when neither genre nor plot is available", () => {
+    const movie = createMockMovie({ genre: null, plot: null });
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
-    expect(container?.textContent).toContain("Action • Adventure • Sci-Fi");
-    expect(container?.textContent).toContain("Paul Atreides unites with Chani and the Fremen while seeking revenge.");
-  });
-
-  it("renders Rotten Tomatoes and IMDb ratings", () => {
-    const movie = createMockMovie();
-    act(() => {
-      root?.render(<MovieDetailPopover movie={movie} />);
-    });
-
-    expect(container?.textContent).toContain("92%");
-    expect(container?.textContent).toContain("95%");
-    expect(container?.textContent).toContain("8.5");
-  });
-
-  it("renders promotional programs and formats", () => {
-    const movie = createMockMovie();
-    act(() => {
-      root?.render(<MovieDetailPopover movie={movie} />);
-    });
-
-    expect(container?.textContent).toContain("★ Fan Faves");
-    expect(container?.textContent).toContain("Dolby Cinema at AMC");
-    expect(container?.textContent).toContain("IMAX with Laser at AMC");
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it("handles mouse events for popover dwell time", () => {

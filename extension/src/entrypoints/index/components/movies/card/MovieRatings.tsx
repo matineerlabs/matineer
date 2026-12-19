@@ -18,13 +18,8 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
   title,
   animate = false,
 }) => {
-  const [shouldAnimate, setShouldAnimate] = React.useState(animate);
-
-  React.useEffect(() => {
-    if (animate) {
-      setShouldAnimate(true);
-    }
-  }, [animate]);
+  const [hasAnimated, setHasAnimated] = React.useState(false);
+  const shouldAnimate = animate && !hasAnimated;
   if (!rtScore && !audienceScore && !imdbRating) {
     return null;
   }
@@ -68,7 +63,7 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
       className={`bg-ts-low border border-ts-border rounded-sm px-2 py-0.5 inline-flex items-center space-x-2 font-mono text-[10px] tabular-nums whitespace-nowrap flex-shrink-0 ${
         shouldAnimate ? "animate-ratings-pop" : ""
       }`}
-      onAnimationEnd={() => setShouldAnimate(false)}
+      onAnimationEnd={() => setHasAnimated(true)}
       title={tooltipText}
     >
       {/* Rotten Tomatoes Section */}

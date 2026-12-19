@@ -73,7 +73,40 @@ export const FormatChipList: React.FC<FormatChipListProps> = ({
                 : "bg-ts-low text-ts-muted hover:text-ts-text border-ts-border hover:bg-ts-high"
             }`}
           >
-            <span>{isAllowed ? "✓" : "✗"}</span>
+            {isAllowed ? (
+              <svg
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                className={`w-2.5 h-2.5 flex-shrink-0 ${
+                  allSoldOut ? "text-ts-outline" : "text-white"
+                }`}
+              >
+                <path
+                  d="M1.5 6.2L4.6 9.3L10.5 2.7"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                className={`w-2.5 h-2.5 flex-shrink-0 ${
+                  allSoldOut ? "text-ts-outline" : "text-white/40"
+                }`}
+              >
+                <path
+                  d="M2 6H10"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="square"
+                />
+              </svg>
+            )}
             <span className={allSoldOut ? "line-through" : ""}>{displayName}</span>
           </button>
         );

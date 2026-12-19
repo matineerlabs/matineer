@@ -117,25 +117,21 @@
   animation: badgeFadeOut 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Ratings Badge Pop & Slide Entrance from Left to Right */
+/* Ratings Badge Slide & Fade Entrance from Left */
 @keyframes ratingsPopIn {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(0.72) translateX(-10px);
+    transform: translateX(-6px);
   }
-  65% {
+  to {
     opacity: 1;
-    transform: scale(1.04) translateX(1px);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateX(0);
+    transform: translateX(0);
   }
 }
 
 .animate-ratings-pop {
   transform-origin: left center;
-  animation: ratingsPopIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ratingsPopIn 0.42s cubic-bezier(0.25, 0.1, 0.25, 1) both;
 }
 
 /* Toast Fade-in */
