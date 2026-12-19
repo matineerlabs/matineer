@@ -260,6 +260,31 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(container?.textContent).toContain("Loading showtimes & formats...");
   });
 
+  it("shows loadError in overlay mode even when theater/date are empty", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            loadError={AMC_QUEUE_ERROR_MESSAGE}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC waiting room active");
+    expect(container?.textContent).toContain("Open AMC Theatres in a new tab");
+    expect(container?.textContent).not.toContain("Loading showtimes & formats...");
+  });
+
   it("shows AMC page filters notice when isOverlayMode and amcFiltersActive are true", async () => {
     await act(async () => {
       root!.render(

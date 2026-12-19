@@ -67,6 +67,20 @@ export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
   return (
     <div className="relative" ref={dropdownRef}>
       <div
+        role="button"
+        tabIndex={isScraping ? -1 : 0}
+        aria-disabled={isScraping || undefined}
+        onKeyDown={(e) => {
+          if (isScraping) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            if (favoriteTheaters.length > 0) {
+              setIsDropdownOpen((prev) => !prev);
+            } else {
+              handleOpenTheaterModal();
+            }
+          }
+        }}
         onClick={() => {
           if (isScraping) return;
           if (favoriteTheaters.length > 0) {

@@ -1,7 +1,8 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
+import { normalizeFormatName } from "../../../../shared/types/formats";
 import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import { formatDurationMinutes } from "../../../../shared/utils/time";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Bookmark, Clock, Film, Sparkles, Trash2 } from "lucide-react";
 import { Schedule } from "../../types/api";
 import { TimelineBar, getTimelineItemKey } from "./TimelineBar";
@@ -28,6 +29,10 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   const [openBookingDropdownIdx, setOpenBookingDropdownIdx] = useState<number | null>(null);
   const [hoveredItemKey, setHoveredItemKey] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState<boolean>(false);
+  const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
+  const removeRef = useRef<HTMLDivElement>(null);
+
+  useClickOutside(removeRef, () => setConfirmingRemove(false), confirmingRemove);
 
   useClickOutside({
     onClose: () => setOpenBookingDropdownIdx(null),
@@ -131,7 +136,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               )}
 
               {onRemove && (
-                <div className="relative">
+                <div className="relative" ref={removeRef}>
                   <button
                     type="button"
                     onClick={() => setConfirmingRemove((prev) => !prev)}
@@ -196,7 +201,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
             if (item.item_type === TimelineItemType.MOVIE && item.showing) {
               const s = item.showing;
-              const fmtName = !s.format_name || s.format_name.toLowerCase() === "undefined" ? "Digital" : s.format_name;
+              const fmtName = normalizeFormatName(s.format_name);
               const isPrem = s.is_premium || isPremiumFormat(fmtName);
 
               const cardBorderClass = isPrem
@@ -243,8 +248,15 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
                       {/* Poster thumbnail */}
                       <div className="w-8 h-8 rounded-full overflow-hidden bg-ts-dim border border-ts-border flex-shrink-0 flex items-center justify-center">
-                        {s.poster_url ? (
-                          <img src={s.poster_url} alt={s.title} className="w-full h-full object-cover" />
+                        {s.poster_url && !failedPosters[s.poster_url] ? (
+                          <img
+                            src={s.poster_url}
+                            alt={s.title}
+                            onError={() =>
+                              setFailedPosters((prev) => ({ ...prev, [s.poster_url!]: true }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <Film className="w-4 h-4 text-ts-outline" />
                         )}

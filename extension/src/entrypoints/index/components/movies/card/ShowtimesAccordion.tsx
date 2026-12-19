@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronDown, Pin, Ticket } from "lucide-react";
 import { Movie, PinnedShowing, ShowingItem } from "../../../types/api";
 import { formatComparator } from "./FormatChipList";
-import { isPremiumFormat } from "../../../../../shared/types/formats";
+import { isPremiumFormat, normalizeFormatName } from "../../../../../shared/types/formats";
 
 export interface ShowtimesAccordionProps {
   movie: Movie;
@@ -113,25 +113,16 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               <div className="flex-1 grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-2">
                 {showList.map((s, idx) => {
                   const showingKey = `${fmtName}-${s.time}-${idx}`;
-                  const fmtNameNorm =
-                    !fmtName || fmtName.toLowerCase() === "undefined"
-                      ? "digital"
-                      : fmtName.trim().toLowerCase();
+                  const fmtNameNorm = normalizeFormatName(fmtName).toLowerCase();
                   const isFormatAllowed = allowedFormats.some(
-                    (f) =>
-                      (!f || f.toLowerCase() === "undefined"
-                        ? "digital"
-                        : f.trim().toLowerCase()) === fmtNameNorm
+                    (f) => normalizeFormatName(f).toLowerCase() === fmtNameNorm
                   );
                   const isThisPinned =
                     isFormatAllowed &&
                     pinnedShowing != null &&
                     pinnedShowing.title.trim().toLowerCase() ===
                       movie.title.trim().toLowerCase() &&
-                    (!pinnedShowing.format_name ||
-                    pinnedShowing.format_name.toLowerCase() === "undefined"
-                      ? "digital"
-                      : pinnedShowing.format_name.trim().toLowerCase()) === fmtNameNorm &&
+                    normalizeFormatName(pinnedShowing.format_name).toLowerCase() === fmtNameNorm &&
                     pinnedShowing.time.trim().toLowerCase() === s.time.trim().toLowerCase();
 
                   const urls =

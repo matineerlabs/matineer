@@ -1,6 +1,7 @@
 import React from "react";
 import { Pin } from "lucide-react";
 import { Movie, PinnedShowing } from "../../../types/api";
+import { normalizeFormatName } from "../../../../../shared/types/formats";
 
 export interface PinnedBadgeProps {
   movie: Movie;
@@ -20,18 +21,11 @@ export const PinnedBadge: React.FC<PinnedBadgeProps> = ({
     return null;
   }
 
-  const pinnedFmtNorm =
-    !pinnedShowing.format_name ||
-    pinnedShowing.format_name.toLowerCase() === "undefined"
-      ? "digital"
-      : pinnedShowing.format_name.trim().toLowerCase();
+  const pinnedFmtNorm = normalizeFormatName(pinnedShowing.format_name).toLowerCase();
 
   const allowedFormats = movie.allowed_formats || [];
   const isPinFormatAllowed = allowedFormats.some(
-    (f) =>
-      (!f || f.toLowerCase() === "undefined"
-        ? "digital"
-        : f.trim().toLowerCase()) === pinnedFmtNorm
+    (f) => normalizeFormatName(f).toLowerCase() === pinnedFmtNorm
   );
 
   if (!isPinFormatAllowed) {

@@ -98,6 +98,25 @@ describe("MovieDetailPopover", () => {
     expect(img?.getAttribute("src")).toBe("https://image.tmdb.org/t/p/w780/dune2-backdrop.jpg");
   });
 
+  it("hides backdrop image after onError fires", () => {
+    const movie = createMockMovie({
+      backdrop_url: "https://image.tmdb.org/t/p/w780/broken.jpg",
+    });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
+
+    act(() => {
+      img!.dispatchEvent(new Event("error"));
+    });
+
+    expect(container?.querySelector("img")).toBeNull();
+  });
+
   it("falls back to year when exact release date is missing", () => {
     const movie = createMockMovie({ released: null, year: "1975" });
 

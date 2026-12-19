@@ -22,6 +22,33 @@ interface EmptyScheduleNoticeProps {
   pinnedShowing?: PinnedShowing | null;
 }
 
+const NoticeState: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}> = ({ icon, title, wide = false, children }) => (
+  <div className="flex items-center justify-center py-20 px-6">
+    <div
+      role="status"
+      aria-live="polite"
+      className={`${wide ? "max-w-lg" : "max-w-md"} w-full flex flex-col items-center text-center gap-3`}
+    >
+      <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+        {icon}
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+          {title}
+        </h3>
+        <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+          {children}
+        </p>
+      </div>
+    </div>
+  </div>
+);
+
 const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   numMovies,
   selectedMoviesCount,
@@ -32,31 +59,15 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   if (selectedMoviesCount !== undefined && selectedMoviesCount < numMovies) {
     const deficit = numMovies - selectedMoviesCount;
     return (
-      <div className="flex items-center justify-center py-20 px-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="max-w-md w-full flex flex-col items-center text-center gap-3"
-        >
-          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-            <Film className="w-5 h-5" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-              Select at least {numMovies} movies
-            </h3>
-            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-              Your marathon is set to{" "}
-              <strong className="text-ts-text font-medium">{numMovies}</strong> movies, and you have{" "}
-              {selectedMoviesCount} included so far. Go to{" "}
-              <strong className="text-ts-text font-medium">Available Movies</strong> and mark {deficit} more as{" "}
-              <strong className="text-ts-text font-medium">Included</strong> or{" "}
-              <strong className="text-ts-text font-medium">Must-See</strong>
-              {numMovies > 2 ? ", or lower Target Movie Count in the sidebar." : "."}
-            </p>
-          </div>
-        </div>
-      </div>
+      <NoticeState icon={<Film className="w-5 h-5" />} title={`Select at least ${numMovies} movies`}>
+        Your marathon is set to{" "}
+        <strong className="text-ts-text font-medium">{numMovies}</strong> movies, and you have{" "}
+        {selectedMoviesCount} included so far. Go to{" "}
+        <strong className="text-ts-text font-medium">Available Movies</strong> and mark {deficit} more as{" "}
+        <strong className="text-ts-text font-medium">Included</strong> or{" "}
+        <strong className="text-ts-text font-medium">Must-See</strong>
+        {numMovies > 2 ? ", or lower Target Movie Count in the sidebar." : "."}
+      </NoticeState>
     );
   }
 
@@ -64,118 +75,54 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   if (mustSeeTitles.length > numMovies) {
     const excess = mustSeeTitles.length - numMovies;
     return (
-      <div className="flex items-center justify-center py-20 px-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
-        >
-          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-              Too many Must-See movies selected
-            </h3>
-            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-              Your marathon is set to{" "}
-              <strong className="text-ts-text font-medium">{numMovies}</strong> movies, so you can select up to{" "}
-              {numMovies} Must-See movies. You currently have {mustSeeTitles.length} (
-              <strong className="text-ts-text font-medium">{mustSeeTitles.join(", ")}</strong>). Unmark {excess} in{" "}
-              <strong className="text-ts-text font-medium">Available Movies</strong>
-              {numMovies < 4 ? ", or raise your marathon size in the sidebar." : "."}
-            </p>
-          </div>
-        </div>
-      </div>
+      <NoticeState icon={<AlertTriangle className="w-5 h-5" />} title="Too many Must-See movies selected" wide>
+        Your marathon is set to{" "}
+        <strong className="text-ts-text font-medium">{numMovies}</strong> movies, so you can select up to{" "}
+        {numMovies} Must-See movies. You currently have {mustSeeTitles.length} (
+        <strong className="text-ts-text font-medium">{mustSeeTitles.join(", ")}</strong>). Unmark {excess} in{" "}
+        <strong className="text-ts-text font-medium">Available Movies</strong>
+        {numMovies < 4 ? ", or raise your marathon size in the sidebar." : "."}
+      </NoticeState>
     );
   }
 
   // 3. Pinned screening conflict
   if (pinnedShowing) {
     return (
-      <div className="flex items-center justify-center py-20 px-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
-        >
-          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-            <Pin className="w-5 h-5" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-              No schedules fit your pinned showtime
-            </h3>
-            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-              We couldn&apos;t build a lineup around{" "}
-              <strong className="text-ts-gold font-medium">
-                {pinnedShowing.title} at {pinnedShowing.time} ({pinnedShowing.format_name})
-              </strong>
-              . Try adjusting{" "}
-              <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
-              adjusting your breaks, or including more movies (or unpinning this showtime) in{" "}
-              <strong className="text-ts-text font-medium">Available Movies</strong>.
-            </p>
-          </div>
-        </div>
-      </div>
+      <NoticeState icon={<Pin className="w-5 h-5" />} title="No schedules fit your pinned showtime" wide>
+        We couldn&apos;t build a lineup around{" "}
+        <strong className="text-ts-gold font-medium">
+          {pinnedShowing.title} at {pinnedShowing.time} ({pinnedShowing.format_name})
+        </strong>
+        . Try adjusting{" "}
+        <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
+        adjusting your breaks, or including more movies (or unpinning this showtime) in{" "}
+        <strong className="text-ts-text font-medium">Available Movies</strong>.
+      </NoticeState>
     );
   }
 
   // 4. Must-See chain connection conflict
   if (mustSeeTitles.length > 0) {
     return (
-      <div className="flex items-center justify-center py-20 px-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="max-w-lg w-full flex flex-col items-center text-center gap-3"
-        >
-          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-              No schedules fit your Must-See selections
-            </h3>
-            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-              We couldn&apos;t find a lineup that includes{" "}
-              <strong className="text-ts-gold font-medium">{mustSeeTitles.join(", ")}</strong>. Try adjusting{" "}
-              <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
-              adding or removing a break, or including more movies and formats in{" "}
-              <strong className="text-ts-text font-medium">Available Movies</strong>.
-            </p>
-          </div>
-        </div>
-      </div>
+      <NoticeState icon={<AlertTriangle className="w-5 h-5" />} title="No schedules fit your Must-See selections" wide>
+        We couldn&apos;t find a lineup that includes{" "}
+        <strong className="text-ts-gold font-medium">{mustSeeTitles.join(", ")}</strong>. Try adjusting{" "}
+        <strong className="text-ts-text font-medium">Time Between Movies</strong>, widening your time window,
+        adding or removing a break, or including more movies and formats in{" "}
+        <strong className="text-ts-text font-medium">Available Movies</strong>.
+      </NoticeState>
     );
   }
 
   // 5. General fallback
   return (
-    <div className="flex items-center justify-center py-20 px-6">
-      <div
-        role="status"
-        aria-live="polite"
-        className="max-w-md w-full flex flex-col items-center text-center gap-3"
-      >
-        <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
-          <Info className="w-5 h-5" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-            No matching schedules found
-          </h3>
-          <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-            Try widening your start and end times, adjusting{" "}
-            <strong className="text-ts-text font-medium">Time Between Movies</strong>, adding or removing a break, or
-            including more movies in{" "}
-            <strong className="text-ts-text font-medium">Available Movies</strong>.
-          </p>
-        </div>
-      </div>
-    </div>
+    <NoticeState icon={<Info className="w-5 h-5" />} title="No matching schedules found">
+      Try widening your start and end times, adjusting{" "}
+      <strong className="text-ts-text font-medium">Time Between Movies</strong>, adding or removing a break, or
+      including more movies in{" "}
+      <strong className="text-ts-text font-medium">Available Movies</strong>.
+    </NoticeState>
   );
 };
 

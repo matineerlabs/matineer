@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Ban,
   ChevronDown,
-  ChevronUp,
   Clock,
   Eye,
   MoreVertical,
@@ -154,7 +153,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     onClose: () => setInternalScreeningDropdownKey(null),
     enabled: controlledScreeningDropdownKey === undefined && Boolean(internalScreeningDropdownKey),
     ignoreSelector: internalScreeningDropdownKey
-      ? `[data-screening-menu="${internalScreeningDropdownKey}"]`
+      ? `[data-screening-menu="${internalScreeningDropdownKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`
       : undefined,
   });
 
