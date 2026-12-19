@@ -187,6 +187,13 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     const isVisible = !!listEl && listEl.offsetParent !== null;
 
     if (incomingSig === displayed.sig) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+        activeAnimRef.current?.cancel();
+        activeAnimRef.current = null;
+        pendingEnterRef.current = false;
+      }
       // Same movie lineup (e.g. wait/break tweak): update silently without swapping
       if (safeSchedules !== displayed.schedules) {
         setDisplayed({ schedules: safeSchedules, sig: incomingSig });

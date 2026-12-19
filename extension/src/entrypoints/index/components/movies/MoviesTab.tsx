@@ -37,7 +37,6 @@ interface MoviesTabProps {
   onExcludeAll: () => void;
   onRefreshShowtimes?: () => void;
   showQuickStart?: boolean;
-  onDismissQuickStart?: () => void;
   isOverlayMode?: boolean;
   amcFiltersActive?: boolean;
 }
@@ -155,7 +154,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   onExcludeAll,
   onRefreshShowtimes,
   showQuickStart = false,
-  onDismissQuickStart,
   isOverlayMode = false,
   amcFiltersActive = false,
 }) => {
@@ -465,18 +463,26 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     const isVisible = !!listEl && listEl.offsetParent !== null;
 
     if (contextKey === displayedMoviesState.key) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+        activeAnimRef.current?.cancel();
+        activeAnimRef.current = null;
+        pendingEnterRef.current = false;
+      }
       if (movies !== displayedMoviesState.movies) {
         setDisplayedMoviesState({ movies, key: contextKey });
       }
       if (justFinishedLoading && isVisible && movies.length > 0 && typeof listEl?.animate === "function") {
-        activeAnimRef.current?.cancel();
-        activeAnimRef.current = listEl.animate(
+        const anim = listEl.animate(
           [
             { opacity: 0, transform: "translateY(5px)" },
             { opacity: 1, transform: "translateY(0)" },
           ],
           { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
         );
+        anim?.finished?.catch(() => {});
+        activeAnimRef.current = anim;
       }
       return;
     }

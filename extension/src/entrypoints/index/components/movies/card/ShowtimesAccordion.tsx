@@ -113,16 +113,16 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               <div className="flex-1 grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-2">
                 {showList.map((s, idx) => {
                   const showingKey = `${fmtName}-${s.time}-${idx}`;
-                  const fmtNameNorm = normalizeFormatName(fmtName).toLowerCase();
+                  const fmtNameNorm = normalizeFormatName(fmtName);
                   const isFormatAllowed = allowedFormats.some(
-                    (f) => normalizeFormatName(f).toLowerCase() === fmtNameNorm
+                    (f) => normalizeFormatName(f) === fmtNameNorm
                   );
                   const isThisPinned =
                     isFormatAllowed &&
                     pinnedShowing != null &&
                     pinnedShowing.title.trim().toLowerCase() ===
                       movie.title.trim().toLowerCase() &&
-                    normalizeFormatName(pinnedShowing.format_name).toLowerCase() === fmtNameNorm &&
+                    normalizeFormatName(pinnedShowing.format_name) === fmtNameNorm &&
                     pinnedShowing.time.trim().toLowerCase() === s.time.trim().toLowerCase();
 
                   const urls =

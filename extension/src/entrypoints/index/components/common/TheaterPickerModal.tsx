@@ -60,7 +60,6 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
 
   // Sync state filter with current theater when modal transitions from closed to open
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     if (isOpen && !wasOpenRef.current) {
       if (currentTheater?.state) {
         setSelectedState(currentTheater.state);
@@ -68,16 +67,18 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
         setSelectedState("ALL");
       }
       setSearchQuery("");
-      // Auto-focus search input
-      timer = setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
     }
     wasOpenRef.current = isOpen;
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
   }, [isOpen, currentTheater]);
+
+  // Auto-focus search input whenever modal opens (kept separate so catalog updates don't cancel focus)
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   // Close on Escape or click outside via shared hook
   useClickOutside(modalRef, onClose, isOpen);

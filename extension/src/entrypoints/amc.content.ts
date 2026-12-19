@@ -409,6 +409,7 @@ export default defineContentScript({
         postStateToIframe();
       } catch (err: any) {
         if (!isOverlayOpen || seq !== syncSeq) return;
+        lastFingerprint = '';
         lastState = {
           ...ctx,
           isLoading: false,

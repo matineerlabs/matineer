@@ -123,17 +123,17 @@ export async function getShowtimesService(
   const theater_id = resolveTheaterId(params.theater_id);
   const { date_str, force_refresh } = params;
 
-  const theaterObj = theaters.find((t: any) => t.id === theater_id);
-  let baseUrl = theaterObj?.showtimes_url;
-  if (!baseUrl && theaterObj?.city_slug) {
-    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theater_id}/showtimes`;
-  }
-
   if (!force_refresh) {
     const cached = await getCachedShowtimesService({ theater_id, date_str });
     if (cached) {
       return cached;
     }
+  }
+
+  const theaterObj = theaters.find((t: any) => t.id === theater_id);
+  let baseUrl = theaterObj?.showtimes_url;
+  if (!baseUrl && theaterObj?.city_slug) {
+    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theater_id}/showtimes`;
   }
 
   if (!baseUrl) {

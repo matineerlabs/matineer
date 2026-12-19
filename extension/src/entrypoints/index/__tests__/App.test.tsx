@@ -119,4 +119,137 @@ describe("App overlay mode", () => {
 
     expect(container?.textContent).not.toContain("Spoofed Theater");
   });
+
+  it("clears cached view filter on midnight rollover so today's sync is accepted", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-19T12:00:00"));
+    try {
+      Object.defineProperty(window, "location", {
+        value: new URL("chrome-extension://test-id/index.html?mode=overlay"),
+        writable: true,
+      });
+
+      const postMessageSpy = vi.fn();
+      const mockParent = { postMessage: postMessageSpy };
+      Object.defineProperty(window, "parent", {
+        value: mockParent,
+        configurable: true,
+      });
+
+      vi.spyOn(client, "subscribeMetadataStream").mockReturnValue(() => {});
+      vi.spyOn(client, "fetchCachedShowtimes").mockResolvedValue({
+        theater_id: "amc-westminster-promenade-24",
+        theater_name: "AMC Westminster Promenade 24",
+        date: "2026-12-19",
+        total_showings: 1,
+        showtimes_url:
+          "https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-19",
+        movies: [
+          {
+            title: "Yesterday Cached Movie",
+            runtime_min: 120,
+            runtime_str: "2h0m",
+            showings_by_format: { Digital: [{ time: "7:00pm" }] },
+          },
+        ],
+      } as any);
+
+      await act(async () => {
+        root!.render(<App />);
+      });
+
+      // Host syncs initial theater on Dec 19
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: "https://www.amctheatres.com",
+            source: mockParent as any,
+            data: {
+              type: "MATINEER_SYNC_STATE",
+              payload: {
+                theaterId: "amc-westminster-promenade-24",
+                theaterName: "AMC Westminster Promenade 24",
+                dateStr: "2026-12-19",
+                showtimesUrl:
+                  "https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-19",
+                amcFiltersActive: false,
+                isLoading: false,
+                error: null,
+                showtimes: null,
+              },
+            },
+          })
+        );
+      });
+
+      // Click the "Today" pill to enter cached view for 2026-12-19
+      const todayBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Today")
+      );
+      expect(todayBtn).toBeTruthy();
+      await act(async () => {
+        todayBtn!.click();
+      });
+
+      postMessageSpy.mockClear();
+
+      // Advance clock past midnight to Dec 20 and trigger visibilitychange
+      vi.setSystemTime(new Date("2026-12-20T00:05:00"));
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "MATINEER_NAVIGATE_AMC",
+          payload: expect.objectContaining({
+            theaterId: "amc-westminster-promenade-24",
+            dateStr: "2026-12-20",
+          }),
+        }),
+        "https://www.amctheatres.com"
+      );
+
+      // Subsequent host sync for Dec 20 must be accepted (not dropped by stale cachedViewTargetRef)
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: "https://www.amctheatres.com",
+            source: mockParent as any,
+            data: {
+              type: "MATINEER_SYNC_STATE",
+              payload: {
+                theaterId: "amc-westminster-promenade-24",
+                theaterName: "AMC Westminster Promenade 24",
+                dateStr: "2026-12-20",
+                showtimesUrl:
+                  "https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-20",
+                amcFiltersActive: false,
+                isLoading: false,
+                error: null,
+                showtimes: {
+                  theater_id: "amc-westminster-promenade-24",
+                  theater_name: "AMC Westminster Promenade 24",
+                  date: "2026-12-20",
+                  total_showings: 1,
+                  movies: [
+                    {
+                      title: "Today Fresh Movie",
+                      runtime_min: 110,
+                      runtime_str: "1h50m",
+                      showings_by_format: { Digital: [{ time: "4:00pm" }] },
+                    },
+                  ],
+                },
+              },
+            },
+          })
+        );
+      });
+
+      expect(container?.textContent).toContain("Today Fresh Movie");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

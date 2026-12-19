@@ -294,8 +294,14 @@ export default defineBackground(() => {
       for (const tabId of overlayTabIds) {
         try {
           const tab = await chrome.tabs.get(tabId);
-          if (tab?.id !== undefined) {
+          const url = tab?.url || '';
+          const isOverlayHostUrl =
+            /^https:\/\/www\.amctheatres\.com\/movie-theatres\/[^/]+\/[^/]+\/showtimes(?:\/|\?|$)/i.test(url) ||
+            url.startsWith('https://queue.amctheatres.com/');
+          if (tab?.id !== undefined && isOverlayHostUrl) {
             candidateTabs.push(tab);
+          } else {
+            await removeTabOverlayState(tabId);
           }
         } catch {
           // Tab no longer exists; prune stale entry

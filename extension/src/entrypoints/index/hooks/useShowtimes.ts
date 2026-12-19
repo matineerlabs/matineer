@@ -347,6 +347,12 @@ export function useShowtimes(
     }
 
     if (externalSync.error) {
+      clearDismissTimer();
+      if (metadataUnsubRef.current) {
+        metadataUnsubRef.current();
+        metadataUnsubRef.current = null;
+      }
+      setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
       setMovies([]);
       setLoadError(externalSync.error);
       setScrapeStatus(`Error: ${externalSync.error}`);
@@ -360,6 +366,14 @@ export function useShowtimes(
         (selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
         (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
       ) {
+        clearDismissTimer();
+        if (metadataUnsubRef.current) {
+          metadataUnsubRef.current();
+          metadataUnsubRef.current = null;
+        }
+        setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+        setMovies([]);
+        setShowtimesUrl("");
         return;
       }
       const sanitizedMovies = sanitizeMovies(externalSync.showtimes.movies || []);

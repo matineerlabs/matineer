@@ -21,11 +21,11 @@ export const PinnedBadge: React.FC<PinnedBadgeProps> = ({
     return null;
   }
 
-  const pinnedFmtNorm = normalizeFormatName(pinnedShowing.format_name).toLowerCase();
+  const pinnedFmtNorm = normalizeFormatName(pinnedShowing.format_name);
 
   const allowedFormats = movie.allowed_formats || [];
   const isPinFormatAllowed = allowedFormats.some(
-    (f) => normalizeFormatName(f).toLowerCase() === pinnedFmtNorm
+    (f) => normalizeFormatName(f) === pinnedFmtNorm
   );
 
   if (!isPinFormatAllowed) {

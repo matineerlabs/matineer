@@ -323,6 +323,7 @@ const AppContent: React.FC = () => {
           showtimes: overlayState.showtimes,
           error: overlayState.error,
           onRequestResync: () => {
+            cacheLookupSeqRef.current += 1;
             if (!theaterId || !selectedDate) {
               postToHost({ type: "MATINEER_REQUEST_RESYNC" });
               return;
@@ -645,6 +646,8 @@ const AppContent: React.FC = () => {
         const url = buildAmcShowtimesUrl(theaterId, todayStr);
         if (url) {
           lastRolloverTargetRef.current = rolloverKey;
+          cachedViewTargetRef.current = null;
+          setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
           postToHost({
             type: "MATINEER_NAVIGATE_AMC",
             payload: { theaterId, dateStr: todayStr, url },
@@ -1092,14 +1095,10 @@ const AppContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      openSettingsModal(
-                        mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
-                          ? "integrations"
-                          : "scheduling"
-                      )
+                      openSettingsModal(showSettingsKeyDot ? "integrations" : "scheduling")
                     }
                     title={
-                      mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim())
+                      showSettingsKeyDot
                         ? "MDBList API key needs attention"
                         : "Settings & Preferences"
                     }
@@ -1239,7 +1238,6 @@ const AppContent: React.FC = () => {
                     onExcludeAll={handleExcludeAll}
                     onRefreshShowtimes={handleRefreshShowtimes}
                     showQuickStart={effectiveMoviesShowQuickStart}
-                    onDismissQuickStart={dismissQuickStart}
                     isOverlayMode={effectiveMoviesIsOverlayMode}
                     amcFiltersActive={effectiveAmcFiltersActive}
                   />

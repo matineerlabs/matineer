@@ -177,6 +177,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Sync draft state and active tab only when transitioning from closed to open
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
+      verifySeqRef.current += 1;
       setActiveTab(initialTab);
       setDraftEarliestStart(currentSettings.defaultEarliestStart);
       setDraftLatestEnd(currentSettings.defaultLatestEnd);
@@ -193,9 +194,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setShowSetupGuide(!initialKey.trim() || isKeyInvalid);
       setVerifyStatus(null);
       setIsVerifying(false);
+      setSaveError(null);
       setConfirmingReset(null);
       setResetFeedback(null);
       setClearFeedback(null);
+    } else if (!isOpen && wasOpenRef.current) {
+      verifySeqRef.current += 1;
     }
     wasOpenRef.current = isOpen;
   }, [isOpen, initialTab, currentSettings, apiKey, isKeyInvalid]);
@@ -274,7 +278,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
       return res.valid;
     } catch {
-      if (seq !== verifySeqRef.current) return false;
+      if (seq !== verifySeqRef.current || (keyInputRef.current && keyInputRef.current.value.trim() !== trimmedKey)) {
+        return false;
+      }
       setVerifyStatus({
         valid: false,
         message: "Network error verifying API key",

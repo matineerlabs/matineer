@@ -442,7 +442,7 @@ describe("useShowtimes", () => {
       );
     });
 
-    expect(hookResult!.movies.some((m) => m.title === "Stale Dune")).toBe(false);
+    expect(hookResult!.movies).toEqual([]);
     expect(mockedSubscribeMetadata).not.toHaveBeenCalled();
 
     act(() => {

@@ -122,8 +122,9 @@ export function useScheduleSolver({
       if (!byFormat) continue;
       for (const showings of Object.values(byFormat)) {
         for (const showing of showings) {
-          if (!showing?.time || !/\d{1,2}:\d{2}/.test(showing.time)) continue;
-          const endMin = parseMarathonDayMinutes(showing.time) + trailerMin + runtime;
+          const cleanedTime = showing?.time?.replace(/\([^)]*\)/g, '').trim();
+          if (!cleanedTime || !/^\d{1,2}:\d{2}\s*([ap]\.?m\.?)?$/i.test(cleanedTime)) continue;
+          const endMin = parseMarathonDayMinutes(cleanedTime) + trailerMin + runtime;
           if (endMin > maxEnd) {
             maxEnd = endMin;
           }
