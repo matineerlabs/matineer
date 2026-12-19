@@ -4,6 +4,9 @@ import { resolveTheaterId } from './theaterAliases';
 
 const SHOWTIMES_PATH_REGEX = /^\/movie-theatres\/[^/]+\/([^/]+)\/showtimes(?:\/|$)/i;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const THEATER_BY_ID = new Map<string, { id: string; name?: string }>(
+  (theaters as Array<{ id: string; name?: string }>).map((t) => [t.id, t])
+);
 
 export interface AmcPageContext {
   theaterId: string;
@@ -51,7 +54,7 @@ export function extractAmcPageContext(
   const rawSlug = pathMatch?.[1] || theatreSelect?.value || '';
   const theaterId = rawSlug ? resolveTheaterId(rawSlug) : '';
 
-  const catalogTheater = theaters.find((t: any) => t.id === theaterId);
+  const catalogTheater = theaterId ? THEATER_BY_ID.get(theaterId) : undefined;
   const theaterName =
     getSelectedOptionText(theatreSelect) ||
     catalogTheater?.name ||

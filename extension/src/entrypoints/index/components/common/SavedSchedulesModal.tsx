@@ -85,8 +85,7 @@ export function formatSavedDateShort(dateStr: string, todayStr: string): string 
 function groupSchedules(
   items: SavedSchedule[],
   groupBy: GroupByMode,
-  todayStr: string,
-  isPast: boolean
+  todayStr: string
 ): ScheduleGroup[] {
   const map = new Map<
     string,
@@ -132,9 +131,7 @@ function groupSchedules(
     if (groupBy === "date") {
       subgroups.sort((a, b) => a.title.localeCompare(b.title));
     } else {
-      subgroups.sort((a, b) =>
-        isPast ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)
-      );
+      subgroups.sort((a, b) => a.key.localeCompare(b.key));
     }
     for (const sg of subgroups) {
       sg.items.sort((a, b) => a.schedule.start_min - b.schedule.start_min);
@@ -148,9 +145,7 @@ function groupSchedules(
   });
 
   if (groupBy === "date") {
-    groups.sort((a, b) =>
-      isPast ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)
-    );
+    groups.sort((a, b) => a.key.localeCompare(b.key));
   } else {
     groups.sort((a, b) => a.title.localeCompare(b.title));
   }
@@ -237,7 +232,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
   }, [isOpen, onClose]);
 
   const groups = useMemo(
-    () => groupSchedules(savedSchedules, groupBy, todayStr, false),
+    () => groupSchedules(savedSchedules, groupBy, todayStr),
     [savedSchedules, groupBy, todayStr]
   );
 

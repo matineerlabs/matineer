@@ -11,14 +11,11 @@ import {
 import { useMarathonConfig } from "../../../context/MarathonConfigContext";
 import { BREAK_INTENTS_MAP, BreakIntent } from "../../../../../shared/types/breaks";
 
-export interface BreakConfiguratorProps {}
-
 export interface BreakPresentationInfo {
   title: string;
   icon: LucideIcon;
   sizes: string[];
   defaultSize: string;
-  color: string;
 }
 
 const ICON_MAP: Record<BreakIntent, LucideIcon> = {
@@ -33,25 +30,22 @@ export const BREAK_INFO: Record<BreakIntent, BreakPresentationInfo> = {
     icon: ICON_MAP.Lunch,
     sizes: BREAK_INTENTS_MAP.Lunch.sizes,
     defaultSize: BREAK_INTENTS_MAP.Lunch.defaultSize,
-    color: "bg-dark-surface/90 border-dark-border text-gray-200",
   },
   Dinner: {
     title: BREAK_INTENTS_MAP.Dinner.title,
     icon: ICON_MAP.Dinner,
     sizes: BREAK_INTENTS_MAP.Dinner.sizes,
     defaultSize: BREAK_INTENTS_MAP.Dinner.defaultSize,
-    color: "bg-dark-surface/90 border-dark-border text-gray-200",
   },
   Intermission: {
     title: BREAK_INTENTS_MAP.Intermission.title,
     icon: ICON_MAP.Intermission,
     sizes: BREAK_INTENTS_MAP.Intermission.sizes,
     defaultSize: BREAK_INTENTS_MAP.Intermission.defaultSize,
-    color: "bg-dark-surface/90 border-dark-border text-gray-200",
   },
 };
 
-export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
+export const BreakConfigurator: React.FC = () => {
   const {
     breaks,
     numMovies,

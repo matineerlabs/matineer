@@ -583,6 +583,7 @@ const AppContent: React.FC = () => {
       if (url) {
         const targetTheaterName =
           theaters.find((t) => t.id === targetTheaterId)?.name || "";
+        handleUnpinShowing();
         setTheaterId(targetTheaterId);
         setSelectedDate(targetDateStr);
         setOverlayState((prev) => ({

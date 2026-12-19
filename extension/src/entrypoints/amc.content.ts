@@ -42,6 +42,7 @@ export default defineContentScript({
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let loadingFallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let fastPathFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let revealIframeTimer: ReturnType<typeof setTimeout> | null = null;
 
     let overlayHost: HTMLElement | null = null;
     let iframeEl: HTMLIFrameElement | null = null;
@@ -261,7 +262,11 @@ export default defineContentScript({
         iframeEl.title = 'Matineer Marathon Planner';
         iframeEl.addEventListener('load', () => {
           postStateToIframe();
-          setTimeout(revealIframe, 400);
+          if (revealIframeTimer) clearTimeout(revealIframeTimer);
+          revealIframeTimer = setTimeout(() => {
+            revealIframeTimer = null;
+            revealIframe();
+          }, 400);
         });
 
         shadow.append(style, iframeEl);
@@ -276,6 +281,10 @@ export default defineContentScript({
     }
 
     function closeOverlay() {
+      if (revealIframeTimer) {
+        clearTimeout(revealIframeTimer);
+        revealIframeTimer = null;
+      }
       removeEarlyMask();
       removeOverlaySuppressStyle();
       stopTabBrandingGuard();

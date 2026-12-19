@@ -140,8 +140,13 @@ export function useScheduleSolver({
     const currentEnd = parseMarathonDayMinutes(latestEnd);
     if (currentEnd > latestEndMaxMinutes) {
       setLatestEnd(minutesToTimeString(latestEndMaxMinutes % 1440));
+      const currentStart = parseMarathonDayMinutes(earliestStart);
+      if (currentStart >= latestEndMaxMinutes) {
+        const adjustedStart = Math.max(360, latestEndMaxMinutes - 120);
+        setEarliestStart(minutesToTimeString(adjustedStart % 1440));
+      }
     }
-  }, [movies.length, latestEnd, latestEndMaxMinutes]);
+  }, [movies.length, earliestStart, latestEnd, latestEndMaxMinutes]);
 
   const handleEarliestStartChange = useCallback(
     (val: string) => {

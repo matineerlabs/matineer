@@ -259,32 +259,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const handleVerifyKeyOnly = async () => {
-    const trimmedKey = inputKey.trim();
-    if (!trimmedKey) return;
+  const verifyKey = async (trimmedKey: string): Promise<boolean> => {
     const seq = ++verifySeqRef.current;
     setIsVerifying(true);
     setVerifyStatus(null);
     try {
       const res = await verifyMdblistKey(trimmedKey);
       if (seq !== verifySeqRef.current || (keyInputRef.current && keyInputRef.current.value.trim() !== trimmedKey)) {
-        return;
+        return false;
       }
       setVerifyStatus(res);
       if (res.valid) {
         onKeyVerified?.(trimmedKey);
       }
+      return res.valid;
     } catch {
-      if (seq !== verifySeqRef.current) return;
+      if (seq !== verifySeqRef.current) return false;
       setVerifyStatus({
         valid: false,
         message: "Network error verifying API key",
       });
+      return false;
     } finally {
       if (seq === verifySeqRef.current) {
         setIsVerifying(false);
       }
     }
+  };
+
+  const handleVerifyKeyOnly = async () => {
+    const trimmedKey = inputKey.trim();
+    if (!trimmedKey) return;
+    await verifyKey(trimmedKey);
   };
 
   const handleSaveAll = async () => {
@@ -293,26 +299,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     // If key has changed and is not empty, verify it first
     if (trimmedKey && trimmedKey !== savedKey) {
-      setIsVerifying(true);
-      setVerifyStatus(null);
-      try {
-        const res = await verifyMdblistKey(trimmedKey);
-        setVerifyStatus(res);
-        if (!res.valid) {
-          setIsVerifying(false);
-          setActiveTab("integrations");
-          return;
-        }
-      } catch {
-        setVerifyStatus({
-          valid: false,
-          message: "Network error verifying API key",
-        });
-        setIsVerifying(false);
+      const valid = await verifyKey(trimmedKey);
+      if (!valid) {
         setActiveTab("integrations");
         return;
       }
-      setIsVerifying(false);
     }
 
     const updatedSettings: Partial<AppSettings> = {
@@ -1014,24 +1005,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   })}
                 </div>
 
-                {(resetFeedback || clearFeedback) && (
+                {[resetFeedback, clearFeedback].filter(Boolean).map((fb, i) => (
                   <div
+                    key={i}
                     className={`text-xs p-2.5 rounded flex items-center space-x-2 border transition-colors ${
-                      resetFeedback?.isError || clearFeedback?.isError
+                      fb!.isError
                         ? "bg-ts-errorContainer/70 text-ts-onErrorContainer border-ts-error/40"
                         : "bg-ts-successContainer/70 text-ts-onSuccessContainer border-ts-success/40"
                     }`}
                   >
-                    {resetFeedback?.isError || clearFeedback?.isError ? (
+                    {fb!.isError ? (
                       <AlertCircle className="w-4 h-4 text-ts-error flex-shrink-0" />
                     ) : (
                       <Check className="w-4 h-4 text-ts-success flex-shrink-0" />
                     )}
-                    <span className="leading-snug">
-                      {resetFeedback ? resetFeedback.message : clearFeedback?.message}
-                    </span>
+                    <span className="leading-snug">{fb!.message}</span>
                   </div>
-                )}
+                ))}
               </div>
             )}
           </div>

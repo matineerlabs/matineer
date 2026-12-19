@@ -61,6 +61,7 @@ export const minutesToTimeString = minutesToTimeStr;
  * Formats a duration in minutes as compact hours and minutes (e.g. "45m", "1h", "1h 15m").
  */
 export function formatDurationMinutes(totalMinutes: number): string {
+  if (!Number.isFinite(totalMinutes)) return '0m';
   const safe = Math.max(0, Math.round(totalMinutes));
   const hours = Math.floor(safe / 60);
   const mins = safe % 60;
