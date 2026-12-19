@@ -163,6 +163,9 @@ export function useShowtimes(
                   imdb_id: evt.imdb_id ?? m.imdb_id,
                   rated: evt.rated ?? m.rated,
                   genre: evt.genre ?? m.genre,
+                  year: evt.year ?? m.year,
+                  released: evt.released ?? m.released,
+                  backdrop_url: evt.backdrop_url ?? m.backdrop_url,
                   plot: evt.plot ?? m.plot,
                   live_ratings_populated: !hadRatings && hasNewRatings,
                 };

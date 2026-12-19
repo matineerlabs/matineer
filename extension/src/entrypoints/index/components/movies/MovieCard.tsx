@@ -67,10 +67,22 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   // Detail Popover state & handlers
   const hasRichDetails = Boolean(movie.plot || movie.genre);
   const [isDetailHovered, setIsDetailHovered] = useState(false);
+  const [renderDetailPopover, setRenderDetailPopover] = useState(false);
   const [detailPlacement, setDetailPlacement] = useState<"bottom" | "top">("bottom");
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const detailTriggerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isDetailHovered) {
+      setRenderDetailPopover(true);
+      return;
+    }
+    const unmountTimer = setTimeout(() => {
+      setRenderDetailPopover(false);
+    }, 110);
+    return () => clearTimeout(unmountTimer);
+  }, [isDetailHovered]);
 
   const handleDetailMouseEnter = () => {
     if (!hasRichDetails) return;
@@ -267,10 +279,11 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           </div>
 
           {/* Hover Detail Card Popover */}
-          {hasRichDetails && isDetailHovered && (
+          {hasRichDetails && renderDetailPopover && (
             <MovieDetailPopover
               movie={movie}
               placement={detailPlacement}
+              isOpen={isDetailHovered}
               onMouseEnter={handleDetailMouseEnter}
               onMouseLeave={handleDetailMouseLeave}
             />

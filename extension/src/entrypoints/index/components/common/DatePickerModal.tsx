@@ -93,9 +93,9 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
     calendarDays.push(d);
   }
 
-  // Quick-strip window (today + next 6 days) for subtle calendar highlight
+  // Quick-strip window (today + next 7 days = 8 days) for subtle calendar highlight
   const quickDates = new Set<string>();
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
     quickDates.add(
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(

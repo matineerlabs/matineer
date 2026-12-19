@@ -1,19 +1,69 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Movie } from "../../../types/api";
 
 export interface MovieDetailPopoverProps {
   movie: Movie;
   placement?: "bottom" | "top";
+  isOpen?: boolean;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+}
+
+function getLocalTodayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatReleaseDate(released?: string | null, year?: string | null): string | null {
+  if (released) {
+    const trimmed = released.trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+      if (!Number.isNaN(date.getTime())) {
+        const prefix = trimmed > getLocalTodayStr() ? "Releasing" : "Released";
+        return `${prefix} ${date.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        })}`;
+      }
+    }
+  }
+  const cleanYear = year?.trim();
+  if (cleanYear && /^\d{4}$/.test(cleanYear)) {
+    return cleanYear;
+  }
+  return null;
 }
 
 export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
   movie,
   placement = "bottom",
+  isOpen = true,
   onMouseEnter,
   onMouseLeave,
 }) => {
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    setBackdropFailed(false);
+  }, [movie.backdrop_url]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setEntered(false);
+      return;
+    }
+    const rafId = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(rafId);
+  }, [isOpen]);
+
   const genres = movie.genre
     ? movie.genre
         .split(/[,/•]/)
@@ -21,9 +71,16 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
         .filter(Boolean)
     : [];
 
+  const releaseLabel = formatReleaseDate(movie.released, movie.year);
   const plot = movie.plot?.trim();
+  const backdropUrl = !backdropFailed ? movie.backdrop_url?.trim() || null : null;
 
-  if (genres.length === 0 && !plot) return null;
+  if (genres.length === 0 && !plot && !releaseLabel && !backdropUrl) return null;
+
+  const hasHeader = genres.length > 0 || Boolean(releaseLabel);
+
+  const isVisible = isOpen && entered;
+  const closedOffsetClass = placement === "top" ? "translate-y-1" : "-translate-y-1";
 
   return (
     <div
@@ -31,25 +88,54 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
       aria-label={`${movie.title} Details`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`absolute z-50 w-72 sm:w-80 p-3 rounded-md bg-ts-high border border-ts-outline shadow-2xl space-y-2 pointer-events-auto transition-all ${
-        placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+      className={`absolute z-50 w-80 sm:w-[360px] overflow-hidden rounded-md bg-ts-high border border-ts-outline shadow-2xl transition-[opacity,transform] duration-100 ease-out ${
+        placement === "top"
+          ? "bottom-full mb-2 origin-bottom-left"
+          : "top-full mt-2 origin-top-left"
+      } ${
+        isVisible
+          ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+          : `opacity-0 ${closedOffsetClass} scale-[0.98] pointer-events-none`
       } left-0`}
     >
-      {genres.length > 0 && (
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
-          {genres.join(" · ")}
-        </p>
+      {backdropUrl && (
+        <div className="relative h-24 w-full bg-ts-low">
+          <img
+            src={backdropUrl}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            onError={() => setBackdropFailed(true)}
+            className="h-full w-full object-cover object-[50%_10%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ts-high via-ts-high/35 to-transparent" />
+        </div>
       )}
 
-      {plot && (
-        <p
-          className={`text-xs text-ts-text/90 leading-relaxed max-h-36 overflow-y-auto pr-1 ${
-            genres.length > 0 ? "pt-2 border-t border-ts-border/70" : ""
-          }`}
-        >
-          {plot}
-        </p>
-      )}
+      <div className={`p-3 space-y-2 ${backdropUrl ? "-mt-5 relative" : ""}`}>
+        {hasHeader && (
+          <div className="space-y-0.5">
+            {releaseLabel && (
+              <p className="text-[11px] font-medium text-ts-text/80">{releaseLabel}</p>
+            )}
+            {genres.length > 0 && (
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
+                {genres.join(" · ")}
+              </p>
+            )}
+          </div>
+        )}
+
+        {plot && (
+          <p
+            className={`text-xs text-ts-text/90 leading-relaxed max-h-36 overflow-y-auto pr-1 ${
+              hasHeader ? "pt-2 border-t border-ts-border/70" : ""
+            }`}
+          >
+            {plot}
+          </p>
+        )}
+      </div>
     </div>
   );
 };

@@ -61,7 +61,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
     : formatCustomDate(selectedDate);
 
   return (
-    <section className="space-y-1.5">
+    <section className="space-y-1.5 border-t border-ts-border pt-3">
       <div className="flex items-center space-x-2 text-ts-text font-semibold text-xs">
         <Calendar className="w-3.5 h-3.5 text-ts-gold" />
         <span>Date Selection</span>

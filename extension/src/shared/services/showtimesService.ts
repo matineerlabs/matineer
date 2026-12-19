@@ -99,6 +99,9 @@ export async function enrichMoviesWithPreferences(
       imdb_id: meta?.imdb_id ?? m.imdb_id,
       rated: normalizeMpaRating(m.rated) ?? normalizeMpaRating(meta?.rated) ?? null,
       genre: meta?.genre ?? m.genre,
+      year: meta?.year ?? m.year,
+      released: meta?.released ?? m.released,
+      backdrop_url: meta?.backdrop_url ?? m.backdrop_url,
       plot: meta?.plot ?? m.plot,
       poster_url: meta?.poster_url ?? m.poster_url,
     });

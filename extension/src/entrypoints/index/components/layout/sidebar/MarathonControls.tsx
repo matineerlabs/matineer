@@ -16,6 +16,7 @@ export const MarathonControls: React.FC<MarathonControlsProps> = ({ onOpenSettin
     onEarliestStartChange,
     latestEnd,
     onLatestEndChange,
+    latestEndMaxMinutes,
     trailerMin,
     minWaitMin,
     onMinWaitMinChange,
@@ -78,6 +79,7 @@ export const MarathonControls: React.FC<MarathonControlsProps> = ({ onOpenSettin
           onChange={onLatestEndChange}
           stepMinutes={15}
           minTime={earliestStart}
+          rangeEndMinutes={latestEndMaxMinutes}
         />
       </div>
 
@@ -92,18 +94,18 @@ export const MarathonControls: React.FC<MarathonControlsProps> = ({ onOpenSettin
               onClick={onOpenSettings}
               title="Click to edit trailer duration in settings"
               aria-label="Edit trailer duration in settings"
-              className="group flex items-center space-x-1 px-2 py-0.5 rounded bg-ts-card hover:bg-ts-high border border-ts-border hover:border-ts-gold text-ts-text transition-colors text-xs font-mono font-medium tabular-nums"
+              className="group flex items-center space-x-1 px-2 py-0.5 rounded bg-ts-card hover:bg-ts-high border border-ts-border hover:border-ts-gold text-ts-text transition-colors text-xs font-medium tabular-nums"
             >
               <span>{trailerMin}m</span>
               <Settings className="w-2.5 h-2.5 text-ts-muted group-hover:text-ts-gold transition-colors" />
             </button>
           ) : (
-            <span className="text-ts-text font-mono font-semibold tabular-nums">{trailerMin}m</span>
+            <span className="text-ts-text font-semibold tabular-nums">{trailerMin}m</span>
           )}
         </div>
 
         {/* Dual-Handle Slider: Time Between Movies */}
-        <div className="relative rounded border border-ts-border bg-ts-card p-2">
+        <div className="relative rounded border border-ts-border bg-ts-card px-3 pt-2.5 pb-3">
           <div className="flex items-center space-x-1.5 text-xs text-ts-muted font-medium">
             <span>Time Between Movies</span>
             <div className="group flex items-center">

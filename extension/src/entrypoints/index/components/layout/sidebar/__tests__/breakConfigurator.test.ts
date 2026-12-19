@@ -7,8 +7,10 @@ describe("BREAK_INFO", () => {
     expect(BREAK_INFO.Dinner.title).toBe("Dinner Break");
     expect(BREAK_INFO.Intermission.title).toBe("Break");
 
-    expect(BREAK_INFO.Lunch.sizes).toContain("60m");
-    expect(BREAK_INFO.Dinner.sizes).toContain("60m");
+    expect(BREAK_INFO.Lunch.sizes).toContain("1h");
+    expect(BREAK_INFO.Lunch.sizes).toContain("1.5h");
+    expect(BREAK_INFO.Dinner.sizes).toContain("1h");
+    expect(BREAK_INFO.Dinner.sizes).toContain("1.5h");
     expect(BREAK_INFO.Intermission.sizes).toContain("1h");
     expect(BREAK_INFO.Intermission.sizes).toContain("15m");
     expect(BREAK_INFO.Intermission.sizes).toContain("30m");

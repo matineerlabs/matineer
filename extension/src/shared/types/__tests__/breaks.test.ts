@@ -43,28 +43,28 @@ describe("shared/types/breaks", () => {
   });
 
   it("resolves break size durations accurately", () => {
-    expect(resolveBreakDuration("Lunch", "60m")).toEqual([50, 85]);
+    expect(resolveBreakDuration("Lunch", "1h")).toEqual([50, 90]);
     expect(resolveBreakDuration("Lunch", "30m")).toEqual([25, 45]);
     expect(resolveBreakDuration("Lunch", "45m")).toEqual([35, 60]);
-    expect(resolveBreakDuration("Lunch", "90m")).toEqual([75, 110]);
+    expect(resolveBreakDuration("Lunch", "1.5h")).toEqual([75, 110]);
     expect(resolveBreakDuration("Intermission", "15m")).toEqual([10, 25]);
-    expect(resolveBreakDuration("Intermission", "30m")).toEqual([20, 40]);
+    expect(resolveBreakDuration("Intermission", "30m")).toEqual([25, 45]);
     expect(resolveBreakDuration("Intermission", "1h")).toEqual([50, 90]);
     expect(resolveBreakDuration("Intermission", "2h")).toEqual([105, 150]);
     expect(resolveBreakDuration("Intermission", "3h")).toEqual([165, 210]);
     // Unknown or omitted size falls back to default size
-    expect(resolveBreakDuration("Lunch", "unknown")).toEqual([50, 85]);
+    expect(resolveBreakDuration("Lunch", "unknown")).toEqual([50, 90]);
   });
 
   it("provides correct default break sizes", () => {
-    expect(DEFAULT_BREAK_SIZES.Lunch).toBe("60m");
-    expect(DEFAULT_BREAK_SIZES.Dinner).toBe("60m");
+    expect(DEFAULT_BREAK_SIZES.Lunch).toBe("1h");
+    expect(DEFAULT_BREAK_SIZES.Dinner).toBe("1h");
     expect(DEFAULT_BREAK_SIZES.Intermission).toBe("1h");
 
-    expect(getDefaultBreakSize("Lunch")).toBe("60m");
-    expect(getDefaultBreakSize("Dinner")).toBe("60m");
+    expect(getDefaultBreakSize("Lunch")).toBe("1h");
+    expect(getDefaultBreakSize("Dinner")).toBe("1h");
     expect(getDefaultBreakSize("Intermission")).toBe("1h");
-    expect(getDefaultBreakSize("NonExistent")).toBe("60m");
+    expect(getDefaultBreakSize("NonExistent")).toBe("1h");
   });
 
   it("enforces single vs multiple break allowance correctly", () => {

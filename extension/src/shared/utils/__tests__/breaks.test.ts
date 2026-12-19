@@ -8,8 +8,8 @@ describe("evaluateConfiguredBreaks", () => {
 
   it("evaluates valid lunch and dinner breaks within window", () => {
     const breaks = [
-      { id: "b1", intent: "Lunch", size: "60m" },
-      { id: "b2", intent: "Dinner", size: "60m" },
+      { id: "b1", intent: "Lunch", size: "1h" },
+      { id: "b2", intent: "Dinner", size: "1h" },
     ];
 
     const results = evaluateConfiguredBreaks(breaks, earliestMin, latestMin, 3);
@@ -25,7 +25,7 @@ describe("evaluateConfiguredBreaks", () => {
 
   it("enforces single occurrence constraint for lunch and dinner", () => {
     const breaks = [
-      { id: "b1", intent: "Lunch", size: "60m" },
+      { id: "b1", intent: "Lunch", size: "1h" },
       { id: "b2", intent: "Lunch", size: "45m" },
     ];
 
@@ -76,7 +76,7 @@ describe("evaluateConfiguredBreaks", () => {
 
   it("detects time incompatible breaks when day starts after window", () => {
     const lateStart = parseMarathonTime("3:00pm"); // 900 min, Lunch window ends at 870
-    const breaks = [{ id: "b1", intent: "Lunch", size: "60m" }];
+    const breaks = [{ id: "b1", intent: "Lunch", size: "1h" }];
 
     const results = evaluateConfiguredBreaks(breaks, lateStart, latestMin, 3);
     expect(results[0]!.is_active).toBe(false);

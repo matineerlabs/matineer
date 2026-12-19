@@ -58,6 +58,16 @@ export function minutesToTimeStr(minutes: number, includePeriod: boolean = true)
 export const minutesToTimeString = minutesToTimeStr;
 
 /**
+ * Formats a duration in minutes as compact hours and minutes (e.g. "45m", "1h", "1h 15m").
+ */
+export function formatDurationMinutes(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  return hours > 0 ? `${hours}h${mins > 0 ? ` ${mins}m` : ''}` : `${mins}m`;
+}
+
+/**
  * Formats a YYYY-MM-DD date string into a friendly human-readable format like "October 10".
  */
 export function formatFriendlyDate(dateStr: string): string {

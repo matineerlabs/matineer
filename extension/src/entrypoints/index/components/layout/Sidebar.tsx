@@ -46,14 +46,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="w-[268px] bg-ts-dim border-r border-ts-border flex flex-col h-full overflow-y-auto p-3.5 space-y-3 text-sm flex-shrink-0 relative z-20">
       {/* Brand Header */}
-      <div className="flex items-center gap-2.5 py-0.5">
+      <div className="flex items-center gap-3 py-0.5">
         <img
-          src="/icon/128-unbounded.png"
+          src="/icon/matineer-logo.svg"
           alt="Matineer Logo"
-          className="w-9 h-9 object-contain flex-shrink-0"
+          className="w-10 h-10 object-contain flex-shrink-0"
         />
         <div className="flex flex-col justify-center min-w-0">
-          <h1 className="font-headline text-base font-semibold tracking-tight leading-none uppercase text-ts-text">
+          <h1 className="font-headline text-lg font-semibold tracking-tight leading-none uppercase text-ts-text">
             Matineer
           </h1>
           <p className="text-[11px] font-medium text-ts-muted leading-tight mt-0.5">

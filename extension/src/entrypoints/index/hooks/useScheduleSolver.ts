@@ -112,19 +112,50 @@ export function useScheduleSolver({
   const effectiveMustSeeCount = effectiveMustSeeTitles.length;
 
   // Coordinated rule changes
+  const latestEndMaxMinutes = useMemo(() => {
+    const BASE_MAX = 1560; // 2:00am next day
+    const HARD_MAX = 1785; // 5:45am next day (stays < 6:00am wraparound in parseMarathonTime)
+    let maxEnd = BASE_MAX;
+    for (const movie of movies) {
+      const runtime = movie.runtime_min || 0;
+      const byFormat = movie.showings_by_format;
+      if (!byFormat) continue;
+      for (const showings of Object.values(byFormat)) {
+        for (const showing of showings) {
+          if (!showing?.time) continue;
+          const endMin = parseMarathonDayMinutes(showing.time) + trailerMin + runtime;
+          if (endMin > maxEnd) {
+            maxEnd = endMin;
+          }
+        }
+      }
+    }
+    if (maxEnd <= BASE_MAX) return BASE_MAX;
+    return Math.min(HARD_MAX, Math.ceil(maxEnd / 30) * 30);
+  }, [movies, trailerMin]);
+
+  // If switching dates/theaters lowers the ceiling below the user's selected latestEnd, clamp it down
+  useEffect(() => {
+    if (movies.length === 0) return;
+    const currentEnd = parseMarathonDayMinutes(latestEnd);
+    if (currentEnd > latestEndMaxMinutes) {
+      setLatestEnd(minutesToTimeString(latestEndMaxMinutes % 1440));
+    }
+  }, [movies.length, latestEnd, latestEndMaxMinutes]);
+
   const handleEarliestStartChange = useCallback(
     (val: string) => {
       setEarliestStart(val);
       const startMins = parseMarathonDayMinutes(val);
       const endMins = parseMarathonDayMinutes(latestEnd);
       if (startMins >= endMins) {
-        // Auto-bump latestEnd to be at least 2h after earliestStart (clamped to 2:00am next day = 1560m)
-        const bumpedMins = Math.min(1560, startMins + 120);
+        // Auto-bump latestEnd to be at least 2h after earliestStart (clamped to latestEndMaxMinutes)
+        const bumpedMins = Math.min(latestEndMaxMinutes, startMins + 120);
         const bumpedEnd = minutesToTimeString(bumpedMins % 1440);
         setLatestEnd(bumpedEnd);
       }
     },
-    [latestEnd]
+    [latestEnd, latestEndMaxMinutes]
   );
 
   const handleLatestEndChange = useCallback(
@@ -213,6 +244,7 @@ export function useScheduleSolver({
       onEarliestStartChange: handleEarliestStartChange,
       latestEnd,
       onLatestEndChange: handleLatestEndChange,
+      latestEndMaxMinutes,
       trailerMin,
       onTrailerMinChange: handleTrailerMinChange,
       minWaitMin,
@@ -230,6 +262,7 @@ export function useScheduleSolver({
       handleEarliestStartChange,
       latestEnd,
       handleLatestEndChange,
+      latestEndMaxMinutes,
       trailerMin,
       handleTrailerMinChange,
       minWaitMin,

@@ -1,5 +1,6 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
 import { getBreakDisplayName } from "../../../../shared/types/breaks";
+import { formatDurationMinutes } from "../../../../shared/utils/time";
 import React, { useState } from "react";
 import { Bookmark, Clock, Film, Sparkles, Trash2 } from "lucide-react";
 import { Schedule } from "../../types/api";
@@ -37,9 +38,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   });
 
   const totalSpanMin = Math.max(0, schedule.end_min - schedule.start_min);
-  const hours = Math.floor(totalSpanMin / 60);
-  const mins = totalSpanMin % 60;
-  const durationStr = hours > 0 ? `${hours}h${mins > 0 ? ` ${mins}m` : ""}` : `${mins}m`;
+  const durationStr = formatDurationMinutes(totalSpanMin);
 
   const relaxations = schedule.relaxations || [];
   const startWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "start");
@@ -93,7 +92,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
           <span className="text-ts-muted bg-ts-high px-2 py-1 rounded flex items-center space-x-1.5 font-medium text-[11px] tabular-nums">
             <Clock className="w-3 h-3 text-ts-muted" />
-            <span>{schedule.total_wasted_wait_min}m wait</span>
+            <span>{formatDurationMinutes(schedule.total_wasted_wait_min)} wait</span>
           </span>
 
           {schedule.has_premium && (
@@ -315,7 +314,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                   aria-hidden="true"
                 />
                 <span>
-                  {getBreakDisplayName(item.label)}: {item.start_str} – {item.end_str} ({item.duration_min} min)
+                  {getBreakDisplayName(item.label)}: {item.start_str} – {item.end_str} ({formatDurationMinutes(item.duration_min)})
                   {breakNotes.length > 0 && (
                     <span className="font-normal text-[#FCD34D]/80">
                       {" "}· {breakNotes.join(", ")}
@@ -351,7 +350,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
               >
                 <span className={`w-0.5 h-3 flex-shrink-0 ${isHovered ? "bg-[#ADC6FF]" : "bg-ts-outline"}`} />
                 <span>
-                  Wait {item.duration_min}m until the next showtime
+                  Wait {formatDurationMinutes(item.duration_min)} until the next showtime
                   {waitRel && (
                     <span className="text-ts-warning">
                       {" "}· {waitRel.note || waitRel.description}

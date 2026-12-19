@@ -4,6 +4,7 @@ import {
   Ban,
   Calendar,
   Check,
+  ChevronDown,
   Database,
   ExternalLink,
   Eye,
@@ -136,6 +137,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 
   const [showKey, setShowKey] = useState<boolean>(false);
+  const [showSetupGuide, setShowSetupGuide] = useState<boolean>(false);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [verifyStatus, setVerifyStatus] = useState<{
     valid: boolean;
@@ -182,9 +184,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setDraftPreferPremium(currentSettings.preferPremiumFormats);
       setDraftShowRatings(currentSettings.showRatings);
       setDraftRankNonAListLast(currentSettings.rankNonAListLast);
-      setInputKey(apiKey !== undefined ? apiKey : currentSettings.mdblistApiKey);
+      const initialKey = apiKey !== undefined ? apiKey : currentSettings.mdblistApiKey;
+      setInputKey(initialKey);
 
       setShowKey(false);
+      setShowSetupGuide(!initialKey.trim() || isKeyInvalid);
       setVerifyStatus(null);
       setIsVerifying(false);
       setConfirmingReset(null);
@@ -192,7 +196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setClearFeedback(null);
     }
     wasOpenRef.current = isOpen;
-  }, [isOpen, initialTab, currentSettings, apiKey]);
+  }, [isOpen, initialTab, currentSettings, apiKey, isKeyInvalid]);
 
   // Auto-focus API key input when opening directly to Integrations
   useEffect(() => {
@@ -644,118 +648,92 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Display Ratings Toggle */}
-                <div className="flex items-start justify-between p-3 bg-ts-card border border-ts-border rounded-md gap-4">
-                  <div className="space-y-0.5">
-                    <span className="font-semibold text-ts-text">Display Ratings Data</span>
-                    <p className="text-ts-muted text-[11px] leading-relaxed">
-                      {hasDraftKey
-                        ? "Fetch and display Rotten Tomatoes and IMDb badges on movie cards. When disabled, no ratings requests are sent."
-                        : "Add an API key below to enable ratings on movie cards."}
-                    </p>
-                  </div>
-                  <Toggle
-                    checked={hasDraftKey && draftShowRatings}
-                    disabled={!hasDraftKey}
-                    onChange={setDraftShowRatings}
-                    id="toggle-show-ratings"
-                  />
-                </div>
-
-                {/* Contextual Movie Card Preview */}
-                <div
-                  aria-hidden="true"
-                  className="relative overflow-hidden rounded-md border border-ts-border bg-ts-dim p-2.5 select-none pointer-events-none"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <div className="w-9 h-9 rounded-full bg-ts-card border border-ts-border flex items-center justify-center flex-shrink-0 opacity-50">
-                      <Film className="w-4 h-4 text-ts-muted" />
+                {/* Display Ratings Toggle & Preview */}
+                <div className="p-3 bg-ts-card border border-ts-border rounded-md space-y-2.5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <span className="font-semibold text-ts-text">Display Ratings Data</span>
+                      <p className="text-ts-muted text-[11px] leading-relaxed">
+                        {hasDraftKey
+                          ? "Show scores on movie cards. When off, no ratings requests are sent."
+                          : "Add an API key below to enable ratings on movie cards."}
+                      </p>
                     </div>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="text-xs font-semibold text-ts-text/60">
-                          The Odyssey
-                        </span>
-                        <span className="font-mono text-[10px] text-ts-muted/60 tabular-nums">
-                          2h52m
-                        </span>
-                        <span className="font-mono text-[9px] bg-ts-card text-ts-muted/80 font-semibold px-1 py-0.5 rounded-sm border border-ts-border">
-                          R
-                        </span>
-                        <span className="relative z-10 bg-ts-card border border-ts-gold/50 rounded-sm px-2 py-0.5 inline-flex items-center space-x-1.5 font-mono text-[10px] tabular-nums whitespace-nowrap">
-                          <span className="text-ts-success font-semibold">🍅 94%</span>
-                          <span className="text-ts-outline">·</span>
-                          <span className="text-ts-success font-semibold">🍿 96%</span>
-                          <span className="text-ts-border">|</span>
-                          <span className="inline-flex items-center space-x-1">
-                            <Star className="w-2.5 h-2.5 fill-ts-warning text-ts-warning flex-shrink-0" />
-                            <span className="text-ts-warning font-semibold">8.3</span>
+                    <Toggle
+                      checked={hasDraftKey && draftShowRatings}
+                      disabled={!hasDraftKey}
+                      onChange={setDraftShowRatings}
+                      id="toggle-show-ratings"
+                    />
+                  </div>
+
+                  {/* Contextual Movie Card Preview */}
+                  <div
+                    aria-hidden="true"
+                    className="relative overflow-hidden rounded-md border border-ts-border bg-ts-dim p-2.5 select-none pointer-events-none"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-full bg-ts-card border border-ts-border flex items-center justify-center flex-shrink-0 opacity-50">
+                        <Film className="w-4 h-4 text-ts-muted" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="text-xs font-semibold text-ts-text/60">
+                            The Odyssey
                           </span>
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 opacity-40 whitespace-nowrap">
-                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
-                          Trailer
-                        </span>
-                        <span className="text-[10px] text-ts-muted">Formats:</span>
-                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
-                          ✓ 4DX at AMC
-                        </span>
-                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
-                          ✓ IMAX with Laser at AMC
-                        </span>
-                        <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
-                          ✓ Laser at AMC
-                        </span>
+                          <span className="font-mono text-[10px] text-ts-muted/60 tabular-nums">
+                            2h52m
+                          </span>
+                          <span className="font-mono text-[9px] bg-ts-card text-ts-muted/80 font-semibold px-1 py-0.5 rounded-sm border border-ts-border">
+                            R
+                          </span>
+                          <span className="relative z-10 bg-ts-card border border-ts-gold/40 rounded-sm px-2 py-0.5 inline-flex items-center space-x-1.5 font-mono text-[10px] tabular-nums whitespace-nowrap">
+                            <span className="text-ts-success font-semibold">🍅 94%</span>
+                            <span className="text-ts-outline">·</span>
+                            <span className="text-ts-success font-semibold">🍿 96%</span>
+                            <span className="text-ts-border">|</span>
+                            <span className="inline-flex items-center space-x-1">
+                              <Star className="w-2.5 h-2.5 fill-ts-warning text-ts-warning flex-shrink-0" />
+                              <span className="text-ts-warning font-semibold">8.3</span>
+                            </span>
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 opacity-40 whitespace-nowrap">
+                          <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
+                            Trailer
+                          </span>
+                          <span className="text-[10px] text-ts-muted">Formats:</span>
+                          <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
+                            ✓ 4DX at AMC
+                          </span>
+                          <span className="text-[10px] bg-ts-card border border-ts-border text-ts-muted px-1.5 py-0.5 rounded-sm">
+                            ✓ IMAX with Laser at AMC
+                          </span>
+                        </div>
                       </div>
                     </div>
+                    {/* Fade out irrelevant right-side card area */}
+                    <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-r from-transparent to-ts-dim" />
                   </div>
-                  {/* Fade out irrelevant right-side card area */}
-                  <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-r from-transparent to-ts-dim" />
                 </div>
 
-                {/* Quick 3-step setup guide */}
-                <div className="bg-ts-card border border-ts-border rounded-md p-3 space-y-1.5">
-                  <div className="text-[11px] font-semibold text-ts-text">
-                    How to get your free key (~30 seconds)
-                  </div>
-                  <ol className="list-decimal list-inside space-y-1 text-[11px] text-ts-muted">
-                    <li>
-                      Sign in or create a free account at{" "}
-                      <a
-                        href="https://mdblist.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#ADC6FF] hover:underline inline-flex items-center gap-0.5 font-medium"
-                      >
-                        <span>mdblist.com</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
-                      .
-                    </li>
-                    <li>
-                      Click your username dropdown in the top right → <strong className="text-ts-text">Preferences</strong>, then scroll to <strong className="text-ts-text">API Access</strong> and copy your key.
-                    </li>
-                    <li>
-                      Paste it below and click <strong className="text-ts-text">Save Settings</strong>.
-                    </li>
-                  </ol>
-                </div>
-
-                <div className="space-y-2 bg-ts-card border border-ts-border rounded-md p-3">
+                {/* API Key & Collapsible Setup Guide */}
+                <div className="space-y-2.5 bg-ts-card border border-ts-border rounded-md p-3">
                   <div className="flex items-center justify-between">
                     <label htmlFor="settings-mdblist-key" className="font-semibold text-ts-text">
                       API Key
                     </label>
-                    <a
-                      href="https://mdblist.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-[#ADC6FF] hover:underline flex items-center space-x-1 transition-colors"
-                    >
-                      <span>Get Free Key</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
+                    {!showSetupGuide && (
+                      <a
+                        href="https://mdblist.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-[#ADC6FF] hover:underline flex items-center space-x-1 transition-colors"
+                      >
+                        <span>Get Free Key</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -836,6 +814,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <p className="text-[10px] text-ts-muted leading-normal">
                     Stored locally in your browser and sent only to api.mdblist.com. Metadata fetched via your key is provided by MDBList.
                   </p>
+
+                  {/* Collapsible 3-step setup guide */}
+                  <div className="border-t border-ts-border pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupGuide((prev) => !prev)}
+                      aria-expanded={showSetupGuide}
+                      className="w-full flex items-center justify-between text-left text-[11px] font-semibold text-ts-text hover:text-ts-gold transition-colors"
+                    >
+                      <span>
+                        {hasSavedKey && !isKeyInvalid
+                          ? "Need a new key? Setup instructions"
+                          : "How to get your free key (~30 seconds)"}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-ts-muted flex-shrink-0 transition-transform duration-150 ${
+                          showSetupGuide ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {showSetupGuide && (
+                      <ol className="mt-2 list-decimal list-inside space-y-1 text-[11px] text-ts-muted leading-relaxed">
+                        <li>
+                          Sign in or create a free account at{" "}
+                          <a
+                            href="https://mdblist.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#ADC6FF] hover:underline inline-flex items-center gap-0.5 font-medium"
+                          >
+                            <span>mdblist.com</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          .
+                        </li>
+                        <li>
+                          Click your username dropdown in the top right → <strong className="text-ts-text">Preferences</strong>, then scroll to <strong className="text-ts-text">API Access</strong> and copy your key.
+                        </li>
+                        <li>
+                          Paste it above and click <strong className="text-ts-text">Save Settings</strong>.
+                        </li>
+                      </ol>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

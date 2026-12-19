@@ -66,13 +66,56 @@ describe("MovieDetailPopover", () => {
     expect(container?.textContent).not.toContain("Dolby Cinema at AMC");
   });
 
-  it("returns null when neither genre nor plot is available", () => {
-    const movie = createMockMovie({ genre: null, plot: null });
+  it("returns null when no popover metadata is available", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      year: null,
+      released: null,
+      backdrop_url: null,
+    });
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
     expect(container?.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
+  it("renders formatted release date and backdrop image when available", () => {
+    const movie = createMockMovie({
+      released: "2024-03-01",
+      year: "2024",
+      backdrop_url: "https://image.tmdb.org/t/p/w780/dune2-backdrop.jpg",
+    });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("Released Mar 1, 2024");
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute("src")).toBe("https://image.tmdb.org/t/p/w780/dune2-backdrop.jpg");
+  });
+
+  it("falls back to year when exact release date is missing", () => {
+    const movie = createMockMovie({ released: null, year: "1975" });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("1975");
+  });
+
+  it("uses Releasing label for future release dates", () => {
+    const movie = createMockMovie({ released: "2099-07-04", year: "2099" });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("Releasing Jul 4, 2099");
   });
 
   it("handles mouse events for popover dwell time", () => {

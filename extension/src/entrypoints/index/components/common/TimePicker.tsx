@@ -11,6 +11,8 @@ interface TimePickerProps {
   stepMinutes?: number;
   minTime?: string;
   maxTime?: string;
+  // Upper selectable bound in marathon-day minutes (default 1560 = 2:00am +1, max 1785 = 5:45am +1)
+  rangeEndMinutes?: number;
 }
 
 export const TimePicker: React.FC<TimePickerProps> = ({
@@ -20,19 +22,21 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   stepMinutes = 15,
   minTime,
   maxTime,
+  rangeEndMinutes = 1560,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Generate options throughout the day from 6:00am to 2:00am next day (360m to 1560m)
+  // Generate options throughout the day from 6:00am to rangeEndMinutes (default 2:00am next day = 1560m)
+  const effectiveRangeEnd = Math.min(1785, Math.max(1560, rangeEndMinutes));
   const timeOptions: {
     label: string;
     displayLabel: string;
     minutes: number;
     isNextDay: boolean;
   }[] = [];
-  for (let m = 360; m <= 1560; m += stepMinutes) {
+  for (let m = 360; m <= effectiveRangeEnd; m += stepMinutes) {
     const norm = m % 1440;
     const baseStr = minutesToTimeString(norm);
     const isNextDay = m >= 1440;
@@ -79,20 +83,20 @@ export const TimePicker: React.FC<TimePickerProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         title={isNextDay ? `${baseDisplay} (+1 day)` : baseDisplay}
-        className="w-full bg-ts-card hover:bg-ts-high border border-ts-border rounded px-2.5 py-1.5 text-xs text-ts-text flex items-center justify-between transition-colors focus:outline-none focus:border-ts-gold"
+        className="w-full bg-ts-card hover:bg-ts-high border border-ts-border rounded px-2 py-1.5 text-xs text-ts-text flex items-center justify-between transition-colors focus:outline-none focus:border-ts-gold"
       >
-        <div className="flex items-center space-x-1.5 truncate">
-          <Clock className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
-          <span className="truncate font-mono font-medium text-xs tabular-nums">
+        <div className="flex items-center space-x-1 whitespace-nowrap">
+          <Clock className="w-3 h-3 text-ts-gold flex-shrink-0" />
+          <span className="font-medium text-xs tabular-nums whitespace-nowrap">
             {baseDisplay}
             {isNextDay && (
-              <sup className="text-[10px] font-bold text-ts-gold ml-0.5 select-none leading-none -top-1 relative">
+              <sup className="text-[9px] font-bold text-ts-gold ml-px select-none leading-none -top-1 relative">
                 +1
               </sup>
             )}
           </span>
         </div>
-        <ChevronDown className="w-3 h-3 text-ts-muted flex-shrink-0 ml-1" />
+        <ChevronDown className="w-3 h-3 text-ts-muted flex-shrink-0 ml-0.5" />
       </button>
 
       {isOpen && (
@@ -148,7 +152,6 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                     </sup>
                   )}
                 </span>
-                {isMatch && <span className="text-[10px] text-blue-200">Selected</span>}
               </button>
             );
           })}

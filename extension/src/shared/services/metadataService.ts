@@ -222,6 +222,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           title: m.title,
           matched_title: fetched.matched_title || existing?.matched_title || m.title,
           year: fetched.year || existing?.year || String(showingYear),
+          released: fetched.released ?? existing?.released ?? m.released ?? null,
           rt_score: fetched.rt_score ?? existing?.rt_score ?? m.rt_score ?? null,
           audience_score:
             fetched.audience_score ?? existing?.audience_score ?? m.audience_score ?? null,
@@ -236,6 +237,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           genre: fetched.genre ?? existing?.genre ?? m.genre ?? null,
           plot: fetched.plot ?? existing?.plot ?? m.plot ?? null,
           poster_url: fetched.poster_url ?? existing?.poster_url ?? m.poster_url ?? null,
+          backdrop_url: fetched.backdrop_url ?? existing?.backdrop_url ?? m.backdrop_url ?? null,
           rt_fetch_attempted: fetched.rt_fetch_attempted ?? true,
           rt_lookup_done: fetched.rt_lookup_done ?? true,
           imdb_fetch_attempted: fetched.imdb_fetch_attempted ?? true,
@@ -278,6 +280,9 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
           imdb_id: updatedMeta.imdb_id,
           rated: updatedMeta.rated,
           genre: updatedMeta.genre,
+          year: updatedMeta.year,
+          released: updatedMeta.released,
+          backdrop_url: updatedMeta.backdrop_url,
           plot: updatedMeta.plot,
         },
       });

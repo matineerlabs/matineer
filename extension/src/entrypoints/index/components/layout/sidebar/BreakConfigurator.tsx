@@ -199,8 +199,8 @@ export const BreakConfigurator: React.FC<BreakConfiguratorProps> = () => {
                 </div>
 
                 {isInactive && (
-                  <div className="flex items-center space-x-1 text-[11px] text-ts-warning pt-0.5">
-                    <AlertTriangle className="w-3 h-3 flex-shrink-0" />
+                  <div className="flex items-start gap-1.5 text-[11px] leading-snug text-ts-warning pt-0.5">
+                    <AlertTriangle className="w-3 h-3 flex-shrink-0 mt-[2px]" />
                     <span>
                       Inactive: {numMovies} {numMovies === 1 ? "movie" : "movies"} only accommodates {maxAllowedBreaks} {maxAllowedBreaks === 1 ? "break" : "breaks"}
                     </span>

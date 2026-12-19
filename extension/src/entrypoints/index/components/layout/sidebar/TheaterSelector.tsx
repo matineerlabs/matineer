@@ -75,7 +75,7 @@ export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
             handleOpenTheaterModal();
           }
         }}
-        className={`border rounded-md p-2 flex items-center justify-between transition-colors duration-100 ${
+        className={`border rounded-md p-2.5 flex items-start justify-between gap-2 transition-colors duration-100 ${
           isScraping
             ? "opacity-60 cursor-not-allowed bg-ts-low border-ts-border/60 pointer-events-none"
             : isDropdownOpen
@@ -94,24 +94,24 @@ export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
             : "Click to select your AMC theater"
         }
       >
-        <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-          <div className="w-7 h-7 rounded bg-ts-low border border-ts-border flex items-center justify-center flex-shrink-0 text-ts-gold transition-colors">
+        <div className="flex items-start space-x-2.5 min-w-0 flex-1">
+          <div className="w-7 h-7 mt-0.5 rounded bg-ts-low border border-ts-border flex items-center justify-center flex-shrink-0 text-ts-gold transition-colors">
             <MapPin className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0 flex-1">
             <span
-              className="font-semibold text-xs text-ts-text line-clamp-2 leading-tight block"
+              className="font-semibold text-xs text-ts-text line-clamp-2 leading-snug text-balance block"
               title={primaryLabel}
             >
               {primaryLabel}
             </span>
-            <span className="text-[11px] text-ts-muted mt-0.5 block leading-none truncate">
+            <span className="text-[11px] text-ts-muted mt-1 block leading-none truncate">
               {secondaryLabel}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center space-x-1 flex-shrink-0 text-ts-muted group-hover:text-ts-text transition-colors">
+        <div className="flex items-center space-x-1 flex-shrink-0 mt-1.5 text-ts-muted group-hover:text-ts-text transition-colors">
           <ChevronDown
             className={`w-4 h-4 transition-transform ${
               isDropdownOpen ? "rotate-180" : ""
