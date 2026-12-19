@@ -638,15 +638,16 @@ const AppContent: React.FC = () => {
   // If the calendar day rolls over past the currently selected date, advance to today
   useEffect(() => {
     if (selectedDate && selectedDate < todayStr) {
-      handleUnpinShowing();
-      setSchedules([]);
       if (isOverlayMode) {
         const rolloverKey = `${theaterId}|${todayStr}`;
         if (lastRolloverTargetRef.current === rolloverKey) return;
+        handleUnpinShowing();
+        setSchedules([]);
+        cacheLookupSeqRef.current += 1;
+        cachedViewTargetRef.current = null;
         const url = buildAmcShowtimesUrl(theaterId, todayStr);
         if (url) {
           lastRolloverTargetRef.current = rolloverKey;
-          cachedViewTargetRef.current = null;
           setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
           postToHost({
             type: "MATINEER_NAVIGATE_AMC",
@@ -655,6 +656,8 @@ const AppContent: React.FC = () => {
         }
         return;
       }
+      handleUnpinShowing();
+      setSchedules([]);
       setSelectedDate(todayStr);
       setMovies([]);
     }

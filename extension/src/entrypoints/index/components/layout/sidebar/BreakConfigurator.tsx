@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Coffee,
@@ -55,6 +55,15 @@ export const BreakConfigurator: React.FC = () => {
   } = useMarathonConfig();
 
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const removeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = removeTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const hasLunch = breaks.some((b) => b.intent === "Lunch");
   const hasDinner = breaks.some((b) => b.intent === "Dinner");
@@ -71,10 +80,14 @@ export const BreakConfigurator: React.FC = () => {
 
   const handleRemove = (id: string) => {
     setRemovingId(id);
-    setTimeout(() => {
+    const existing = removeTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      removeTimersRef.current.delete(id);
       onRemoveBreak(id);
       setRemovingId((curr) => (curr === id ? null : curr));
     }, 75);
+    removeTimersRef.current.set(id, timer);
   };
 
   return (

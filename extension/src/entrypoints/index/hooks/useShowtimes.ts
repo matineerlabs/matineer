@@ -76,22 +76,26 @@ export function useShowtimes(
     }
   }, []);
 
-  // Cancel in-flight showtimes loading
-  const handleCancelShowtimesLoading = useCallback(() => {
+  const stopMetadataStream = useCallback(() => {
     clearDismissTimer();
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
     if (metadataUnsubRef.current) {
       metadataUnsubRef.current();
       metadataUnsubRef.current = null;
     }
+    setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+  }, [clearDismissTimer]);
+
+  // Cancel in-flight showtimes loading
+  const handleCancelShowtimesLoading = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    stopMetadataStream();
     setSettledKey(currentKey);
     setIsScraping(false);
     setScrapeStatus("");
-    setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-  }, [clearDismissTimer, currentKey]);
+  }, [stopMetadataStream, currentKey]);
 
   // Cancel in-flight ratings metadata stream
   const handleCancelMetadata = useCallback(() => {
@@ -237,17 +241,7 @@ export function useShowtimes(
       setScrapeStatus(force ? "Scraping live showtimes..." : "Loading showtimes...");
 
       // Clean up any ongoing metadata stream
-      if (metadataUnsubRef.current) {
-        metadataUnsubRef.current();
-        metadataUnsubRef.current = null;
-      }
-
-      setMetadataProgress({
-        isOpen: false,
-        status: "idle",
-        current: 0,
-        total: 0,
-      });
+      stopMetadataStream();
 
       try {
         const data = await fetchShowtimes(
@@ -333,12 +327,7 @@ export function useShowtimes(
     if (!externalEnabled || !externalSync) return;
 
     if (externalSync.isLoading) {
-      clearDismissTimer();
-      if (metadataUnsubRef.current) {
-        metadataUnsubRef.current();
-        metadataUnsubRef.current = null;
-      }
-      setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+      stopMetadataStream();
       setMovies([]);
       setIsScraping(true);
       setScrapeStatus("Syncing AMC page showtimes...");
@@ -347,12 +336,7 @@ export function useShowtimes(
     }
 
     if (externalSync.error) {
-      clearDismissTimer();
-      if (metadataUnsubRef.current) {
-        metadataUnsubRef.current();
-        metadataUnsubRef.current = null;
-      }
-      setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+      stopMetadataStream();
       setMovies([]);
       setLoadError(externalSync.error);
       setScrapeStatus(`Error: ${externalSync.error}`);
@@ -366,14 +350,11 @@ export function useShowtimes(
         (selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
         (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
       ) {
-        clearDismissTimer();
-        if (metadataUnsubRef.current) {
-          metadataUnsubRef.current();
-          metadataUnsubRef.current = null;
-        }
-        setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+        stopMetadataStream();
         setMovies([]);
         setShowtimesUrl("");
+        setLoadError(null);
+        setScrapeStatus("Syncing AMC page showtimes...");
         return;
       }
       const sanitizedMovies = sanitizeMovies(externalSync.showtimes.movies || []);

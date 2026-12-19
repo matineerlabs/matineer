@@ -248,6 +248,7 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
                     onClose();
                   }}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       onSelectTheater(t.id);

@@ -18,6 +18,7 @@ import {
 import { solveSchedulesService } from '../shared/services/solverService';
 import { streamMetadataService, cancelMetadataStream } from '../shared/services/metadataService';
 import { getRemoteStatus } from '../shared/config/remoteStatus';
+import { isAmcShowtimesPath } from '../shared/utils/amcOverlayContext';
 
 const CONTENT_SCRIPT_ACTIONS = new Set<string>([
   'SET_TAB_OVERLAY_STATE',
@@ -295,9 +296,18 @@ export default defineBackground(() => {
         try {
           const tab = await chrome.tabs.get(tabId);
           const url = tab?.url || '';
-          const isOverlayHostUrl =
-            /^https:\/\/www\.amctheatres\.com\/movie-theatres\/[^/]+\/[^/]+\/showtimes(?:\/|\?|$)/i.test(url) ||
-            url.startsWith('https://queue.amctheatres.com/');
+          let isOverlayHostUrl = false;
+          if (url) {
+            try {
+              const parsed = new URL(url);
+              isOverlayHostUrl =
+                (parsed.origin === 'https://www.amctheatres.com' &&
+                  isAmcShowtimesPath(parsed.pathname)) ||
+                parsed.origin === 'https://queue.amctheatres.com';
+            } catch {
+              isOverlayHostUrl = false;
+            }
+          }
           if (tab?.id !== undefined && isOverlayHostUrl) {
             candidateTabs.push(tab);
           } else {

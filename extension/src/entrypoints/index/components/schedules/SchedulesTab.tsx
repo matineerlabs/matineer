@@ -223,13 +223,15 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     if (swapTimerRef.current) return;
 
     activeAnimRef.current?.cancel();
-    activeAnimRef.current = listEl!.animate(
+    const exitAnim = listEl!.animate(
       [
         { opacity: 1, transform: "translateY(0)" },
         { opacity: 0, transform: "translateY(-4px)" },
       ],
       { duration: 90, easing: "ease-in", fill: "forwards" }
     );
+    exitAnim?.finished?.catch(() => {});
+    activeAnimRef.current = exitAnim;
 
     swapTimerRef.current = setTimeout(() => {
       swapTimerRef.current = null;
@@ -250,13 +252,15 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     activeAnimRef.current = null;
 
     if (!listEl || typeof listEl.animate !== "function") return;
-    activeAnimRef.current = listEl.animate(
+    const enterAnim = listEl.animate(
       [
         { opacity: 0, transform: "translateY(5px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
       { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
+    enterAnim?.finished?.catch(() => {});
+    activeAnimRef.current = enterAnim;
   }, [displayed.sig]);
 
   useEffect(() => {

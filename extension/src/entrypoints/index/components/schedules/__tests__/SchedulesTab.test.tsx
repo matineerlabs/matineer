@@ -250,4 +250,84 @@ describe('SchedulesTab component', () => {
     expect(savedBtn).toBeDefined();
     expect(savedBtn!.textContent).toContain('Saved');
   });
+
+  it('cancels pending exit animation when switching A -> B -> A within 90ms', () => {
+    vi.useFakeTimers();
+    try {
+      const cancelSpy = vi.fn();
+      const origOffsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+      Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+        get() {
+          return document.body;
+        },
+        configurable: true,
+      });
+      const origAnimate = HTMLElement.prototype.animate;
+      HTMLElement.prototype.animate = vi.fn(() => ({
+        cancel: cancelSpy,
+        finished: Promise.resolve(),
+      })) as any;
+
+      const makeSched = (id: string, title: string) => ({
+        schedule_id: id,
+        start_min: 600,
+        end_min: 720,
+        start_time_str: '10:00am',
+        end_time_str: '12:00pm',
+        total_wasted_wait_min: 0,
+        has_premium: false,
+        premium_movie_count: 0,
+        timeline_items: [
+          {
+            item_type: 'movie' as const,
+            label: title,
+            start_min: 600,
+            end_min: 720,
+            duration_min: 120,
+            showing: {
+              title,
+              time: '10:00am',
+              format_name: 'Digital',
+              start_min: 600,
+              end_min: 720,
+              runtime_min: 120,
+              trailer_min: 20,
+              feature_start_min: 620,
+              is_premium: false,
+            },
+          },
+        ],
+      });
+
+      const schedA = makeSched('a', 'Lineup A') as any;
+      const schedB = makeSched('b', 'Lineup B') as any;
+
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedA]} isSolving={false} />);
+      });
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedB]} isSolving={false} />);
+      });
+      expect(cancelSpy).not.toHaveBeenCalled();
+
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedA]} isSolving={false} />);
+      });
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(container!.textContent).toContain('Lineup A');
+
+      HTMLElement.prototype.animate = origAnimate;
+      if (origOffsetParent) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', origOffsetParent);
+      } else {
+        delete (HTMLElement.prototype as any).offsetParent;
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

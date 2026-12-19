@@ -184,6 +184,9 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
     closeOnEscape: false,
   });
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) {
       previousFocusRef.current?.focus?.();
@@ -199,7 +202,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
         if (modalRef.current?.querySelector('[data-booking-open="true"]')) {
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -229,7 +232,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const groups = useMemo(
     () => groupSchedules(savedSchedules, groupBy, todayStr),

@@ -34,6 +34,18 @@ export function normalizeFormatName(formatName?: string | null): string {
 }
 
 /**
+ * Preserves display casing while trimming and treating empty or literal
+ * "undefined" values as "Digital".
+ */
+export function formatDisplayName(formatName?: string | null): string {
+  const trimmed = formatName?.trim() || '';
+  if (!trimmed || trimmed.toLowerCase() === 'undefined') {
+    return 'Digital';
+  }
+  return trimmed;
+}
+
+/**
  * Intersects available formats with saved format preferences, falling back to
  * all available formats when no saved preferences exist or the overlap is empty.
  */

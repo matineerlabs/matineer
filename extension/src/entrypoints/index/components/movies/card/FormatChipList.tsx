@@ -1,6 +1,6 @@
 import React from "react";
 import { Movie } from "../../../types/api";
-import { formatComparator, isPremiumFormat, normalizeFormatName } from "../../../../../shared/types/formats";
+import { formatComparator, formatDisplayName, isPremiumFormat, normalizeFormatName } from "../../../../../shared/types/formats";
 
 export { formatComparator };
 
@@ -27,8 +27,7 @@ export const FormatChipList: React.FC<FormatChipListProps> = ({
         Formats:
       </span>
       {sortedFormats.map((fmt) => {
-        const displayName =
-          !fmt || fmt.toLowerCase() === "undefined" ? "Digital" : fmt;
+        const displayName = formatDisplayName(fmt);
 
         const allShowtimesForFormat = showingsByFormat[fmt] || [];
         const allSoldOut =

@@ -1,4 +1,5 @@
 import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movie";
+import { formatDisplayName } from "../../../../shared/types/formats";
 import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import { formatDurationMinutes } from "../../../../shared/utils/time";
 import React, { useRef, useState } from "react";
@@ -200,10 +201,7 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
             if (item.item_type === TimelineItemType.MOVIE && item.showing) {
               const s = item.showing;
-              const fmtName =
-                !s.format_name || s.format_name.toLowerCase() === "undefined"
-                  ? "Digital"
-                  : s.format_name;
+              const fmtName = formatDisplayName(s.format_name);
               const isPrem = s.is_premium || isPremiumFormat(fmtName);
 
               const cardBorderClass = isPrem

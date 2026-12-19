@@ -455,6 +455,12 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     };
   }, []);
 
+  useEffect(() => {
+    transitionTimersRef.current.forEach((timer) => clearTimeout(timer));
+    transitionTimersRef.current.clear();
+    setDepartingCards({});
+  }, [contextKey]);
+
   useLayoutEffect(() => {
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
     prevLoadingRef.current = isLoading;
@@ -474,6 +480,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
         setDisplayedMoviesState({ movies, key: contextKey });
       }
       if (justFinishedLoading && isVisible && movies.length > 0 && typeof listEl?.animate === "function") {
+        (activeAnimRef.current as Animation | null)?.cancel();
         const anim = listEl.animate(
           [
             { opacity: 0, transform: "translateY(5px)" },
@@ -509,13 +516,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     if (swapTimerRef.current) return;
 
     activeAnimRef.current?.cancel();
-    activeAnimRef.current = listEl!.animate(
+    const exitAnim = listEl!.animate(
       [
         { opacity: 1, transform: "translateY(0)" },
         { opacity: 0, transform: "translateY(-4px)" },
       ],
       { duration: 90, easing: "ease-in", fill: "forwards" }
     );
+    exitAnim?.finished?.catch(() => {});
+    activeAnimRef.current = exitAnim;
 
     swapTimerRef.current = setTimeout(() => {
       swapTimerRef.current = null;
@@ -536,13 +545,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     activeAnimRef.current = null;
 
     if (!listEl || typeof listEl.animate !== "function") return;
-    activeAnimRef.current = listEl.animate(
+    const enterAnim = listEl.animate(
       [
         { opacity: 0, transform: "translateY(5px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
       { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
+    enterAnim?.finished?.catch(() => {});
+    activeAnimRef.current = enterAnim;
   }, [displayedMoviesState.key]);
 
   const effectiveMoviesList =
@@ -691,12 +702,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     }
     return items;
   };
-
-  const metadataPercent = useMemo(() => {
-    return renderedProgress && renderedProgress.total > 0
-      ? Math.min(100, Math.round((renderedProgress.current / renderedProgress.total) * 100))
-      : 0;
-  }, [renderedProgress?.current, renderedProgress?.total]);
 
   if (!isOverlayMode && showQuickStart && (!selectedTheaterId || !selectedDate)) {
     return (

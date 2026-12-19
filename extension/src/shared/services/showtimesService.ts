@@ -110,6 +110,18 @@ export async function enrichMoviesWithPreferences(
   return { movies, total_showings };
 }
 
+function getTheaterShowtimesUrl(theaterId: string): {
+  theaterObj: any;
+  baseUrl: string | undefined;
+} {
+  const theaterObj = theaters.find((t: any) => t.id === theaterId);
+  let baseUrl = theaterObj?.showtimes_url;
+  if (!baseUrl && theaterObj?.city_slug) {
+    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theaterId}/showtimes`;
+  }
+  return { theaterObj, baseUrl };
+}
+
 export interface FetchShowtimesParams {
   theater_id: string;
   date_str: string;
@@ -130,11 +142,7 @@ export async function getShowtimesService(
     }
   }
 
-  const theaterObj = theaters.find((t: any) => t.id === theater_id);
-  let baseUrl = theaterObj?.showtimes_url;
-  if (!baseUrl && theaterObj?.city_slug) {
-    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theater_id}/showtimes`;
-  }
+  const { theaterObj, baseUrl } = getTheaterShowtimesUrl(theater_id);
 
   if (!baseUrl) {
     throw new Error(
@@ -225,11 +233,7 @@ export async function getCachedShowtimesService(
     return null;
   }
 
-  const theaterObj = theaters.find((t: any) => t.id === theater_id);
-  let baseUrl = theaterObj?.showtimes_url;
-  if (!baseUrl && theaterObj?.city_slug) {
-    baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theater_id}/showtimes`;
-  }
+  const { theaterObj, baseUrl } = getTheaterShowtimesUrl(theater_id);
   const cleanCachedBase = baseUrl ? baseUrl.split('?')[0] : undefined;
 
   const enriched = await enrichMoviesWithPreferences(cachedShowtimes.movies, date_str);

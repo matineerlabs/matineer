@@ -769,6 +769,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           if (!inputKey.trim() && nextVal.trim()) {
                             setDraftShowRatings(true);
                           }
+                          verifySeqRef.current += 1;
+                          setIsVerifying(false);
                           setInputKey(nextVal);
                           setVerifyStatus(null);
                         }}
@@ -801,6 +803,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          verifySeqRef.current += 1;
+                          setIsVerifying(false);
                           setInputKey("");
                           setVerifyStatus(null);
                         }}

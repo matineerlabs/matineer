@@ -4,7 +4,24 @@ import {
   scoreMdblistCandidate,
   fetchMetadataSingle,
   MdblistApiError,
+  normalizeBackdropUrl,
 } from '../metadataScraper';
+
+describe('normalizeBackdropUrl', () => {
+  it('rewrites TMDB backdrop sizes to w780 and collapses duplicate slashes', () => {
+    expect(
+      normalizeBackdropUrl('https://image.tmdb.org/t/p/original//abc123.jpg')
+    ).toBe('https://image.tmdb.org/t/p/w780/abc123.jpg');
+    expect(
+      normalizeBackdropUrl('https://image.tmdb.org/t/p/w1280/xyz.jpg')
+    ).toBe('https://image.tmdb.org/t/p/w780/xyz.jpg');
+    expect(normalizeBackdropUrl('https://example.com/backdrop.jpg')).toBe(
+      'https://example.com/backdrop.jpg'
+    );
+    expect(normalizeBackdropUrl('')).toBeNull();
+    expect(normalizeBackdropUrl(null)).toBeNull();
+  });
+});
 
 describe('parseAmcTitle', () => {
   const CURRENT_YEAR = 2026;

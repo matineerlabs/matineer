@@ -409,7 +409,6 @@ export default defineContentScript({
         postStateToIframe();
       } catch (err: any) {
         if (!isOverlayOpen || seq !== syncSeq) return;
-        lastFingerprint = '';
         lastState = {
           ...ctx,
           isLoading: false,
@@ -521,7 +520,7 @@ export default defineContentScript({
           const alreadyUpdated =
             window.location.href !== urlBeforeSwitch ||
             isAmcResultsLoading(document) ||
-            (latestCtx.theaterId === theaterId && latestCtx.dateStr === dateStr);
+            (latestCtx.theaterId === theaterId && (!dateStr || latestCtx.dateStr === dateStr));
           if (!alreadyUpdated) {
             void setTabOverlayOpen(true).finally(() => {
               window.location.href = url;
