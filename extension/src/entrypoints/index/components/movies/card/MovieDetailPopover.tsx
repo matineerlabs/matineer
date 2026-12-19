@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Movie } from "../../../types/api";
+import { safeHttpUrl } from "../../../../../shared/utils/url";
+import { formatLocalDateStr } from "../../../../../shared/utils/time";
 
 export interface MovieDetailPopoverProps {
   movie: Movie;
@@ -9,14 +11,6 @@ export interface MovieDetailPopoverProps {
   onMouseLeave?: () => void;
 }
 
-function getLocalTodayStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function formatReleaseDate(released?: string | null, year?: string | null): string | null {
   if (released) {
     const trimmed = released.trim();
@@ -24,7 +18,7 @@ function formatReleaseDate(released?: string | null, year?: string | null): stri
     if (match) {
       const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
       if (!Number.isNaN(date.getTime())) {
-        const prefix = trimmed > getLocalTodayStr() ? "Releasing" : "Released";
+        const prefix = trimmed > formatLocalDateStr(new Date()) ? "Releasing" : "Released";
         return `${prefix} ${date.toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
@@ -113,13 +107,14 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
           : `opacity-0 ${closedOffsetClass} scale-[0.98] pointer-events-none`
       } left-0`}
     >
-      {backdropUrl && (
+      {safeHttpUrl(backdropUrl) && (
         <div className="relative h-24 w-full bg-ts-low">
           <img
-            src={backdropUrl}
+            src={safeHttpUrl(backdropUrl)!}
             alt=""
             aria-hidden="true"
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={() => setBackdropFailed(true)}
             className="h-full w-full object-cover object-[50%_10%]"
           />

@@ -1,4 +1,5 @@
 import { normalizeMpaRating } from './movie';
+import { safeHttpUrl } from './url';
 
 export const META_LOG_PREFIX = '[Matineer:Meta]';
 
@@ -405,13 +406,13 @@ export function scoreMdblistCandidate(
 
 export function normalizeBackdropUrl(url: unknown): string | null {
   if (typeof url !== 'string') return null;
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-  const tmdbMatch = trimmed.match(/^(https?:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\/+(.*)$/i);
+  const safe = safeHttpUrl(url);
+  if (!safe) return null;
+  const tmdbMatch = safe.match(/^https?:\/\/(image\.tmdb\.org\/t\/p\/)[^/]+\/+(.*)$/i);
   if (tmdbMatch) {
-    return `${tmdbMatch[1]}w780/${tmdbMatch[2]}`;
+    return `https://${tmdbMatch[1]}w780/${tmdbMatch[2]}`;
   }
-  return trimmed;
+  return safe;
 }
 
 export async function fetchMetadataSingle(

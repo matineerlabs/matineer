@@ -9,6 +9,7 @@ import { QuickStartCard } from "../common/QuickStartGuide";
 import { useOptionalSettings } from "../../context/SettingsContext";
 import { getStorageItem, setStorageItem, STORAGE_KEYS } from "../../../../shared/utils/storage";
 import { isAmcQueueError } from "../../../../shared/utils/amcQueue";
+import { safeHttpUrl } from "../../../../shared/utils/url";
 
 interface MoviesTabProps {
   movies: Movie[];
@@ -799,9 +800,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {showtimesUrl && (
+              {safeHttpUrl(showtimesUrl) && (
                 <a
-                  href={showtimesUrl}
+                  href={safeHttpUrl(showtimesUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -832,9 +833,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       );
     }
 
+    const dateLabel = formatFriendlyDate(selectedDate);
+    const forDate = dateLabel ? ` for ${dateLabel}` : "";
     const isNetworkError = /failed to fetch|networkerror/i.test(loadError);
     const friendlyMessage = isNetworkError
-      ? `We couldn't reach AMCTheatres.com for ${formatFriendlyDate(selectedDate)}. Check your internet connection and try again.`
+      ? `We couldn't reach AMCTheatres.com${forDate}. Check your internet connection and try again.`
       : "Showtimes couldn't be retrieved from AMC right now. Try again in a moment, or open the theater page directly on AMC.";
 
     return (
@@ -851,7 +854,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
               {isNetworkError
                 ? "Couldn't connect to AMC"
-                : `Couldn't load showtimes for ${formatFriendlyDate(selectedDate)}`}
+                : `Couldn't load showtimes${forDate}`}
             </h3>
             <p className="text-xs text-ts-muted leading-relaxed text-pretty">
               {friendlyMessage}
@@ -870,9 +873,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 <span>Try Again</span>
               </button>
             )}
-            {showtimesUrl && (
+            {safeHttpUrl(showtimesUrl) && (
               <a
-                href={showtimesUrl}
+                href={safeHttpUrl(showtimesUrl)!}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
@@ -1147,9 +1150,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                     <span>Refresh Showtimes</span>
                   </button>
                 )}
-                {showtimesUrl && (
+                {safeHttpUrl(showtimesUrl) && (
                   <a
-                    href={showtimesUrl}
+                    href={safeHttpUrl(showtimesUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"

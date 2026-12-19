@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Film } from "lucide-react";
+import { safeHttpUrl } from "../../../../../shared/utils/url";
 
 export interface MoviePosterProps {
   posterUrl?: string | null;
@@ -39,13 +40,16 @@ export const MoviePoster: React.FC<MoviePosterProps> = ({ posterUrl, title }) =>
       });
   };
 
+  const safePosterUrl = safeHttpUrl(posterUrl);
+
   return (
     <div className="w-12 h-12 rounded-full overflow-hidden bg-dark-surface border border-dark-border flex-shrink-0 flex items-center justify-center">
-      {posterUrl && !errored ? (
+      {safePosterUrl && !errored ? (
         <img
           ref={imgRef}
-          src={posterUrl}
+          src={safePosterUrl}
           alt={title}
+          referrerPolicy="no-referrer"
           onLoad={handleLoad}
           onError={() => setErrored(true)}
           className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${

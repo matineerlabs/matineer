@@ -2,6 +2,7 @@ import { TimelineItemType, isPremiumFormat } from "../../../../shared/types/movi
 import { formatDisplayName } from "../../../../shared/types/formats";
 import { getBreakDisplayName } from "../../../../shared/types/breaks";
 import { formatDurationMinutes } from "../../../../shared/utils/time";
+import { safeHttpUrl } from "../../../../shared/utils/url";
 import React, { useRef, useState } from "react";
 import { Bookmark, Clock, Film, Sparkles, Trash2 } from "lucide-react";
 import { Schedule } from "../../types/api";
@@ -248,10 +249,11 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
                       {/* Poster thumbnail */}
                       <div className="w-8 h-8 rounded-full overflow-hidden bg-ts-dim border border-ts-border flex-shrink-0 flex items-center justify-center">
-                        {s.poster_url && !failedPosters[s.poster_url] ? (
+                        {safeHttpUrl(s.poster_url) && !failedPosters[s.poster_url!] ? (
                           <img
-                            src={s.poster_url}
+                            src={safeHttpUrl(s.poster_url)!}
                             alt={s.title}
+                            referrerPolicy="no-referrer"
                             onError={() =>
                               setFailedPosters((prev) => ({ ...prev, [s.poster_url!]: true }))
                             }

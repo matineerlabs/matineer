@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { AppSettings, DEFAULT_APP_SETTINGS } from "../../../shared/types/settings";
 import { loadAppSettings, saveAppSettings } from "../../../shared/utils/storage";
 import { resetMovieStatuses } from "../api/client";
@@ -25,6 +25,7 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
   onHistoryReset,
 }) => {
   const [settings, setSettings] = useState<AppSettings>(initialSettings || DEFAULT_APP_SETTINGS);
+  const settingsRef = useRef<AppSettings>(initialSettings || DEFAULT_APP_SETTINGS);
   const [isLoaded, setIsLoaded] = useState<boolean>(!!initialSettings);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
     if (!initialSettings) {
       loadAppSettings().then((loaded) => {
         if (mounted) {
+          settingsRef.current = loaded;
           setSettings(loaded);
           setIsLoaded(true);
         }
@@ -43,10 +45,17 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
   }, [initialSettings]);
 
   const updateSettings = useCallback(async (partial: Partial<AppSettings>) => {
-    const next = { ...settings, ...partial };
-    await saveAppSettings(next);
-    setSettings(next);
-  }, [settings]);
+    const prev = settingsRef.current;
+    const next = { ...prev, ...partial };
+    settingsRef.current = next;
+    try {
+      await saveAppSettings(next);
+      setSettings(next);
+    } catch (err) {
+      settingsRef.current = prev;
+      throw err;
+    }
+  }, []);
 
   const resetHistory = useCallback(async (status: UserMovieStatus): Promise<number> => {
     const count = await resetMovieStatuses(status);

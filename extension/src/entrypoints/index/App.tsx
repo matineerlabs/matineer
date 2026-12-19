@@ -277,8 +277,14 @@ const AppContent: React.FC = () => {
       (targetTheater?.city_slug
         ? `${AMC_HOST_ORIGIN}/movie-theatres/${targetTheater.city_slug}/${targetTheater.id}/showtimes`
         : "");
-    if (!baseUrl && resolvedId && resolvedId === resolveTheaterId(theaterId)) {
-      baseUrl = overlayState.showtimes?.showtimes_url || "";
+    if (
+      !baseUrl &&
+      resolvedId &&
+      resolvedId === resolveTheaterId(theaterId) &&
+      overlayState.showtimes?.theater_id &&
+      resolveTheaterId(overlayState.showtimes.theater_id) === resolvedId
+    ) {
+      baseUrl = overlayState.showtimes.showtimes_url || "";
     }
     if (!baseUrl) return "";
     const cleanBase = baseUrl.split("?")[0] ?? baseUrl;
@@ -288,7 +294,14 @@ const AppContent: React.FC = () => {
   const launcherTargetUrl = useMemo(() => {
     if (isOverlayMode || !theaterId || !selectedDate) return "";
     return buildAmcShowtimesUrl(theaterId, selectedDate);
-  }, [isOverlayMode, theaterId, selectedDate, theaters, overlayState.showtimes?.showtimes_url]);
+  }, [
+    isOverlayMode,
+    theaterId,
+    selectedDate,
+    theaters,
+    overlayState.showtimes?.showtimes_url,
+    overlayState.showtimes?.theater_id,
+  ]);
 
   // 1. Hook: Showtime fetching, caching, and RT/IMDb live streaming
   const {

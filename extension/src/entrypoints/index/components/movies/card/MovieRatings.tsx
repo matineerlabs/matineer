@@ -1,5 +1,6 @@
 import React from "react";
 import { Star } from "lucide-react";
+import { isValidImdbId } from "../../../../../shared/utils/url";
 
 export interface MovieRatingsProps {
   rtScore?: string | null;
@@ -27,8 +28,8 @@ export const MovieRatings: React.FC<MovieRatingsProps> = ({
   const rtSearchUrl = `https://www.rottentomatoes.com/search?search=${encodeURIComponent(
     title
   )}`;
-  const imdbUrl = imdbId
-    ? `https://www.imdb.com/title/${imdbId}/`
+  const imdbUrl = isValidImdbId(imdbId)
+    ? `https://www.imdb.com/title/${imdbId.trim()}/`
     : `https://www.imdb.com/find/?q=${encodeURIComponent(title)}&s=tt`;
 
   const getRtColor = (valStr?: string | null) => {

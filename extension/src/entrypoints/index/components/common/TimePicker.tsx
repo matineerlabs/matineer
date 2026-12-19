@@ -102,7 +102,8 @@ export const TimePicker: React.FC<TimePickerProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="absolute z-40 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-dark-card border border-dark-border rounded-lg shadow-2xl py-1 text-xs divide-y divide-dark-border/40 animate-in fade-in zoom-in-95 duration-100"
+          data-timepicker-dropdown="true"
+          className="absolute z-40 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-ts-high border border-ts-outline rounded-lg shadow-2xl py-1 text-xs divide-y divide-ts-border/60 animate-in fade-in zoom-in-95 duration-100"
         >
           {timeOptions.map((opt, i) => {
             const isMatch = Math.abs(opt.minutes - currentMinutes) < 2;
@@ -114,13 +115,13 @@ export const TimePicker: React.FC<TimePickerProps> = ({
               return (
                 <div
                   key={`${opt.label}-${i}`}
-                  className="w-full text-left px-3 py-1.5 flex items-center justify-between text-gray-600 bg-dark-card/40 cursor-not-allowed opacity-35 select-none"
+                  className="w-full text-left px-3 py-1.5 flex items-center justify-between text-ts-muted bg-ts-card/40 cursor-not-allowed opacity-35 select-none"
                   title="Time falls outside the valid range"
                 >
                   <span className="line-through flex items-center">
                     <span>{opt.label}</span>
                     {opt.isNextDay && (
-                      <sup className="text-[10px] font-bold text-gray-500 ml-0.5 -top-0.5 relative select-none">
+                      <sup className="text-[10px] font-bold text-ts-muted ml-0.5 -top-0.5 relative select-none">
                         +1
                       </sup>
                     )}
@@ -140,14 +141,18 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                 }}
                 className={`w-full text-left px-3 py-1.5 transition flex items-center justify-between ${
                   isMatch
-                    ? "bg-brand-blue text-brand-text font-bold"
-                    : "text-gray-300 hover:bg-dark-surface hover:text-brand-text"
+                    ? "bg-ts-gold text-ts-onGold font-bold"
+                    : "text-ts-text hover:bg-ts-card"
                 }`}
               >
                 <span className="flex items-center">
                   <span>{opt.label}</span>
                   {opt.isNextDay && (
-                    <sup className="text-[10px] font-bold text-blue-400 ml-0.5 -top-0.5 relative select-none">
+                    <sup
+                      className={`text-[10px] font-bold ml-0.5 -top-0.5 relative select-none ${
+                        isMatch ? "text-ts-onGold" : "text-ts-gold"
+                      }`}
+                    >
                       +1
                     </sup>
                   )}

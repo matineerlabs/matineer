@@ -337,6 +337,12 @@ export default defineContentScript({
 
       if (!ignoreLoading && isAmcResultsLoading(document)) {
         clearFastPathTimer();
+        if (!loadingFallbackTimer) {
+          loadingFallbackTimer = setTimeout(() => {
+            loadingFallbackTimer = null;
+            void syncShowtimes({ force: true, ignoreLoading: true });
+          }, LOADING_FALLBACK_MS);
+        }
         if (!lastState || !lastState.isLoading) {
           lastState = {
             ...ctx,
@@ -409,6 +415,7 @@ export default defineContentScript({
         postStateToIframe();
       } catch (err: any) {
         if (!isOverlayOpen || seq !== syncSeq) return;
+        lastFingerprint = '';
         lastState = {
           ...ctx,
           isLoading: false,
@@ -516,11 +523,14 @@ export default defineContentScript({
         fastPathFallbackTimer = setTimeout(() => {
           fastPathFallbackTimer = null;
           isAwaitingFastPathSwap = false;
-          const latestCtx = extractAmcPageContext(document, window.location);
+          const latestUrl = new URL(window.location.href);
+          const urlDateParam = latestUrl.searchParams.get('date');
           const alreadyUpdated =
             window.location.href !== urlBeforeSwitch ||
             isAmcResultsLoading(document) ||
-            (latestCtx.theaterId === theaterId && (!dateStr || latestCtx.dateStr === dateStr));
+            (isDateOnlySwitch
+              ? Boolean(urlDateParam && urlDateParam === dateStr)
+              : extractAmcPageContext(document, window.location).theaterId === theaterId);
           if (!alreadyUpdated) {
             void setTabOverlayOpen(true).finally(() => {
               window.location.href = url;

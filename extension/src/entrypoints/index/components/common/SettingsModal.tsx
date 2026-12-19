@@ -221,8 +221,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [verifyStatus, isOpen]);
 
-  // Handle escape key and click outside
-  useClickOutside(modalRef, onClose, isOpen);
+  // Handle escape key and click outside (let open TimePicker dropdown close first)
+  useClickOutside(
+    modalRef,
+    () => {
+      if (modalRef.current?.querySelector('[data-timepicker-dropdown="true"]')) {
+        return;
+      }
+      onClose();
+    },
+    isOpen
+  );
 
   if (!isOpen) return null;
 
@@ -403,7 +412,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div
         ref={modalRef}
-        className="w-full max-w-2xl bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text max-h-[90vh] flex flex-col"
+        className="w-full max-w-2xl bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text h-[min(680px,90vh)] flex flex-col"
       >
         {/* Pinned Header */}
         <div className="flex items-center justify-between p-4 px-5 border-b border-ts-border flex-shrink-0 bg-ts-card">
@@ -493,7 +502,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="flex-1 overflow-y-auto p-5 text-xs bg-ts-low"
+            className="flex-1 overflow-y-auto [scrollbar-gutter:stable] p-5 text-xs bg-ts-low"
           >
             {activeTab === "scheduling" && (
               <div className="space-y-4">
@@ -586,7 +595,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-ts-muted leading-normal">
-                    Negative values allow arriving during pre-show trailers; positive values provide comfortable transition buffer.
+                    Negative values allow arriving during pre-show trailers; positive values provide comfortable transition time.
                   </p>
                 </div>
 
@@ -744,17 +753,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <label htmlFor="settings-mdblist-key" className="font-semibold text-ts-text">
                       API Key
                     </label>
-                    {!showSetupGuide && (
-                      <a
-                        href="https://mdblist.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] text-[#ADC6FF] hover:underline flex items-center space-x-1 transition-colors"
-                      >
-                        <span>Get Free Key</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
-                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -899,7 +897,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-ts-card border border-ts-border rounded-md divide-y divide-ts-border">
                   {[
                     {
                       id: "seen" as const,
@@ -907,7 +905,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked as seen.",
                       buttonLabel: "Reset Watched",
                       Icon: Film,
-                      iconColor: "text-ts-success",
+                      iconColor: "text-ts-gold",
                       hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
@@ -920,7 +918,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all movies marked won't watch.",
                       buttonLabel: "Reset Won't Watch",
                       Icon: Ban,
-                      iconColor: "text-ts-error",
+                      iconColor: "text-ts-gold",
                       hoverBorder: "hover:border-ts-outline",
                       disabled: isResetting,
                       loading: isResetting,
@@ -933,7 +931,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear all cached AMC schedules.",
                       buttonLabel: "Reset Showtimes",
                       Icon: Calendar,
-                      iconColor: "text-[#ADC6FF]",
+                      iconColor: "text-ts-gold",
                       hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "showtimes",
@@ -949,7 +947,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       description: "Clear cached RT & IMDb scores.",
                       buttonLabel: "Reset Ratings",
                       Icon: Sparkles,
-                      iconColor: "text-[#E8CCFF]",
+                      iconColor: "text-ts-gold",
                       hoverBorder: "hover:border-ts-outline",
                       disabled: clearingTarget !== null,
                       loading: clearingTarget === "metadata",
@@ -965,51 +963,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     return (
                       <div
                         key={card.id}
-                        className="bg-ts-card border border-ts-border rounded-md p-3 flex flex-col justify-between space-y-2.5"
+                        className="p-3.5 flex items-center justify-between gap-4"
                       >
-                        <div>
-                          <div className="flex items-center space-x-1.5 text-ts-text font-semibold mb-1">
+                        <div className="flex items-start space-x-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded bg-ts-low border border-ts-border flex items-center justify-center flex-shrink-0 mt-0.5">
                             <CardIcon className={`w-3.5 h-3.5 ${card.iconColor}`} />
-                            <span>{card.title}</span>
                           </div>
-                          <p className="text-[11px] text-ts-muted leading-snug">
-                            {card.description}
-                          </p>
+                          <div className="min-w-0">
+                            <div className="text-ts-text font-semibold leading-snug">
+                              {card.title}
+                            </div>
+                            <p className="text-[11px] text-ts-muted leading-snug mt-0.5">
+                              {card.description}
+                            </p>
+                          </div>
                         </div>
 
-                        {isConfirming ? (
-                          <div className="flex items-center space-x-1.5 pt-0.5">
+                        <div className="flex-shrink-0">
+                          {isConfirming ? (
+                            <div className="flex items-center space-x-1.5">
+                              <button
+                                type="button"
+                                disabled={card.disabled}
+                                onClick={card.onConfirm}
+                                className="bg-ts-errorContainer hover:bg-red-800 border border-ts-error/40 disabled:opacity-50 text-ts-onErrorContainer text-[11px] font-semibold py-1.5 px-2.5 rounded transition-colors"
+                              >
+                                {card.loading ? "Resetting..." : "Confirm"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingReset(null)}
+                                className="px-2 py-1.5 text-[11px] text-ts-muted hover:text-ts-text rounded hover:bg-ts-high transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
                               disabled={card.disabled}
-                              onClick={card.onConfirm}
-                              className="flex-1 bg-ts-errorContainer hover:bg-red-800 border border-ts-error/40 disabled:opacity-50 text-ts-onErrorContainer text-[11px] font-semibold py-1.5 px-2 rounded transition-colors"
+                              onClick={() => setConfirmingReset(card.id)}
+                              className={`bg-ts-low hover:bg-ts-high border border-ts-border ${card.hoverBorder} text-ts-text text-[11px] font-semibold py-1.5 px-3 rounded flex items-center space-x-1.5 transition-colors disabled:opacity-50 whitespace-nowrap`}
                             >
-                              {card.loading ? "Resetting..." : "Confirm"}
+                              {card.showSpinner && card.loading ? (
+                                <Loader2 className={`w-3 h-3 animate-spin ${card.iconColor}`} />
+                              ) : (
+                                <RotateCcw className={`w-3 h-3 ${card.iconColor}`} />
+                              )}
+                              <span>{card.buttonLabel}</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmingReset(null)}
-                              className="px-2 py-1.5 text-[11px] text-ts-muted hover:text-ts-text rounded hover:bg-ts-high transition-colors"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={card.disabled}
-                            onClick={() => setConfirmingReset(card.id)}
-                            className={`w-full bg-ts-low hover:bg-ts-high border border-ts-border ${card.hoverBorder} text-ts-text text-[11px] font-semibold py-1.5 px-2.5 rounded flex items-center justify-center space-x-1.5 transition-colors disabled:opacity-50`}
-                          >
-                            {card.showSpinner && card.loading ? (
-                              <Loader2 className={`w-3 h-3 animate-spin ${card.iconColor}`} />
-                            ) : (
-                              <RotateCcw className={`w-3 h-3 ${card.iconColor}`} />
-                            )}
-                            <span>{card.buttonLabel}</span>
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </div>
                     );
                   })}

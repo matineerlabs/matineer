@@ -122,7 +122,8 @@ export default defineContentScript({
       mountTarget?.appendChild(bannerHost);
 
       if (document.body) {
-        document.body.style.paddingTop = '48px';
+        const measuredHeight = Math.ceil(bannerHost.getBoundingClientRect().height);
+        document.body.style.paddingTop = `${measuredHeight > 0 ? measuredHeight : 48}px`;
       }
     }
 

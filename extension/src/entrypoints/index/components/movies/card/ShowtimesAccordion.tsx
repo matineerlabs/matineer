@@ -3,6 +3,7 @@ import { ChevronDown, Pin, Ticket } from "lucide-react";
 import { Movie, PinnedShowing, ShowingItem } from "../../../types/api";
 import { formatComparator } from "./FormatChipList";
 import { formatDisplayName, isPremiumFormat, normalizeFormatName } from "../../../../../shared/types/formats";
+import { safeHttpUrl } from "../../../../../shared/utils/url";
 
 export interface ShowtimesAccordionProps {
   movie: Movie;
@@ -183,42 +184,50 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                               <div className="px-2.5 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider border-b border-dark-border/40 mb-1">
                                 Screenings @ {s.time}
                               </div>
-                              {urls.map((u, uIdx) => (
-                                <a
-                                  key={`${s.time}-aud-${uIdx}`}
-                                  href={u}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => onCloseScreeningDropdown()}
-                                  className="flex items-center justify-between px-2.5 py-1.5 text-xs text-gray-200 hover:text-gray-100 hover:bg-dark-hover transition group/item"
-                                >
-                                  <span className="font-medium">
-                                    Screening #{uIdx + 1}
-                                  </span>
-                                  <Ticket className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
-                                </a>
-                              ))}
+                              {urls.map((u, uIdx) => {
+                                const safeUrl = safeHttpUrl(u);
+                                if (!safeUrl) return null;
+                                return (
+                                  <a
+                                    key={`${s.time}-aud-${uIdx}`}
+                                    href={safeUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => onCloseScreeningDropdown()}
+                                    className="flex items-center justify-between px-2.5 py-1.5 text-xs text-gray-200 hover:text-gray-100 hover:bg-dark-hover transition group/item"
+                                  >
+                                    <span className="font-medium">
+                                      Screening #{uIdx + 1}
+                                    </span>
+                                    <Ticket className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
+                                  </a>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
-                      ) : (
-                        <a
-                          href={s.url || urls[0] || "#"}
-                          target={s.url || urls[0] ? "_blank" : undefined}
-                          rel="noopener noreferrer"
-                          className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
-                          title={
-                            s.url || urls[0]
-                              ? `Open AMC tickets for ${s.time}`
-                              : `${s.time} showtime`
-                          }
-                        >
-                          <span className="tabular-nums whitespace-nowrap">{s.time}</span>
-                          {(s.url || urls[0]) && (
+                      ) : (() => {
+                        const bookingUrl = safeHttpUrl(s.url || urls[0]);
+                        return bookingUrl ? (
+                          <a
+                            href={bookingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
+                            title={`Open AMC tickets for ${s.time}`}
+                          >
+                            <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                             <Ticket className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
-                          )}
-                        </a>
-                      )}
+                          </a>
+                        ) : (
+                          <span
+                            className="flex-1 min-w-0 px-2 py-1 font-medium flex items-center justify-between gap-1 rounded-l"
+                            title={`${s.time} showtime`}
+                          >
+                            <span className="tabular-nums whitespace-nowrap">{s.time}</span>
+                          </span>
+                        );
+                      })()}
 
                       {/* Right: Pin / unpin this showing button */}
                       {(onPinShowing || onSelectAnchor) && (
