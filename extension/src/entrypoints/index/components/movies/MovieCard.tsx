@@ -3,10 +3,13 @@ import { normalizeMpaRating } from '../../../../shared/utils/movie';
 import React, { useState, useRef, useEffect } from "react";
 import {
   AlertTriangle,
+  Ban,
   ChevronDown,
   ChevronUp,
   Clock,
+  Eye,
   MoreVertical,
+  RotateCcw,
 } from "lucide-react";
 import { Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import {
@@ -145,11 +148,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
 
   return (
     <div
-      className={`bg-ts-card border rounded-md p-3.5 space-y-2.5 transition-colors duration-100 ${
-        movie.status === MovieDayStatus.MUST_SEE
-          ? "border-ts-gold"
-          : "border-ts-border hover:border-ts-outline/60"
-      } ${
+      className={`bg-ts-card border border-ts-border hover:border-ts-outline/60 rounded-md p-3.5 space-y-2.5 transition-colors duration-100 ${
         menuOpen ? "relative z-40" : screeningDropdownKey ? "relative z-30" : "relative"
       }`}
     >
@@ -281,20 +280,30 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         {/* Right: Preference segmented buttons + More menu TOGETHER, with tucked pinned badge underneath */}
         <div className="flex flex-col items-start gap-1 flex-shrink-0 self-start">
           <div className="flex items-center space-x-1.5">
-            <div className="inline-flex bg-ts-low p-0.5 rounded border border-ts-border flex-shrink-0 gap-0.5">
+            <div className="relative inline-grid grid-cols-3 bg-ts-low p-0.5 rounded border border-ts-border flex-shrink-0">
+              <span
+                aria-hidden="true"
+                className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-sm pointer-events-none transition-[transform,background-color] duration-150 ease-out ${
+                  movie.status === MovieDayStatus.MUST_SEE
+                    ? "translate-x-0 bg-ts-gold"
+                    : movie.status === MovieDayStatus.INCLUDE
+                    ? "translate-x-full bg-ts-regular"
+                    : "translate-x-[200%] bg-ts-highest"
+                }`}
+              />
               {[MovieDayStatus.MUST_SEE, MovieDayStatus.INCLUDE, MovieDayStatus.EXCLUDE].map((st) => {
                 const active = movie.status === st;
                 return (
                   <button
                     key={MOVIE_DAY_STATUS_LABELS[st]}
                     onClick={() => onStatusChange(st)}
-                    className={`text-xs px-2.5 py-0.5 rounded-sm font-semibold transition-colors duration-100 whitespace-nowrap ${
+                    className={`relative z-10 text-xs px-2 py-0.5 rounded-sm font-semibold transition-colors duration-150 ease-out whitespace-nowrap text-center ${
                       active
                         ? st === MovieDayStatus.MUST_SEE
-                          ? "bg-ts-gold text-ts-onGold"
+                          ? "text-ts-onGold"
                           : st === MovieDayStatus.INCLUDE
-                          ? "bg-ts-regular text-white"
-                          : "bg-ts-highest text-ts-text"
+                          ? "text-white"
+                          : "text-ts-text"
                         : "text-ts-muted hover:text-ts-text"
                     }`}
                   >
@@ -324,27 +333,79 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 <MoreVertical className="w-4 h-4" />
               </button>
               {menuOpen && (
-                <div className="absolute right-0 mt-1 w-36 bg-ts-high border border-ts-border rounded-md shadow-2xl py-1 z-50 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUserStatusChange(movie.user_status === UserMovieStatus.SEEN ? UserMovieStatus.ACTIVE : UserMovieStatus.SEEN);
-                      closeMenu();
-                    }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors"
-                  >
-                    {movie.user_status === UserMovieStatus.SEEN ? "Unmark Seen" : "👁 Mark Watched"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUserStatusChange(movie.user_status === UserMovieStatus.WONT_WATCH ? UserMovieStatus.ACTIVE : UserMovieStatus.WONT_WATCH);
-                      closeMenu();
-                    }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors"
-                  >
-                    {movie.user_status === UserMovieStatus.WONT_WATCH ? "Unmark Won't Watch" : "🚫 Won't Watch"}
-                  </button>
+                <div className="absolute right-0 mt-1 w-48 bg-ts-high border border-ts-border rounded-md shadow-2xl py-1 z-50 text-xs">
+                  {!movie.user_status || movie.user_status === UserMovieStatus.ACTIVE ? (
+                    <>
+                      <div className="px-3 pt-1 pb-1 mb-1 border-b border-ts-border text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
+                        Hide from list
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUserStatusChange(UserMovieStatus.SEEN);
+                          closeMenu();
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
+                        <span>Watched</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUserStatusChange(UserMovieStatus.WONT_WATCH);
+                          closeMenu();
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <span className="w-3.5 h-3.5 flex items-center justify-center flex-shrink-0">
+                          <Ban className="w-3 h-3 text-ts-gold" />
+                        </span>
+                        <span>Won't Watch</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUserStatusChange(UserMovieStatus.ACTIVE);
+                          closeMenu();
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
+                        <span>Restore to list</span>
+                      </button>
+                      {movie.user_status === UserMovieStatus.SEEN ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUserStatusChange(UserMovieStatus.WONT_WATCH);
+                            closeMenu();
+                          }}
+                          className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <span className="w-3.5 h-3.5 flex items-center justify-center flex-shrink-0">
+                            <Ban className="w-3 h-3 text-ts-gold" />
+                          </span>
+                          <span>Move to Won't Watch</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUserStatusChange(UserMovieStatus.SEEN);
+                            closeMenu();
+                          }}
+                          className="w-full text-left px-3 py-1.5 hover:bg-ts-highest text-ts-text transition-colors flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
+                          <span>Move to Watched</span>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>

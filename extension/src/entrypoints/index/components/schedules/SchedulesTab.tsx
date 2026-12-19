@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { AlertTriangle, Film, Info, Loader2, Pin } from "lucide-react";
 import { PinnedShowing, Schedule } from "../../types/api";
 import { ScheduleCard } from "./ScheduleCard";
@@ -139,7 +139,20 @@ const EmptyScheduleNotice: React.FC<EmptyScheduleNoticeProps> = ({
   );
 };
 
-export const SchedulesTab: React.FC<SchedulesTabProps> = ({
+function getScheduleKey(schedule: Schedule, fallbackIdx: number): string {
+  const items = Array.isArray(schedule.timeline_items)
+    ? schedule.timeline_items
+        .map((it) =>
+          it.item_type === "movie"
+            ? `m:${it.showing?.title ?? it.label}@${it.start_min}:${it.showing?.format_name ?? ""}`
+            : `${it.item_type}:${it.label}@${it.start_min}-${it.end_min}`
+        )
+        .join(",")
+    : "";
+  return items || `${schedule.schedule_id}-${fallbackIdx}`;
+}
+
+export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   schedules,
   isSolving,
   mustSeeTitles = [],
@@ -152,8 +165,126 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
   const marathonConfig = useOptionalMarathonConfig();
   const numMovies = propNumMovies ?? marathonConfig?.numMovies ?? 3;
   const safeSchedules = Array.isArray(schedules) ? schedules : [];
-  const strictSchedules = safeSchedules.filter((s) => !s.is_relaxed);
-  const relaxedSchedules = safeSchedules.filter((s) => s.is_relaxed);
+  const withKeys = (() => {
+    const counts = new Map<string, number>();
+    return safeSchedules.map((schedule, idx) => {
+      const base = getScheduleKey(schedule, idx);
+      const count = counts.get(base) ?? 0;
+      counts.set(base, count + 1);
+      const key = count === 0 ? base : `${base}#${count}`;
+      return { schedule, key };
+    });
+  })();
+  const strictSchedules = withKeys.filter((e) => !e.schedule.is_relaxed);
+  const relaxedSchedules = withKeys.filter((e) => e.schedule.is_relaxed);
+  const schedulesSig = withKeys
+    .map((e) => `${e.schedule.is_relaxed ? "r" : "s"}:${e.key}`)
+    .join("|");
+
+  // Hybrid FLIP + fade-in animation refs
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevPositionsRef = useRef<Map<string, number>>(new Map());
+  const prevSigRef = useRef<string>("");
+  const activeAnimsRef = useRef<Animation[]>([]);
+
+  useLayoutEffect(() => {
+    const listEl = listRef.current;
+    if (!listEl) return;
+
+    const isVisible = listEl.offsetParent !== null;
+    if (!isVisible) {
+      prevPositionsRef.current = new Map();
+      prevSigRef.current = schedulesSig;
+      return;
+    }
+
+    const cardEls = Array.from(
+      listEl.querySelectorAll<HTMLElement>("[data-schedule-id]")
+    );
+    const nextPositions = new Map<string, number>();
+    for (const el of cardEls) {
+      const id = el.dataset.scheduleId;
+      if (id) {
+        nextPositions.set(id, el.getBoundingClientRect().top);
+      }
+    }
+
+    const prevPositions = prevPositionsRef.current;
+    const prevSig = prevSigRef.current;
+    prevPositionsRef.current = nextPositions;
+    prevSigRef.current = schedulesSig;
+
+    // Skip on initial mount or when the order/set hasn't changed
+    if (prevSig === schedulesSig || cardEls.length === 0 || prevPositions.size === 0) {
+      return;
+    }
+
+    // Cancel any in-flight animations from rapid slider/filter changes
+    for (const anim of activeAnimsRef.current) {
+      anim.cancel();
+    }
+    activeAnimsRef.current = [];
+
+    let sharedCount = 0;
+    for (const id of nextPositions.keys()) {
+      if (prevPositions.has(id)) sharedCount += 1;
+    }
+
+    const canAnimate = typeof cardEls[0]?.animate === "function";
+    if (!canAnimate) return;
+
+    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const newAnims: Animation[] = [];
+
+    if (sharedCount === 0) {
+      // Complete replacement (e.g. 2 → 3 movies): gentle simultaneous settle (no flash to black)
+      for (const el of cardEls.slice(0, 8)) {
+        newAnims.push(
+          el.animate(
+            [
+              { opacity: 0.65, transform: "translateY(6px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            { duration: 180, easing }
+          )
+        );
+      }
+    } else {
+      // Hybrid FLIP: shared cards glide to new rank, new cards settle in gently
+      for (const el of cardEls) {
+        const id = el.dataset.scheduleId;
+        if (!id) continue;
+        const prevTop = prevPositions.get(id);
+        const nextTop = nextPositions.get(id);
+        if (prevTop !== undefined && nextTop !== undefined) {
+          const deltaY = prevTop - nextTop;
+          if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < 1800) {
+            newAnims.push(
+              el.animate(
+                [
+                  { transform: `translateY(${deltaY}px)` },
+                  { transform: "translateY(0)" },
+                ],
+                { duration: 220, easing }
+              )
+            );
+          }
+        } else {
+          newAnims.push(
+            el.animate(
+              [
+                { opacity: 0.55, transform: "translateY(6px)" },
+                { opacity: 1, transform: "translateY(0)" },
+              ],
+              { duration: 180, easing }
+            )
+          );
+        }
+      }
+    }
+
+    activeAnimsRef.current = newAnims;
+  }, [schedulesSig]);
 
   // Only show "Recalculating..." spinner if solving takes longer than 250ms (avoids flicker)
   const [showRecalculating, setShowRecalculating] = useState(false);
@@ -184,7 +315,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
       )}
 
       {/* Schedule Cards List */}
-      <div className="space-y-4">
+      <div ref={listRef} className="space-y-4">
         {isSolving && safeSchedules.length === 0 ? (
           <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center text-gray-400 space-y-3 shadow-sm">
             <Loader2 className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-spin mx-auto" />
@@ -202,40 +333,49 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = ({
           />
         ) : (
           <>
-            {strictSchedules.map((schedule, idx) => (
-              <ScheduleCard
-                key={schedule.schedule_id || idx}
-                schedule={schedule}
-                rank={idx + 1}
-                isSaved={isScheduleSaved?.(schedule)}
-                onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
-              />
+            {strictSchedules.map(({ schedule, key }, idx) => (
+              <div key={key} data-schedule-id={key}>
+                <ScheduleCard
+                  schedule={schedule}
+                  rank={idx + 1}
+                  isSaved={isScheduleSaved?.(schedule)}
+                  onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
+                />
+              </div>
             ))}
 
             {relaxedSchedules.length > 0 && (
-              <div className="flex items-center gap-3 py-2">
-                <div className="h-px flex-1 bg-dark-border" />
-                <span className="text-xs font-semibold text-gray-300 bg-dark-surface border border-dark-border rounded-full px-3 py-1 tracking-wide">
-                  {strictSchedules.length === 0
-                    ? "No exact matches · Closest options outside your filters"
-                    : "Closest options slightly outside your filters"}
-                </span>
-                <div className="h-px flex-1 bg-dark-border" />
+              <div className="relative flex items-center py-2">
+                <div className="h-px w-full bg-ts-warning/25 absolute inset-x-0" aria-hidden="true" />
+                <div className="relative flex items-center space-x-2.5 pl-[17px]">
+                  <span
+                    aria-hidden="true"
+                    className="invisible border border-transparent font-mono font-semibold text-xs px-2 py-0.5 rounded-sm tabular-nums flex-shrink-0"
+                  >
+                    #1
+                  </span>
+                  <span className="text-xs font-semibold text-ts-text bg-ts-low border border-ts-warning/35 border-l-2 border-l-ts-warning rounded-sm px-2.5 py-1 flex-shrink-0">
+                    {strictSchedules.length === 0
+                      ? "No exact matches · Closest options outside your filters"
+                      : "Closest options slightly outside your filters"}
+                  </span>
+                </div>
               </div>
             )}
 
-            {relaxedSchedules.map((schedule, idx) => (
-              <ScheduleCard
-                key={schedule.schedule_id || `relaxed-${idx}`}
-                schedule={schedule}
-                rank={strictSchedules.length + idx + 1}
-                isSaved={isScheduleSaved?.(schedule)}
-                onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
-              />
+            {relaxedSchedules.map(({ schedule, key }, idx) => (
+              <div key={key} data-schedule-id={key}>
+                <ScheduleCard
+                  schedule={schedule}
+                  rank={strictSchedules.length + idx + 1}
+                  isSaved={isScheduleSaved?.(schedule)}
+                  onToggleSave={onToggleSaveSchedule ? () => onToggleSaveSchedule(schedule) : undefined}
+                />
+              </div>
             ))}
           </>
         )}
       </div>
     </div>
   );
-};
+});

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, X } from "lucide-react";
 import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState, fetchCachedShowtimes } from "./api/client";
 import type { RemoteStatusResponse, ShowtimesResponse } from "../../shared/types/schemas";
@@ -11,7 +11,7 @@ import { QuickStartModal } from "./components/common/QuickStartGuide";
 import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
 import { MoviesTab } from "./components/movies/MoviesTab";
 import { SchedulesTab } from "./components/schedules/SchedulesTab";
-import { Theater } from "./types/api";
+import { Schedule, Theater } from "./types/api";
 import { useShowtimes, useMoviePreferences, useScheduleSolver, useCurrentDate, useSavedSchedules } from "./hooks";
 import { MarathonConfigProvider } from "./context/MarathonConfigContext";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
@@ -25,6 +25,99 @@ import { resolveTheaterId } from "../../shared/utils/theaterAliases";
 
 const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
 
+interface ScheduleCountPillProps {
+  count: number;
+  isActive: boolean;
+}
+
+const ScheduleCountPill: React.FC<ScheduleCountPillProps> = ({
+  count,
+  isActive,
+}) => {
+  const prevCountRef = useRef(count);
+  const rollSeqRef = useRef(0);
+  const [displayCount, setDisplayCount] = useState(count);
+  const [roll, setRoll] = useState<{
+    dir: "inc" | "dec";
+    from: number;
+    seq: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const prev = prevCountRef.current;
+    prevCountRef.current = count;
+    if (count === prev) return;
+
+    if (count === 0) {
+      // Keep last non-zero count visible while the pill collapses left.
+      setRoll(null);
+      return;
+    }
+
+    if (prev === 0) {
+      setDisplayCount(count);
+      setRoll(null);
+      return;
+    }
+
+    rollSeqRef.current += 1;
+    setDisplayCount(count);
+    setRoll({
+      dir: count > prev ? "inc" : "dec",
+      from: prev,
+      seq: rollSeqRef.current,
+    });
+  }, [count]);
+
+  const isVisible = count > 0;
+
+  return (
+    <span
+      aria-hidden={!isVisible}
+      className={`inline-flex items-center justify-center h-4 rounded-sm font-mono text-[11px] leading-none tabular-nums overflow-hidden whitespace-nowrap transition-[max-width,min-width,padding,margin,opacity] duration-200 ease-out ${
+        isActive
+          ? "bg-ts-onGold/15 text-ts-onGold"
+          : "bg-ts-highest text-ts-text"
+      } ${
+        isVisible
+          ? "!ml-1.5 min-w-[1.5rem] max-w-[3.5rem] px-1.5 opacity-100"
+          : "!ml-0 min-w-0 max-w-0 px-0 opacity-0 pointer-events-none"
+      }`}
+    >
+      <span className="relative inline-flex items-center justify-center h-full w-full">
+        {roll && (
+          <span
+            key={`out-${roll.seq}`}
+            aria-hidden="true"
+            onAnimationEnd={() =>
+              setRoll((curr) => (curr && curr.seq === roll.seq ? null : curr))
+            }
+            className={`absolute inset-0 inline-flex items-center justify-center ${
+              roll.dir === "inc"
+                ? "animate-dial-out-left"
+                : "animate-dial-out-right"
+            }`}
+          >
+            {roll.from}
+          </span>
+        )}
+        <span
+          key={roll ? `in-${roll.seq}` : `static-${displayCount}`}
+          className={`inline-flex items-center justify-center ${
+            roll
+              ? roll.dir === "inc"
+                ? "animate-dial-in-right"
+                : "animate-dial-in-left"
+              : ""
+          }`}
+        >
+          {displayCount}
+        </span>
+      </span>
+    </span>
+  );
+};
+
 const AppContent: React.FC = () => {
   const { settings } = useSettings();
   const isOverlayMode = useMemo(
@@ -33,6 +126,12 @@ const AppContent: React.FC = () => {
   );
   // Navigation
   const [activeTab, setActiveTab] = useState<"movies" | "schedules">("movies");
+  const hasSwitchedTabRef = useRef(false);
+  const prevTabRef = useRef(activeTab);
+  if (prevTabRef.current !== activeTab) {
+    hasSwitchedTabRef.current = true;
+    prevTabRef.current = activeTab;
+  }
 
   // Theaters & Dates
   const [theaters, setTheaters] = useState<Theater[]>([]);
@@ -62,10 +161,18 @@ const AppContent: React.FC = () => {
     setStorageItem(STORAGE_KEYS.MDBLIST_KEY_INVALID, invalid).catch(() => {});
   };
 
-  const openSettingsModal = (tab: SettingsTab = "scheduling") => {
+  const openSettingsModal = useCallback((tab: SettingsTab = "scheduling") => {
     setSettingsInitialTab(tab);
     setIsSettingsModalOpen(true);
-  };
+  }, []);
+
+  const handleOpenTheaterModal = useCallback(() => {
+    setIsTheaterModalOpen(true);
+  }, []);
+
+  const handleOpenIntegrationsSettings = useCallback(() => {
+    openSettingsModal("integrations");
+  }, [openSettingsModal]);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
@@ -178,7 +285,8 @@ const AppContent: React.FC = () => {
             cachedViewTargetRef.current = null;
             const host = hostPageContextRef.current;
             if (host.theaterId === theaterId && host.dateStr === selectedDate) {
-              postToHost({ type: "MATINEER_REQUEST_RESYNC" });
+              setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
+              postToHost({ type: "MATINEER_RELOAD_AMC" });
               return;
             }
             const url = buildAmcShowtimesUrl(theaterId, selectedDate);
@@ -281,6 +389,9 @@ const AppContent: React.FC = () => {
       setFavoriteTheaterIds(resolvedFavorites);
 
       if (isOverlayMode) {
+        if (effectiveTheaterId && catalogIds.has(effectiveTheaterId)) {
+          setTheaterId((prev) => prev || effectiveTheaterId);
+        }
         return;
       }
 
@@ -424,7 +535,16 @@ const AppContent: React.FC = () => {
       cachedViewTargetRef.current = null;
       const url = buildAmcShowtimesUrl(targetTheaterId, targetDateStr);
       if (url) {
-        setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
+        const targetTheaterName =
+          theaters.find((t) => t.id === targetTheaterId)?.name || "";
+        setTheaterId(targetTheaterId);
+        setSelectedDate(targetDateStr);
+        setOverlayState((prev) => ({
+          ...prev,
+          isLoading: true,
+          error: null,
+          theaterName: targetTheaterName || prev.theaterName,
+        }));
         postToHost({
           type: "MATINEER_NAVIGATE_AMC",
           payload: { theaterId: targetTheaterId, dateStr: targetDateStr, url },
@@ -649,6 +769,27 @@ const AppContent: React.FC = () => {
     }
   };
 
+  const handleRefreshShowtimes = useCallback(() => {
+    loadShowtimes(true);
+  }, [loadShowtimes]);
+
+  const handleIsScheduleSaved = useCallback(
+    (sched: Schedule) => isScheduleSaved(theaterId, selectedDate, sched),
+    [isScheduleSaved, theaterId, selectedDate]
+  );
+
+  const handleToggleSaveCurrentSchedule = useCallback(
+    (sched: Schedule) => {
+      handleToggleSaveSchedule(
+        theaterId,
+        currentTheater?.name || theaterId,
+        selectedDate,
+        sched
+      );
+    },
+    [handleToggleSaveSchedule, theaterId, currentTheater?.name, selectedDate]
+  );
+
   return (
     <MarathonConfigProvider value={marathonConfig}>
       <div className="flex h-screen w-screen overflow-x-auto overflow-y-hidden min-w-[960px] bg-ts-bg text-ts-text justify-center">
@@ -657,6 +798,7 @@ const AppContent: React.FC = () => {
           <Sidebar
             theaters={theaters}
             selectedTheaterId={theaterId}
+            selectedTheaterName={currentTheater?.name || overlayState.theaterName}
             onSelectTheater={handleSelectTheater}
             favoriteTheaterIds={favoriteTheaterIds}
             onToggleFavorite={handleToggleFavoriteTheater}
@@ -702,17 +844,10 @@ const AppContent: React.FC = () => {
                   >
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>Schedules</span>
-                    {schedules.length > 0 && (
-                      <span
-                        className={`inline-flex items-center justify-center h-4 px-1.5 rounded-sm font-mono text-[11px] leading-none tabular-nums ${
-                          activeTab === "schedules"
-                            ? "bg-ts-onGold/15 text-ts-onGold"
-                            : "bg-ts-highest text-ts-text"
-                        }`}
-                      >
-                        {schedules.length}
-                      </span>
-                    )}
+                    <ScheduleCountPill
+                      count={schedules.length}
+                      isActive={activeTab === "schedules"}
+                    />
                   </button>
 
                   <div className="w-px h-5 bg-ts-border mx-0.5 flex-shrink-0" />
@@ -737,11 +872,10 @@ const AppContent: React.FC = () => {
                       }`}
                     />
                     <span>Saved</span>
-                    {savedSchedules.length > 0 && (
-                      <span className="bg-ts-highest text-ts-text font-mono inline-flex items-center justify-center h-4 px-1.5 rounded-sm text-[11px] leading-none tabular-nums">
-                        {savedSchedules.length}
-                      </span>
-                    )}
+                    <ScheduleCountPill
+                      count={savedSchedules.length}
+                      isActive={false}
+                    />
                   </button>
                 </div>
 
@@ -860,12 +994,17 @@ const AppContent: React.FC = () => {
                   </div>
                 )}
 
-              {/* A-List Banner (Only shown on schedule booking tab) */}
-              {activeTab === "schedules" && <HeaderBanner />}
-
               {/* Active Tab Scrollable Content */}
               <div className="flex-1 overflow-y-auto pr-1">
-                <div className={activeTab === "movies" ? "" : "hidden"}>
+                <div
+                  className={
+                    activeTab === "movies"
+                      ? hasSwitchedTabRef.current
+                        ? "animate-tab-from-left"
+                        : ""
+                      : "hidden"
+                  }
+                >
                   <MoviesTab
                     movies={movies}
                     isLoading={isScraping}
@@ -881,8 +1020,8 @@ const AppContent: React.FC = () => {
                     onCancelLoading={handleCancelShowtimesLoading}
                     onCancelMetadata={handleCancelMetadata}
                     pinnedShowing={pinnedShowing}
-                    onOpenTheaterModal={() => setIsTheaterModalOpen(true)}
-                    onOpenSettings={() => openSettingsModal("integrations")}
+                    onOpenTheaterModal={handleOpenTheaterModal}
+                    onOpenSettings={handleOpenIntegrationsSettings}
                     onMovieStatusChange={handleMovieStatusChange}
                     onFormatToggle={handleFormatToggle}
                     onUserStatusChange={handleUserStatusChange}
@@ -890,7 +1029,7 @@ const AppContent: React.FC = () => {
                     onUnpinShowing={handleUnpinShowing}
                     onIncludeAll={handleIncludeAll}
                     onExcludeAll={handleExcludeAll}
-                    onRefreshShowtimes={() => loadShowtimes(true)}
+                    onRefreshShowtimes={handleRefreshShowtimes}
                     showQuickStart={showQuickStart}
                     onDismissQuickStart={dismissQuickStart}
                     isOverlayMode={isOverlayMode}
@@ -898,22 +1037,24 @@ const AppContent: React.FC = () => {
                   />
                 </div>
 
-                <div className={activeTab === "schedules" ? "" : "hidden"}>
+                <div
+                  className={
+                    activeTab === "schedules"
+                      ? `space-y-4 ${
+                          hasSwitchedTabRef.current ? "animate-tab-from-right" : ""
+                        }`
+                      : "hidden"
+                  }
+                >
+                  <HeaderBanner />
                   <SchedulesTab
                     schedules={schedules}
                     isSolving={isSolving}
                     mustSeeTitles={mustSeeTitles}
                     selectedMoviesCount={selectedMoviesCount}
                     pinnedShowing={pinnedShowing}
-                    isScheduleSaved={(sched) => isScheduleSaved(theaterId, selectedDate, sched)}
-                    onToggleSaveSchedule={(sched) =>
-                      handleToggleSaveSchedule(
-                        theaterId,
-                        currentTheater?.name || theaterId,
-                        selectedDate,
-                        sched
-                      )
-                    }
+                    isScheduleSaved={handleIsScheduleSaved}
+                    onToggleSaveSchedule={handleToggleSaveCurrentSchedule}
                   />
                 </div>
               </div>

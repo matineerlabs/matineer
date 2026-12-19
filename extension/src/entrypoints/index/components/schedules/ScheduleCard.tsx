@@ -302,20 +302,22 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
             return (
               <div
                 key={itemKey}
-                className={`border rounded px-3 py-2 flex items-center space-x-2.5 text-xs font-semibold bg-[#2E1A0B] text-[#FDBA74] transition-colors duration-150 ${
+                className={`text-[11px] pl-[15px] pr-3 py-1.5 flex items-center space-x-2 font-medium tabular-nums rounded border transition-colors duration-100 bg-[#2E1E0A] ${
                   isHovered
-                    ? "border-[#F97316] ring-1 ring-inset ring-[#F97316]/40"
-                    : "border-[#F97316]/30"
+                    ? "border-[#F59E0B] ring-1 ring-inset ring-[#F59E0B]/40 text-white"
+                    : "border-[#F59E0B]/30 text-[#FCD34D]"
                 }`}
               >
                 <span
-                  className="w-0.5 mx-0.5 self-stretch rounded-full bg-[#F97316] flex-shrink-0"
+                  className={`w-0.5 h-3 flex-shrink-0 ${
+                    isHovered ? "bg-[#FBBF24]" : "bg-[#F59E0B]"
+                  }`}
                   aria-hidden="true"
                 />
                 <span>
                   {getBreakDisplayName(item.label)}: {item.start_str} – {item.end_str} ({item.duration_min} min)
                   {breakNotes.length > 0 && (
-                    <span className="font-normal text-[#FDBA74]/85">
+                    <span className="font-normal text-[#FCD34D]/80">
                       {" "}· {breakNotes.join(", ")}
                     </span>
                   )}
@@ -374,11 +376,11 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                 key={itemKey}
                 className={`text-[11px] pl-[15px] pr-3 py-0.5 flex items-center space-x-2 font-medium tabular-nums rounded transition-colors duration-100 ${
                   isHovered
-                    ? "bg-ts-gold/15 text-white"
-                    : "text-ts-gold"
+                    ? "bg-slate-700/40 text-white"
+                    : "text-slate-300"
                 }`}
               >
-                <span className={`w-0.5 h-3 flex-shrink-0 ${isHovered ? "bg-ts-gold" : "bg-ts-gold/70"}`} />
+                <span className={`w-0.5 h-3 flex-shrink-0 ${isHovered ? "bg-slate-200" : "bg-slate-400/70"}`} />
                 <span>
                   Skip {overlapMin}m of trailers · {remainingTrailerMin}m until the next feature begins
                   {waitRel && (

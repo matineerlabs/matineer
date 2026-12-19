@@ -317,7 +317,7 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
     ));
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div
         ref={modalRef}
         tabIndex={-1}
@@ -332,20 +332,15 @@ export const SavedSchedulesModal: React.FC<SavedSchedulesModalProps> = ({
             <div className="w-8 h-8 rounded bg-ts-low border border-ts-border flex items-center justify-center text-ts-gold">
               <Bookmark className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-headline font-semibold text-base text-ts-text leading-tight">
-                  Saved Schedules
-                </h2>
-                {savedSchedules.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-ts-high font-mono text-[11px] text-ts-gold tabular-nums">
-                    {savedSchedules.length} saved
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-ts-muted leading-tight mt-0.5">
-                Snapshots saved across theaters and dates. Removing an entry only deletes the saved copy.
-              </p>
+            <div className="flex items-center gap-2">
+              <h2 className="font-headline font-semibold text-base text-ts-text leading-tight">
+                Saved Schedules
+              </h2>
+              {savedSchedules.length > 0 && (
+                <span className="px-2 py-0.5 rounded bg-ts-high font-mono text-[11px] text-ts-gold tabular-nums">
+                  {savedSchedules.length} saved
+                </span>
+              )}
             </div>
           </div>
 

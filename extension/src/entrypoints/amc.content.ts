@@ -507,6 +507,11 @@ export default defineContentScript({
         case 'MATINEER_REQUEST_RESYNC':
           void syncShowtimes({ force: true, ignoreLoading: false });
           break;
+        case 'MATINEER_RELOAD_AMC':
+          void setTabOverlayOpen(true).finally(() => {
+            window.location.reload();
+          });
+          break;
         case 'MATINEER_NAVIGATE_AMC':
           if (data.payload) {
             void handleNavigateAmc(data.payload);

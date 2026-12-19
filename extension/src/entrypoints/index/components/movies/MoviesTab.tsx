@@ -125,7 +125,7 @@ const MoviesTabSkeleton: React.FC<{
   );
 };
 
-export const MoviesTab: React.FC<MoviesTabProps> = ({
+export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   movies,
   isLoading = false,
   loadError = null,
@@ -186,7 +186,181 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     !isMdblistPromptDismissed;
 
   const [inactiveExpanded, setInactiveExpanded] = useState(false);
+  const [isInactiveRendered, setIsInactiveRendered] = useState(false);
+  const [isInactiveAnimating, setIsInactiveAnimating] = useState(false);
+  const [isInactiveFullyOpen, setIsInactiveFullyOpen] = useState(false);
+  const [isInactiveSectionRendered, setIsInactiveSectionRendered] = useState(false);
+  const [isInactiveSectionOpen, setIsInactiveSectionOpen] = useState(false);
+  const [isInactiveSectionSettled, setIsInactiveSectionSettled] = useState(false);
+  const lastInactiveCountsRef = useRef({ total: 0, seen: 0, wontWatch: 0 });
+  const [departingCards, setDepartingCards] = useState<
+    Record<
+      string,
+      {
+        movie: Movie;
+        from: "active" | "seen" | "wont_watch";
+        index: number;
+        collapsing: boolean;
+      }
+    >
+  >({});
+  const [restoredTitle, setRestoredTitle] = useState<string | null>(null);
+  const [inactiveBarPulse, setInactiveBarPulse] = useState(false);
+  const inactiveBarRef = useRef<HTMLDivElement>(null);
+  const transitionTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [renderedProgress, setRenderedProgress] = useState(metadataProgress);
+
+  useEffect(() => {
+    let animTimer: ReturnType<typeof setTimeout> | null = null;
+    let fullOpenTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (inactiveExpanded) {
+      setIsInactiveRendered(true);
+      const frame = requestAnimationFrame(() => {
+        setIsInactiveAnimating(true);
+      });
+      fullOpenTimer = setTimeout(() => {
+        setIsInactiveFullyOpen(true);
+      }, 160);
+
+      return () => {
+        cancelAnimationFrame(frame);
+        if (fullOpenTimer) clearTimeout(fullOpenTimer);
+      };
+    } else if (isInactiveRendered) {
+      setIsInactiveFullyOpen(false);
+      setIsInactiveAnimating(false);
+      animTimer = setTimeout(() => {
+        setIsInactiveRendered(false);
+      }, 150);
+
+      return () => {
+        if (animTimer) clearTimeout(animTimer);
+      };
+    }
+  }, [inactiveExpanded, isInactiveRendered]);
+
+  useEffect(() => {
+    const timers = transitionTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current);
+    };
+  }, []);
+
+  const triggerInactiveBarPulse = () => {
+    setInactiveBarPulse(false);
+    requestAnimationFrame(() => {
+      setInactiveBarPulse(true);
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => {
+        setInactiveBarPulse(false);
+        pulseTimerRef.current = null;
+      }, 850);
+    });
+  };
+
+  const scrollToInactive = () => {
+    inactiveBarRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    triggerInactiveBarPulse();
+  };
+
+  const clearDepartingCard = (title: string) => {
+    const timer = transitionTimersRef.current.get(title);
+    if (timer) {
+      clearTimeout(timer);
+      transitionTimersRef.current.delete(title);
+    }
+    setDepartingCards((prev) => {
+      if (!prev[title]) return prev;
+      const next = { ...prev };
+      delete next[title];
+      return next;
+    });
+  };
+
+  const handleCollapseTransitionEnd = (
+    title: string,
+    e: React.TransitionEvent<HTMLDivElement>
+  ) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "grid-template-rows") return;
+    clearDepartingCard(title);
+  };
+
+  const handleUserStatusChange = (
+    title: string,
+    currentStatus: UserMovieStatus | undefined,
+    targetStatus: UserMovieStatus
+  ) => {
+    const isCurrentlyActive = !currentStatus || currentStatus === UserMovieStatus.ACTIVE;
+    const isTargetActive = targetStatus === UserMovieStatus.ACTIVE;
+
+    // Switching between Watched and Won't Watch inside the hidden section applies immediately
+    if (isCurrentlyActive === isTargetActive) {
+      onUserStatusChange(title, targetStatus);
+      return;
+    }
+
+    const from: "active" | "seen" | "wont_watch" = isCurrentlyActive
+      ? "active"
+      : currentStatus === UserMovieStatus.SEEN
+      ? "seen"
+      : "wont_watch";
+    const sourceList =
+      from === "active" ? sortedActive : from === "seen" ? sortedSeen : sortedWontWatch;
+    const sourceIndex = sourceList.findIndex((item) => item.title === title);
+    const sourceMovie = sourceIndex >= 0 ? sourceList[sourceIndex] : undefined;
+
+    setActiveMenuTitle(null);
+
+    // Move the movie immediately so its replacement card & section state update simultaneously
+    onUserStatusChange(title, targetStatus);
+
+    if (!isTargetActive) {
+      triggerInactiveBarPulse();
+    }
+    setRestoredTitle(title);
+    if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current);
+    restoredTimerRef.current = setTimeout(() => {
+      setRestoredTitle(null);
+      restoredTimerRef.current = null;
+    }, 1100);
+
+    // Keep a collapsing ghost in the old list while the new card animates in.
+    // Skip when restoring the very last hidden movie so the whole hidden section squishes smoothly.
+    const shouldAnimateDeparture =
+      Boolean(sourceMovie) && !(isTargetActive && inactiveMovies.length === 1);
+
+    if (sourceMovie && shouldAnimateDeparture) {
+      setDepartingCards((prev) => ({
+        ...prev,
+        [title]: {
+          movie: sourceMovie,
+          from,
+          index: sourceIndex,
+          collapsing: false,
+        },
+      }));
+
+      // Start the collapse on the next frame so CSS transitions from 1fr -> 0fr
+      requestAnimationFrame(() => {
+        setDepartingCards((prev) =>
+          prev[title] ? { ...prev, [title]: { ...prev[title], collapsing: true } } : prev
+        );
+      });
+
+      const prevTimer = transitionTimersRef.current.get(title);
+      if (prevTimer) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        clearDepartingCard(title);
+      }, 280);
+      transitionTimersRef.current.set(title, timer);
+    }
+  };
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [activeMenuTitle, setActiveMenuTitle] = useState<string | null>(null);
   const [activeScreeningDropdown, setActiveScreeningDropdown] = useState<{
@@ -374,6 +548,72 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       sortedWontWatch: sWontWatch,
     };
   }, [movies, rankNonAListLast]);
+
+  // Keep last non-zero counts while the hidden section animates out
+  const hasInactive = inactiveMovies.length > 0;
+  if (hasInactive) {
+    lastInactiveCountsRef.current = {
+      total: inactiveMovies.length,
+      seen: sortedSeen.length,
+      wontWatch: sortedWontWatch.length,
+    };
+  }
+  const displayInactiveCounts = hasInactive
+    ? {
+        total: inactiveMovies.length,
+        seen: sortedSeen.length,
+        wontWatch: sortedWontWatch.length,
+      }
+    : lastInactiveCountsRef.current;
+
+  useEffect(() => {
+    let animTimer: ReturnType<typeof setTimeout> | null = null;
+    let settledTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (hasInactive) {
+      setIsInactiveSectionRendered(true);
+      const frame = requestAnimationFrame(() => {
+        setIsInactiveSectionOpen(true);
+      });
+      settledTimer = setTimeout(() => {
+        setIsInactiveSectionSettled(true);
+      }, 220);
+
+      return () => {
+        cancelAnimationFrame(frame);
+        if (settledTimer) clearTimeout(settledTimer);
+      };
+    } else if (isInactiveSectionRendered) {
+      setIsInactiveSectionSettled(false);
+      setIsInactiveSectionOpen(false);
+      setInactiveExpanded(false);
+      animTimer = setTimeout(() => {
+        setIsInactiveSectionRendered(false);
+      }, 210);
+
+      return () => {
+        if (animTimer) clearTimeout(animTimer);
+      };
+    }
+  }, [hasInactive, isInactiveSectionRendered]);
+
+  const mergeWithDeparting = (list: Movie[], from: "active" | "seen" | "wont_watch") => {
+    const items: Array<{ movie: Movie; departing: boolean; collapsing: boolean }> = list.map(
+      (movie) => ({ movie, departing: false, collapsing: false })
+    );
+    const departing = Object.values(departingCards)
+      .filter((d) => d.from === from && !list.some((m) => m.title === d.movie.title))
+      .sort((a, b) => a.index - b.index);
+    for (const d of departing) {
+      const insertAt = Math.min(d.index, items.length);
+      items.splice(insertAt, 0, {
+        movie: d.movie,
+        departing: true,
+        collapsing: d.collapsing,
+      });
+    }
+    return items;
+  };
 
   const metadataPercent = useMemo(() => {
     return renderedProgress && renderedProgress.total > 0
@@ -654,15 +894,22 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
         <div className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold flex-wrap gap-y-1">
           <div className="flex items-center space-x-1.5 flex-shrink-0">
             <Film className="w-4 h-4 text-ts-gold" />
-            <span>{activeMovies.length} Active Movies</span>
+            <span>{activeMovies.length} Movies</span>
           </div>
           <span className="text-ts-muted text-xs font-normal tabular-nums">
             ({mustSeeCount} Must See · {includedCount} Included · {excludedCount} Excluded)
           </span>
           {inactiveMovies.length > 0 && (
-            <span className="text-xs text-ts-outline font-normal tabular-nums">
-              · {inactiveMovies.length} hidden
-            </span>
+            <button
+              type="button"
+              onClick={scrollToInactive}
+              title="Jump to hidden movies"
+              className={`text-xs text-ts-outline hover:text-ts-gold font-normal tabular-nums transition-colors cursor-pointer ${
+                inactiveBarPulse ? "animate-hidden-count-flash" : ""
+              }`}
+            >
+              · <span className="hover:underline underline-offset-2">{inactiveMovies.length} hidden</span>
+            </button>
           )}
         </div>
 
@@ -741,7 +988,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       </div>
 
       {/* Active Movies List with Staggered Cascade */}
-      <div key={`${selectedTheaterId}:${selectedDate}`} className="space-y-2.5">
+      <div
+        key={`${selectedTheaterId}:${selectedDate}`}
+      >
         {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
           <div className="bg-ts-card border border-ts-border rounded-md p-12 text-center space-y-3">
             <p className="text-sm font-semibold text-ts-text">
@@ -773,144 +1022,200 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               )}
             </div>
           </div>
-        ) : activeMovies.length === 0 ? (
+        ) : activeMovies.length === 0 && !Object.values(departingCards).some((d) => d.from === "active") ? (
           <div className="bg-ts-card border border-ts-border rounded-md p-8 text-center text-ts-muted text-sm">
             All available movies on this date are marked as Watched or Won&apos;t Watch. Expand the section below to view or restore them.
           </div>
         ) : (
-          (sortedActive || []).map((m, idx) => (
-            <div
-              key={m.title}
-              className={`${shouldAnimate ? "animate-card-cascade" : ""} ${
-                activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                  ? "relative z-40"
-                  : "relative"
-              }`}
-              style={
-                shouldAnimate
-                  ? {
-                      animationDelay: `${Math.min(idx * 30, 240)}ms`,
-                      animationFillMode: "both",
-                    }
-                  : undefined
-              }
-            >
-              <MovieCard
-                movie={m}
-                pinnedShowing={pinnedShowing}
-                onStatusChange={(st) => onMovieStatusChange(m.title, st)}
-                onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
-                onPinShowing={onPinShowing}
-                onUnpinShowing={onUnpinShowing}
-                onSelectAnchor={onSelectAnchor}
-                isMenuOpen={activeMenuTitle === m.title}
-                onToggleMenu={() =>
-                  setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
+          mergeWithDeparting(sortedActive || [], "active").map(({ movie: m, departing, collapsing }, idx) => {
+            const isCollapsing = departing && collapsing;
+            const isRestored = !departing && restoredTitle === m.title;
+            return (
+              <div
+                key={m.title}
+                onTransitionEnd={(e) => departing && handleCollapseTransitionEnd(m.title, e)}
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                  isCollapsing
+                    ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+                    : "grid-rows-[1fr] opacity-100"
+                } ${
+                  shouldAnimate && !departing && !isRestored ? "animate-card-cascade" : ""
+                } ${
+                  activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
+                    ? "relative z-40"
+                    : "relative"
+                }`}
+                style={
+                  shouldAnimate && !departing && !isRestored
+                    ? {
+                        animationDelay: `${Math.min(idx * 30, 240)}ms`,
+                        animationFillMode: "both",
+                      }
+                    : undefined
                 }
-                onCloseMenu={() => setActiveMenuTitle(null)}
-                openScreeningDropdownKey={
-                  activeScreeningDropdown?.title === m.title
-                    ? activeScreeningDropdown.key
-                    : null
-                }
-                onToggleScreeningDropdown={(key) =>
-                  setActiveScreeningDropdown((prev) =>
-                    prev?.title === m.title && prev?.key === key
-                      ? null
-                      : { title: m.title, key }
-                  )
-                }
-                onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
-              />
-            </div>
-          ))
+              >
+                <div className={departing ? "overflow-hidden" : "min-h-0"}>
+                  <div className={`pb-2.5 ${isRestored ? "rounded-md" : ""}`}>
+                    <div className={isRestored ? "animate-card-restored" : ""}>
+                      <MovieCard
+                        movie={m}
+                        pinnedShowing={pinnedShowing}
+                        onStatusChange={(st) => onMovieStatusChange(m.title, st)}
+                        onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
+                        onUserStatusChange={(st) =>
+                          handleUserStatusChange(m.title, m.user_status, st)
+                        }
+                        onPinShowing={onPinShowing}
+                        onUnpinShowing={onUnpinShowing}
+                        onSelectAnchor={onSelectAnchor}
+                        isMenuOpen={activeMenuTitle === m.title}
+                        onToggleMenu={() =>
+                          setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
+                        }
+                        onCloseMenu={() => setActiveMenuTitle(null)}
+                        openScreeningDropdownKey={
+                          activeScreeningDropdown?.title === m.title
+                            ? activeScreeningDropdown.key
+                            : null
+                        }
+                        onToggleScreeningDropdown={(key) =>
+                          setActiveScreeningDropdown((prev) =>
+                            prev?.title === m.title && prev?.key === key
+                              ? null
+                              : { title: m.title, key }
+                          )
+                        }
+                        onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
 
       {/* Prominent, Left-Grouped Bottom Inactive Section */}
-      {inactiveMovies.length > 0 && (
-        <div className="pt-2">
-          <div className="bg-dark-surface/60 border border-dark-border/80 rounded-lg p-3 px-4">
+      {isInactiveSectionRendered && (
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            isInactiveSectionOpen
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className={isInactiveSectionSettled ? "min-h-0" : "min-h-0 overflow-hidden"}>
+            <div className="pt-2">
+          <div
+            ref={inactiveBarRef}
+            className={`bg-ts-low border border-ts-border rounded-md p-3 px-4 transition-colors scroll-mt-4 ${
+              inactiveBarPulse ? "animate-hidden-bar-pulse" : ""
+            }`}
+          >
             <button
+              type="button"
               onClick={() => setInactiveExpanded(!inactiveExpanded)}
-              className="flex items-center space-x-2.5 text-xs text-gray-300 hover:text-white font-semibold transition w-full text-left"
+              aria-expanded={inactiveExpanded}
+              className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold w-full text-left flex-wrap gap-y-1 group"
             >
-              {inactiveExpanded ? (
-                <ChevronDown className="w-4 h-4 text-brand-blue flex-shrink-0" />
-              ) : (
-                <ChevronRight className="w-4 h-4 text-brand-blue flex-shrink-0" />
-              )}
-              <EyeOff className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span>
-                {inactiveExpanded ? "Hide" : "Show"} Inactive Movies ({inactiveMovies.length} hidden
-                {[
-                  sortedSeen.length > 0 ? `${sortedSeen.length} Watched` : null,
-                  sortedWontWatch.length > 0 ? `${sortedWontWatch.length} Won't Watch` : null,
+              <div className="flex items-center space-x-1.5 flex-shrink-0">
+                <ChevronRight
+                  className={`w-4 h-4 text-ts-gold flex-shrink-0 transition-transform duration-150 ease-out ${
+                    inactiveExpanded ? "rotate-90" : ""
+                  }`}
+                />
+                <EyeOff className="w-4 h-4 text-ts-muted flex-shrink-0" />
+                <span className="group-hover:text-ts-gold transition-colors">
+                  {displayInactiveCounts.total} Hidden {displayInactiveCounts.total === 1 ? "Movie" : "Movies"}
+                </span>
+              </div>
+              <span className="text-ts-muted text-xs font-normal tabular-nums">
+                ({[
+                  displayInactiveCounts.seen > 0 ? `${displayInactiveCounts.seen} Watched` : null,
+                  displayInactiveCounts.wontWatch > 0 ? `${displayInactiveCounts.wontWatch} Won't Watch` : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ") &&
-                  `: ${[
-                    sortedSeen.length > 0 ? `${sortedSeen.length} Watched` : null,
-                    sortedWontWatch.length > 0 ? `${sortedWontWatch.length} Won't Watch` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}`}
-                )
+                  .join(" · ")})
               </span>
             </button>
 
-            {inactiveExpanded && (
-              <div className="space-y-4 mt-3 pt-3 border-t border-dark-border/40">
+            {isInactiveRendered && (
+              <div
+                className={`grid transition-[grid-template-rows,opacity,transform] duration-150 ease-out ${
+                  isInactiveAnimating && inactiveExpanded
+                    ? "grid-rows-[1fr] opacity-100 translate-y-0"
+                    : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none"
+                }`}
+              >
+                <div className={`min-h-0 ${isInactiveFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
+                  <div className="space-y-4 mt-3 pt-3 border-t border-ts-border">
                 {/* Watched Movies Subheader & Cards */}
                 {sortedSeen.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center space-x-2 text-xs font-semibold text-gray-200 pb-1.5 border-b border-dark-border/40">
-                      <Eye className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-ts-text pb-1.5 border-b border-ts-border">
+                      <Eye className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
                       <span>Watched Movies</span>
-                      <span className="text-gray-400 text-[11px] font-normal">({sortedSeen.length})</span>
+                      <span className="text-ts-muted text-[11px] font-normal tabular-nums">({sortedSeen.length})</span>
                     </div>
-                    <div className="space-y-2.5">
-                      {(sortedSeen || []).map((m) => (
-                        <div
-                          key={m.title}
-                          className={
-                            activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                              ? "relative z-40"
-                              : "relative"
-                          }
-                        >
-                          <MovieCard
-                            movie={m}
-                            hideStatusBadge
-                            pinnedShowing={pinnedShowing}
-                            onStatusChange={(st) => onMovieStatusChange(m.title, st)}
-                            onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                            onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
-                            onPinShowing={onPinShowing}
-                            onUnpinShowing={onUnpinShowing}
-                            onSelectAnchor={onSelectAnchor}
-                            isMenuOpen={activeMenuTitle === m.title}
-                            onToggleMenu={() =>
-                              setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
-                            }
-                            onCloseMenu={() => setActiveMenuTitle(null)}
-                            openScreeningDropdownKey={
-                              activeScreeningDropdown?.title === m.title
-                                ? activeScreeningDropdown.key
-                                : null
-                            }
-                            onToggleScreeningDropdown={(key) =>
-                              setActiveScreeningDropdown((prev) =>
-                                prev?.title === m.title && prev?.key === key
-                                  ? null
-                                  : { title: m.title, key }
-                              )
-                            }
-                            onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
-                          />
-                        </div>
-                      ))}
+                    <div>
+                      {mergeWithDeparting(sortedSeen || [], "seen").map(({ movie: m, departing, collapsing }) => {
+                        const isCollapsing = departing && collapsing;
+                        const isEntering = !departing && restoredTitle === m.title;
+                        return (
+                          <div
+                            key={m.title}
+                            onTransitionEnd={(e) => departing && handleCollapseTransitionEnd(m.title, e)}
+                            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                              isCollapsing
+                                ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+                                : "grid-rows-[1fr] opacity-100"
+                            } ${
+                              activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
+                                ? "relative z-40"
+                                : "relative"
+                            }`}
+                          >
+                            <div className={departing ? "overflow-hidden" : "min-h-0"}>
+                              <div className="pb-2.5">
+                                <div className={isEntering ? "animate-card-restored" : ""}>
+                                  <MovieCard
+                                  movie={m}
+                                  hideStatusBadge
+                                  pinnedShowing={pinnedShowing}
+                                  onStatusChange={(st) => onMovieStatusChange(m.title, st)}
+                                  onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
+                                  onUserStatusChange={(st) =>
+                                    handleUserStatusChange(m.title, m.user_status, st)
+                                  }
+                                  onPinShowing={onPinShowing}
+                                  onUnpinShowing={onUnpinShowing}
+                                  onSelectAnchor={onSelectAnchor}
+                                  isMenuOpen={activeMenuTitle === m.title}
+                                  onToggleMenu={() =>
+                                    setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
+                                  }
+                                  onCloseMenu={() => setActiveMenuTitle(null)}
+                                  openScreeningDropdownKey={
+                                    activeScreeningDropdown?.title === m.title
+                                      ? activeScreeningDropdown.key
+                                      : null
+                                  }
+                                  onToggleScreeningDropdown={(key) =>
+                                    setActiveScreeningDropdown((prev) =>
+                                      prev?.title === m.title && prev?.key === key
+                                        ? null
+                                        : { title: m.title, key }
+                                    )
+                                  }
+                                    onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -918,60 +1223,83 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
                 {/* Won't Watch Subheader & Cards */}
                 {sortedWontWatch.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center space-x-2 text-xs font-semibold text-gray-200 pb-1.5 border-b border-dark-border/40">
-                      <Ban className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-ts-text pb-1.5 border-b border-ts-border">
+                      <span className="w-3.5 h-3.5 flex items-center justify-center flex-shrink-0">
+                        <Ban className="w-3 h-3 text-ts-gold" />
+                      </span>
                       <span>Won't Watch</span>
-                      <span className="text-gray-400 text-[11px] font-normal">({sortedWontWatch.length})</span>
+                      <span className="text-ts-muted text-[11px] font-normal tabular-nums">({sortedWontWatch.length})</span>
                     </div>
-                    <div className="space-y-2.5">
-                      {(sortedWontWatch || []).map((m) => (
-                        <div
-                          key={m.title}
-                          className={
-                            activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                              ? "relative z-40"
-                              : "relative"
-                          }
-                        >
-                          <MovieCard
-                            movie={m}
-                            hideStatusBadge
-                            pinnedShowing={pinnedShowing}
-                            onStatusChange={(st) => onMovieStatusChange(m.title, st)}
-                            onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                            onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
-                            onPinShowing={onPinShowing}
-                            onUnpinShowing={onUnpinShowing}
-                            onSelectAnchor={onSelectAnchor}
-                            isMenuOpen={activeMenuTitle === m.title}
-                            onToggleMenu={() =>
-                              setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
-                            }
-                            onCloseMenu={() => setActiveMenuTitle(null)}
-                            openScreeningDropdownKey={
-                              activeScreeningDropdown?.title === m.title
-                                ? activeScreeningDropdown.key
-                                : null
-                            }
-                            onToggleScreeningDropdown={(key) =>
-                              setActiveScreeningDropdown((prev) =>
-                                prev?.title === m.title && prev?.key === key
-                                  ? null
-                                  : { title: m.title, key }
-                              )
-                            }
-                            onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
-                          />
-                        </div>
-                      ))}
+                    <div>
+                      {mergeWithDeparting(sortedWontWatch || [], "wont_watch").map(({ movie: m, departing, collapsing }) => {
+                        const isCollapsing = departing && collapsing;
+                        const isEntering = !departing && restoredTitle === m.title;
+                        return (
+                          <div
+                            key={m.title}
+                            onTransitionEnd={(e) => departing && handleCollapseTransitionEnd(m.title, e)}
+                            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                              isCollapsing
+                                ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+                                : "grid-rows-[1fr] opacity-100"
+                            } ${
+                              activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
+                                ? "relative z-40"
+                                : "relative"
+                            }`}
+                          >
+                            <div className={departing ? "overflow-hidden" : "min-h-0"}>
+                              <div className="pb-2.5">
+                                <div className={isEntering ? "animate-card-restored" : ""}>
+                                  <MovieCard
+                                  movie={m}
+                                  hideStatusBadge
+                                  pinnedShowing={pinnedShowing}
+                                  onStatusChange={(st) => onMovieStatusChange(m.title, st)}
+                                  onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
+                                  onUserStatusChange={(st) =>
+                                    handleUserStatusChange(m.title, m.user_status, st)
+                                  }
+                                  onPinShowing={onPinShowing}
+                                  onUnpinShowing={onUnpinShowing}
+                                  onSelectAnchor={onSelectAnchor}
+                                  isMenuOpen={activeMenuTitle === m.title}
+                                  onToggleMenu={() =>
+                                    setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
+                                  }
+                                  onCloseMenu={() => setActiveMenuTitle(null)}
+                                  openScreeningDropdownKey={
+                                    activeScreeningDropdown?.title === m.title
+                                      ? activeScreeningDropdown.key
+                                      : null
+                                  }
+                                  onToggleScreeningDropdown={(key) =>
+                                    setActiveScreeningDropdown((prev) =>
+                                      prev?.title === m.title && prev?.key === key
+                                        ? null
+                                        : { title: m.title, key }
+                                    )
+                                  }
+                                    onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
+                  </div>
+                </div>
               </div>
             )}
+          </div>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
-};
+});

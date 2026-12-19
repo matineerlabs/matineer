@@ -7,6 +7,7 @@ import { TheaterPickerModal } from "../../common/TheaterPickerModal";
 export interface TheaterSelectorProps {
   theaters: Theater[];
   selectedTheaterId: string;
+  selectedTheaterName?: string;
   onSelectTheater: (theaterId: string) => void;
   favoriteTheaterIds?: string[];
   onToggleFavorite?: (theaterId: string) => void;
@@ -19,6 +20,7 @@ export interface TheaterSelectorProps {
 export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
   theaters,
   selectedTheaterId,
+  selectedTheaterName,
   onSelectTheater,
   favoriteTheaterIds = [],
   onToggleFavorite,
@@ -43,6 +45,16 @@ export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
   const currentTheater = useMemo(() => {
     return theaters.find((t) => t.id === selectedTheaterId);
   }, [theaters, selectedTheaterId]);
+
+  const displayTheaterName = currentTheater?.name || selectedTheaterName || "";
+  const primaryLabel = displayTheaterName || "Select AMC Theater";
+  const secondaryLabel = currentTheater
+    ? [currentTheater.city, currentTheater.state].filter(Boolean).join(", ") || "Change location"
+    : displayTheaterName
+    ? isScraping
+      ? "Loading showtimes..."
+      : "Change location"
+    : "Choose your theater";
 
   const favoriteTheaters = useMemo(() => {
     if (!favoriteTheaterIds || favoriteTheaterIds.length === 0) return [];
@@ -89,15 +101,12 @@ export const TheaterSelector: React.FC<TheaterSelectorProps> = ({
           <div className="min-w-0 flex-1">
             <span
               className="font-semibold text-xs text-ts-text line-clamp-2 leading-tight block"
-              title={currentTheater ? currentTheater.name : "Select AMC Theater"}
+              title={primaryLabel}
             >
-              {currentTheater ? currentTheater.name : "Select AMC Theater"}
+              {primaryLabel}
             </span>
             <span className="text-[11px] text-ts-muted mt-0.5 block leading-none truncate">
-              {currentTheater
-                ? [currentTheater.city, currentTheater.state].filter(Boolean).join(", ") ||
-                  "Change location"
-                : "Choose your theater"}
+              {secondaryLabel}
             </span>
           </div>
         </div>

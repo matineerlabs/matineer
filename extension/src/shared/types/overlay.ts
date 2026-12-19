@@ -19,6 +19,7 @@ export type MatineerHostToIframeMessage = MatineerSyncStateMessage;
 export type MatineerIframeToHostMessage =
   | { type: 'MATINEER_IFRAME_READY' }
   | { type: 'MATINEER_REQUEST_RESYNC' }
+  | { type: 'MATINEER_RELOAD_AMC' }
   | {
       type: 'MATINEER_NAVIGATE_AMC';
       payload: { theaterId: string; dateStr: string; url: string };

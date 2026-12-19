@@ -36,14 +36,24 @@ export const MarathonControls: React.FC<MarathonControlsProps> = ({ onOpenSettin
       {/* Target Movie Count */}
       <div className="space-y-1">
         <span className="text-xs text-ts-muted font-medium">Target Movie Count</span>
-        <div className="grid grid-cols-3 gap-1 bg-ts-bg p-0.5 rounded border border-ts-border">
+        <div className="relative grid grid-cols-3 bg-ts-bg p-0.5 rounded border border-ts-border">
+          <span
+            aria-hidden="true"
+            className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-sm bg-ts-gold pointer-events-none transition-transform duration-150 ease-out ${
+              numMovies === 2
+                ? "translate-x-0"
+                : numMovies === 3
+                ? "translate-x-full"
+                : "translate-x-[200%]"
+            }`}
+          />
           {[2, 3, 4].map((n) => (
             <button
               key={n}
               onClick={() => onNumMoviesChange(n)}
-              className={`py-1 rounded-sm text-xs font-semibold transition-colors duration-100 ${
+              className={`relative z-10 py-1 rounded-sm text-xs font-semibold transition-colors duration-150 ease-out ${
                 numMovies === n
-                  ? "bg-ts-gold text-ts-onGold"
+                  ? "text-ts-onGold"
                   : "text-ts-muted hover:text-ts-text"
               }`}
             >

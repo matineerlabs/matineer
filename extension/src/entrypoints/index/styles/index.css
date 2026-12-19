@@ -186,6 +186,161 @@
   animation: breakCardIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Pulse highlight on the Inactive Movies bar when a card moves into it */
+@keyframes hiddenBarPulse {
+  0% {
+    border-color: #2D3038;
+    box-shadow: 0 0 0 0 rgba(255, 209, 101, 0);
+  }
+  35% {
+    border-color: rgba(255, 209, 101, 0.75);
+    box-shadow: 0 0 0 2px rgba(255, 209, 101, 0.18);
+  }
+  100% {
+    border-color: #2D3038;
+    box-shadow: 0 0 0 0 rgba(255, 209, 101, 0);
+  }
+}
+
+.animate-hidden-bar-pulse {
+  animation: hiddenBarPulse 0.6s ease-out;
+}
+
+/* Soft highlight & gentle entrance when a movie card moves into a section */
+@keyframes cardRestoredHighlight {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+    box-shadow: 0 0 0 2px rgba(255, 209, 101, 0.75);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 2px rgba(255, 209, 101, 0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 209, 101, 0);
+  }
+}
+
+.animate-card-restored {
+  border-radius: 0.375rem;
+  animation: cardRestoredHighlight 1.05s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Flash the "X hidden" counter link when a movie is moved into hidden */
+@keyframes hiddenCountFlash {
+  0% {
+    color: #737780;
+  }
+  25% {
+    color: #FFD165;
+  }
+  100% {
+    color: #737780;
+  }
+}
+
+.animate-hidden-count-flash {
+  animation: hiddenCountFlash 0.8s ease-out;
+}
+
+/* Radial-dial horizontal roll for schedule count pill */
+@keyframes dialRollOutLeft {
+  from {
+    opacity: 1;
+    transform: perspective(120px) translateX(0) rotateY(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(120px) translateX(-110%) rotateY(-60deg);
+  }
+}
+
+@keyframes dialRollInFromRight {
+  from {
+    opacity: 0;
+    transform: perspective(120px) translateX(110%) rotateY(60deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(120px) translateX(0) rotateY(0deg);
+  }
+}
+
+@keyframes dialRollOutRight {
+  from {
+    opacity: 1;
+    transform: perspective(120px) translateX(0) rotateY(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(120px) translateX(110%) rotateY(60deg);
+  }
+}
+
+@keyframes dialRollInFromLeft {
+  from {
+    opacity: 0;
+    transform: perspective(120px) translateX(-110%) rotateY(-60deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(120px) translateX(0) rotateY(0deg);
+  }
+}
+
+.animate-dial-out-left {
+  animation: dialRollOutLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-dial-in-right {
+  animation: dialRollInFromRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-dial-out-right {
+  animation: dialRollOutRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-dial-in-left {
+  animation: dialRollInFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Snappy directional tab switch transitions */
+@keyframes tabEnterFromRight {
+  from {
+    opacity: 0.75;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabEnterFromLeft {
+  from {
+    opacity: 0.75;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-tab-from-right {
+  animation: tabEnterFromRight 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.animate-tab-from-left {
+  animation: tabEnterFromLeft 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
 /* Hatched Patterns for Trailers & Movie Overlaps in Timeline */
 .bg-hatched-trailers,
 .bg-hatched-trailers-blue {

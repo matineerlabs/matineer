@@ -24,23 +24,34 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const PAGE_SIZE = 50;
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const currentTheater = useMemo(() => {
     return theaters.find((t) => t.id === selectedTheaterId);
   }, [theaters, selectedTheaterId]);
 
-  const favoriteTheaters = useMemo(() => {
-    if (!favoriteTheaterIds || favoriteTheaterIds.length === 0) return [];
-    return theaters.filter((t) => favoriteTheaterIds.includes(t.id));
-  }, [theaters, favoriteTheaterIds]);
+  const favoriteIdSet = useMemo(() => new Set(favoriteTheaterIds), [favoriteTheaterIds]);
 
-  // Unique list of states
-  const availableStates = useMemo(() => {
-    const s = new Set<string>();
-    theaters.forEach((t) => {
-      if (t.state) s.add(t.state);
-    });
-    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  const favoriteCount = useMemo(() => {
+    if (favoriteIdSet.size === 0) return 0;
+    let count = 0;
+    for (const t of theaters) {
+      if (favoriteIdSet.has(t.id)) count++;
+    }
+    return count;
+  }, [theaters, favoriteIdSet]);
+
+  // Unique list of states + precomputed counts
+  const { availableStates, stateCounts } = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of theaters) {
+      if (t.state) counts[t.state] = (counts[t.state] || 0) + 1;
+    }
+    const states = Object.keys(counts).sort((a, b) => a.localeCompare(b));
+    return { availableStates: states, stateCounts: counts };
   }, [theaters]);
 
   const [selectedState, setSelectedState] = useState<string>("ALL");
@@ -71,14 +82,14 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
 
   // Filter theaters by state and search text
   const filteredTheaters = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
     return theaters.filter((t) => {
       if (selectedState === "FAVORITES") {
-        if (!favoriteTheaterIds.includes(t.id)) return false;
+        if (!favoriteIdSet.has(t.id)) return false;
       } else if (selectedState !== "ALL" && t.state !== selectedState) {
         return false;
       }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (q) {
         const matchName = t.name.toLowerCase().includes(q);
         const matchCitySlug = t.city_slug?.toLowerCase().replace(/-/g, " ").includes(q);
         const matchCity = t.city?.toLowerCase().includes(q);
@@ -88,7 +99,28 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
       }
       return true;
     });
-  }, [theaters, selectedState, searchQuery, favoriteTheaterIds]);
+  }, [theaters, selectedState, searchQuery, favoriteIdSet]);
+
+  // Reset rendered window and scroll position when filters or modal open state change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [isOpen, selectedState, searchQuery]);
+
+  const visibleTheaters = useMemo(
+    () => filteredTheaters.slice(0, visibleCount),
+    [filteredTheaters, visibleCount]
+  );
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (visibleCount >= filteredTheaters.length) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredTheaters.length));
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -98,7 +130,7 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
         ref={modalRef}
         role="dialog"
         aria-label="Choose Theater"
-        className="w-full max-w-2xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col max-h-[85vh]"
+        className="w-full max-w-2xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col h-[min(640px,85vh)]"
       >
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-ts-border bg-ts-low flex-shrink-0">
@@ -134,17 +166,14 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
                 All Locations ({theaters.length})
               </option>
               <option value="FAVORITES" className="bg-ts-low text-ts-gold font-semibold">
-                ⭐ Favorites ({favoriteTheaters.length})
+                ⭐ Favorites ({favoriteCount})
               </option>
               <optgroup label="By State" className="bg-ts-low text-ts-muted">
-                {availableStates.map((st) => {
-                  const count = theaters.filter((t) => t.state === st).length;
-                  return (
-                    <option key={st} value={st} className="bg-ts-low text-ts-text">
-                      {st} ({count})
-                    </option>
-                  );
-                })}
+                {availableStates.map((st) => (
+                  <option key={st} value={st} className="bg-ts-low text-ts-text">
+                    {st} ({stateCounts[st] || 0})
+                  </option>
+                ))}
               </optgroup>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-ts-muted pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
@@ -174,9 +203,13 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
         </div>
 
         {/* Theater Rows */}
-        <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-1 min-h-[220px]">
+        <div
+          ref={listRef}
+          onScroll={handleListScroll}
+          className="flex-1 overflow-y-auto p-3 flex flex-col gap-1 min-h-[220px]"
+        >
           {filteredTheaters.length === 0 ? (
-            <div className="py-8 text-center text-ts-muted space-y-2">
+            <div className="my-auto py-8 text-center text-ts-muted space-y-2">
               <p className="text-xs">
                 {selectedState === "FAVORITES"
                   ? "No favorite theaters match your search."
@@ -194,9 +227,9 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
               </button>
             </div>
           ) : (
-            filteredTheaters.map((t) => {
+            visibleTheaters.map((t) => {
               const isSelected = t.id === selectedTheaterId;
-              const isFav = favoriteTheaterIds.includes(t.id);
+              const isFav = favoriteIdSet.has(t.id);
               const cityState = [t.city, t.state].filter(Boolean).join(", ");
               const subLine =
                 t.address ||

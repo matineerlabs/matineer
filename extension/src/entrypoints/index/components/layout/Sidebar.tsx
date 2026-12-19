@@ -10,6 +10,7 @@ import {
 export interface SidebarProps {
   theaters: Theater[];
   selectedTheaterId: string;
+  selectedTheaterName?: string;
   onSelectTheater: (theaterId: string) => void;
   favoriteTheaterIds?: string[];
   onToggleFavorite?: (theaterId: string) => void;
@@ -28,6 +29,7 @@ export interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   theaters,
   selectedTheaterId,
+  selectedTheaterName,
   onSelectTheater,
   favoriteTheaterIds = [],
   onToggleFavorite,
@@ -64,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <TheaterSelector
         theaters={theaters}
         selectedTheaterId={selectedTheaterId}
+        selectedTheaterName={selectedTheaterName}
         onSelectTheater={onSelectTheater}
         favoriteTheaterIds={favoriteTheaterIds}
         onToggleFavorite={onToggleFavorite}
