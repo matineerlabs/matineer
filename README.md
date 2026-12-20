@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="extension/public/icon/128-unbounded.png" alt="Matineer Logo" width="60" align="absmiddle" />
+  <img src="extension/public/icon/128.png" alt="Matineer Logo" width="60" align="absmiddle" />
   Matineer: Movie Marathon Planner
 </h1>
 
@@ -48,8 +48,8 @@ Install the extension from the [Chrome Web Store](https://chromewebstore.google.
 
 ### Flexible Activity Breaks
 
-- Add Lunch, Dinner, Intermission, or Quick Breather breaks and pick a duration for each.
-- Lunch (11:00 AM to 2:30 PM) and Dinner (5:00 PM to 8:30 PM) are placed within mealtime hours, while Intermission and Quick Breather can fit into any open gap between movies.
+- Add Lunch, Dinner, or general Break blocks and pick a duration for each.
+- Lunch (11:00 AM to 2:30 PM) and Dinner (5:00 PM to 8:30 PM) are placed within mealtime hours, while Break can fit into any open gap between movies.
 
 ### Movies Tab: Must-See, Pinning & Watchlist Status
 
@@ -78,7 +78,7 @@ Matineer works out of the box for showtimes and scheduling. If you also want mov
 
 ### What Is Displayed
 
-Once your MDBList API key is saved, Matineer shows Rotten Tomatoes Critics and Audience scores and the IMDb rating on each movie card, plus genres and a movie description in the pop-up card when you hover over a movie. Clicking the ratings badge on a movie card opens Rotten Tomatoes search or the IMDb page for that movie.
+Once your MDBList API key is saved, Matineer shows Rotten Tomatoes Critics and Audience scores and the IMDb rating on each movie card, plus a backdrop image, release date, genres, and a movie description in the pop-up card when you hover over a movie. Clicking the ratings badge on a movie card opens Rotten Tomatoes search or the IMDb page for that movie.
 
 ### How to Get & Add Your API Key
 
@@ -100,7 +100,7 @@ A few common reasons:
 - Two Must-See or pinned movies only play at overlapping times.
 - An Activity Break doesn't fit into any gap between the remaining showtimes.
 
-Try widening your Time Window, increasing Max Wait, or unpinning a showtime to see more options.
+Try widening your Time Window, adjusting **Time Between Movies**, adding or removing a break, including more movies, or unpinning a showtime to see more options.
 
 </details>
 
@@ -148,6 +148,7 @@ npm install
 | `npm run compile` | Run TypeScript typechecking (`tsc --noEmit`) |
 | `npm test` | Run the unit test suite (`vitest run`) |
 | `npm run build` | Build the production MV3 extension into `extension/.output/chrome-mv3/` |
+| `npm run build:debug` | Build into `extension/.output/chrome-mv3-debug/` with the UI states debug pane enabled (`Ctrl+Shift+D` / `Cmd+Shift+D` to toggle) |
 | `npm run zip` | Package the release archive (`extension/.output/extension-<version>-chrome.zip`) |
 
 ### Loading Unpacked in Chrome
@@ -157,7 +158,7 @@ npm install
 
 ## Privacy & License
 
-Matineer stores all data locally in your browser and only contacts `amctheatres.com` (for theater showtimes) and `mdblist.com` (if you choose to add an MDBList API key). See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full privacy policy.
+Matineer stores all data locally in your browser and only contacts `www.amctheatres.com` (for theater showtimes), `api.mdblist.com` (if you choose to add an MDBList API key), and `raw.githubusercontent.com/matineerlabs/matineer/status/status.json` (for compatibility/update status checks). See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full privacy policy.
 
 The source code is hosted at [matineerlabs/matineer](https://github.com/matineerlabs/matineer).
 

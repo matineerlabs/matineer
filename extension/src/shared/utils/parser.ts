@@ -110,8 +110,10 @@ export class AmcHtmlParser {
   private _extractPosterUrl(card: Element): string | null {
     const img = card.querySelector('img');
     if (img) {
+      const currentSrc = (img as HTMLImageElement).currentSrc;
+      if (currentSrc && /^https?:\/\//i.test(currentSrc)) return currentSrc;
       const src = img.getAttribute('src') || img.getAttribute('data-src');
-      if (src && src.startsWith('http')) return src;
+      if (src && /^https?:\/\//i.test(src)) return src;
     }
     return null;
   }
@@ -398,7 +400,10 @@ export class AmcHtmlParser {
     const doc = parser.parseFromString(html, 'text/html');
 
     this._resolveStreamedSegments(doc);
+    return this.parseDocument(doc);
+  }
 
+  parseDocument(doc: Document | Element): MovieResponse[] {
     const movieLinks = Array.from(doc.querySelectorAll('a[href*="/movies/"]'));
     if (movieLinks.length === 0) {
       const allLinks = Array.from(doc.querySelectorAll('a'));
@@ -419,9 +424,12 @@ export class AmcHtmlParser {
       }
 
       let card = link.closest('div[class*="ShowtimesByTheatre-film"], div[class*="ShowtimesByTheatre-film" i], div[class*="Film" i], section, div.movie');
+      if (card && doc instanceof Element && !doc.contains(card)) {
+        card = null;
+      }
       if (!card) {
         let curr: Element | null = link;
-        while (curr && curr.tagName.toLowerCase() !== 'body') {
+        while (curr && curr !== doc && curr.tagName.toLowerCase() !== 'body') {
           const parent: HTMLElement | null = curr.parentElement;
           if (!parent) break;
           const subLinks = Array.from(parent.querySelectorAll('a[href*="/movies/"]'));

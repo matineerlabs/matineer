@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
   MDBLIST_KEY_INVALID: "matineer_mdblist_key_invalid",
   MDBLIST_PROMPT_DISMISSED: "matineer_mdblist_prompt_dismissed",
   QUICK_START_SEEN: "matineer_quick_start_seen",
+  WHATS_NEW_V2_SEEN: "matineer_whats_new_v2_seen",
 
   // Settings keys with matineer_settings_ prefix
   SETTINGS_EARLIEST_START: "matineer_settings_default_earliest_start",

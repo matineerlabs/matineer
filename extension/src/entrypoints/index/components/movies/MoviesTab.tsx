@@ -1,7 +1,7 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie';
 import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
-import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Info, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
 import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
@@ -9,6 +9,7 @@ import { QuickStartCard } from "../common/QuickStartGuide";
 import { useOptionalSettings } from "../../context/SettingsContext";
 import { getStorageItem, setStorageItem, STORAGE_KEYS } from "../../../../shared/utils/storage";
 import { isAmcQueueError } from "../../../../shared/utils/amcQueue";
+import { safeHttpUrl } from "../../../../shared/utils/url";
 
 interface MoviesTabProps {
   movies: Movie[];
@@ -37,35 +38,40 @@ interface MoviesTabProps {
   onExcludeAll: () => void;
   onRefreshShowtimes?: () => void;
   showQuickStart?: boolean;
-  onDismissQuickStart?: () => void;
+  isInitializing?: boolean;
+  isOverlayMode?: boolean;
+  amcFiltersActive?: boolean;
 }
 
-const MovieCardSkeleton: React.FC = () => (
-  <div className="bg-dark-card border border-dark-border rounded-lg p-3.5 space-y-2.5 animate-pulse">
+const MovieCardSkeleton: React.FC<{ delayMs?: number }> = ({ delayMs = 0 }) => (
+  <div
+    className="bg-ts-card border border-ts-border rounded-md p-3.5 space-y-2.5 animate-pulse"
+    style={{ animationDelay: `${delayMs}ms` }}
+  >
     <div className="flex items-start justify-between gap-3 min-h-[50px]">
       {/* Left: Poster + Details */}
       <div className="flex items-start space-x-3 min-w-0 flex-1">
-        <div className="w-12 h-12 rounded-full bg-dark-surface border border-dark-border/60 flex-shrink-0" />
+        <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex-shrink-0" />
         <div className="space-y-2 min-w-0 flex-1 pt-0.5">
           {/* Row 1: Title, Runtime, Badges */}
           <div className="flex items-center space-x-2">
-            <div className="h-4 bg-dark-surface rounded w-36 sm:w-48" />
-            <div className="h-3.5 bg-dark-surface rounded w-14" />
-            <div className="h-4 bg-dark-surface rounded w-16" />
+            <div className="h-4 bg-ts-high rounded w-36 sm:w-48" />
+            <div className="h-3.5 bg-ts-high rounded w-14" />
+            <div className="h-4 bg-ts-high rounded w-16" />
           </div>
           {/* Row 2: Trailer + Formats */}
           <div className="flex items-center space-x-2 pt-0.5">
-            <div className="h-5 bg-dark-surface rounded w-16" />
-            <div className="h-5 bg-dark-surface rounded w-20" />
-            <div className="h-5 bg-dark-surface rounded w-24" />
+            <div className="h-5 bg-ts-high rounded w-16" />
+            <div className="h-5 bg-ts-high rounded w-20" />
+            <div className="h-5 bg-ts-high rounded w-24" />
           </div>
         </div>
       </div>
 
       {/* Right: Status and action skeletons */}
       <div className="flex items-center space-x-2 flex-shrink-0 pt-1">
-        <div className="h-7 bg-dark-surface rounded-md w-28 hidden sm:block" />
-        <div className="h-7 w-7 bg-dark-surface rounded-md" />
+        <div className="h-7 bg-ts-high rounded w-28 hidden sm:block" />
+        <div className="h-7 w-7 bg-ts-high rounded" />
       </div>
     </div>
   </div>
@@ -89,14 +95,14 @@ const MoviesTabSkeleton: React.FC<{
   return (
     <div className="space-y-4 animate-fade-in">
       {/* Contextual Header with Spinner, Theater, Friendly Date and Cancel */}
-      <div className="flex items-center justify-between bg-dark-card border border-dark-border rounded-lg p-3 px-4 shadow-sm">
+      <div className="flex items-center justify-between bg-ts-low border border-ts-border rounded-md p-3 px-4">
         <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-          <Loader2 className="w-4 h-4 text-brand-blue animate-spin flex-shrink-0" />
+          <Loader2 className="w-4 h-4 text-ts-gold animate-spin flex-shrink-0" />
           <div className="leading-tight min-w-0">
-            <span className="text-xs sm:text-sm font-bold text-gray-200 block truncate">
-              Loading showtimes & formats...
+            <span className="text-xs sm:text-sm font-semibold text-ts-text block truncate">
+              Loading showtimes &amp; formats...
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5 truncate" title={subtitle}>
+            <span className="text-[11px] text-ts-muted block mt-0.5 truncate" title={subtitle}>
               {subtitle}
             </span>
           </div>
@@ -104,10 +110,10 @@ const MoviesTabSkeleton: React.FC<{
         {onCancel && (
           <button
             onClick={onCancel}
-            className="ml-3 px-2.5 py-1 rounded bg-dark-surface hover:bg-dark-hover border border-dark-border text-xs text-gray-300 hover:text-white font-medium flex items-center space-x-1.5 transition flex-shrink-0"
+            className="ml-3 px-2.5 py-1 rounded bg-ts-card hover:bg-ts-high border border-ts-border text-xs text-ts-muted hover:text-ts-text font-medium flex items-center space-x-1.5 transition-colors flex-shrink-0"
             title="Cancel loading showtimes"
           >
-            <X className="w-3.5 h-3.5 text-red-400" />
+            <X className="w-3.5 h-3.5 text-ts-error" />
             <span>Cancel</span>
           </button>
         )}
@@ -115,15 +121,15 @@ const MoviesTabSkeleton: React.FC<{
 
       {/* Skeleton Cards */}
       <div className="space-y-2.5">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <MovieCardSkeleton key={i} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <MovieCardSkeleton key={i} delayMs={i * 140} />
         ))}
       </div>
     </div>
   );
 };
 
-export const MoviesTab: React.FC<MoviesTabProps> = ({
+export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   movies,
   isLoading = false,
   loadError = null,
@@ -150,7 +156,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   onExcludeAll,
   onRefreshShowtimes,
   showQuickStart = false,
-  onDismissQuickStart,
+  isInitializing = false,
+  isOverlayMode = false,
+  amcFiltersActive = false,
 }) => {
   const settingsContext = useOptionalSettings();
   const rankNonAListLast = settingsContext?.settings?.rankNonAListLast ?? false;
@@ -182,9 +190,186 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     !isMdblistPromptDismissed;
 
   const [inactiveExpanded, setInactiveExpanded] = useState(false);
+  const [isInactiveRendered, setIsInactiveRendered] = useState(false);
+  const [isInactiveAnimating, setIsInactiveAnimating] = useState(false);
+  const [isInactiveFullyOpen, setIsInactiveFullyOpen] = useState(false);
+  const [isInactiveSectionRendered, setIsInactiveSectionRendered] = useState(false);
+  const [isInactiveSectionOpen, setIsInactiveSectionOpen] = useState(false);
+  const [isInactiveSectionSettled, setIsInactiveSectionSettled] = useState(false);
+  const lastInactiveCountsRef = useRef({ total: 0, seen: 0, wontWatch: 0 });
+  const [departingCards, setDepartingCards] = useState<
+    Record<
+      string,
+      {
+        movie: Movie;
+        from: "active" | "seen" | "wont_watch";
+        index: number;
+        collapsing: boolean;
+      }
+    >
+  >({});
+  const [restoredTitle, setRestoredTitle] = useState<string | null>(null);
+  const [inactiveBarPulse, setInactiveBarPulse] = useState(false);
+  const inactiveBarRef = useRef<HTMLDivElement>(null);
+  const transitionTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inactiveScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [renderedProgress, setRenderedProgress] = useState(metadataProgress);
+
+  useEffect(() => {
+    let animTimer: ReturnType<typeof setTimeout> | null = null;
+    let fullOpenTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (inactiveExpanded) {
+      setIsInactiveRendered(true);
+      const frame = requestAnimationFrame(() => {
+        setIsInactiveAnimating(true);
+      });
+      fullOpenTimer = setTimeout(() => {
+        setIsInactiveFullyOpen(true);
+      }, 160);
+
+      return () => {
+        cancelAnimationFrame(frame);
+        if (fullOpenTimer) clearTimeout(fullOpenTimer);
+      };
+    } else if (isInactiveRendered) {
+      setIsInactiveFullyOpen(false);
+      setIsInactiveAnimating(false);
+      animTimer = setTimeout(() => {
+        setIsInactiveRendered(false);
+      }, 150);
+
+      return () => {
+        if (animTimer) clearTimeout(animTimer);
+      };
+    }
+  }, [inactiveExpanded, isInactiveRendered]);
+
+  useEffect(() => {
+    const timers = transitionTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current);
+      if (inactiveScrollTimerRef.current) clearTimeout(inactiveScrollTimerRef.current);
+    };
+  }, []);
+
+  const triggerInactiveBarPulse = () => {
+    setInactiveBarPulse(false);
+    requestAnimationFrame(() => {
+      setInactiveBarPulse(true);
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => {
+        setInactiveBarPulse(false);
+        pulseTimerRef.current = null;
+      }, 850);
+    });
+  };
+
+  const scrollToInactive = () => {
+    inactiveBarRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    triggerInactiveBarPulse();
+  };
+
+  const clearDepartingCard = (title: string) => {
+    const timer = transitionTimersRef.current.get(title);
+    if (timer) {
+      clearTimeout(timer);
+      transitionTimersRef.current.delete(title);
+    }
+    setDepartingCards((prev) => {
+      if (!prev[title]) return prev;
+      const next = { ...prev };
+      delete next[title];
+      return next;
+    });
+  };
+
+  const handleCollapseTransitionEnd = (
+    title: string,
+    e: React.TransitionEvent<HTMLDivElement>
+  ) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "grid-template-rows") return;
+    clearDepartingCard(title);
+  };
+
+  const handleUserStatusChange = (
+    title: string,
+    currentStatus: UserMovieStatus | undefined,
+    targetStatus: UserMovieStatus
+  ) => {
+    const isCurrentlyActive = !currentStatus || currentStatus === UserMovieStatus.ACTIVE;
+    const isTargetActive = targetStatus === UserMovieStatus.ACTIVE;
+
+    // Switching between Watched and Won't Watch inside the hidden section applies immediately
+    if (isCurrentlyActive === isTargetActive) {
+      onUserStatusChange(title, targetStatus);
+      return;
+    }
+
+    const from: "active" | "seen" | "wont_watch" = isCurrentlyActive
+      ? "active"
+      : currentStatus === UserMovieStatus.SEEN
+      ? "seen"
+      : "wont_watch";
+    const sourceList =
+      from === "active" ? sortedActive : from === "seen" ? sortedSeen : sortedWontWatch;
+    const sourceIndex = sourceList.findIndex((item) => item.title === title);
+    const sourceMovie = sourceIndex >= 0 ? sourceList[sourceIndex] : undefined;
+
+    setActiveMenuTitle(null);
+
+    // Move the movie immediately so its replacement card & section state update simultaneously
+    onUserStatusChange(title, targetStatus);
+
+    if (!isTargetActive) {
+      triggerInactiveBarPulse();
+    }
+    setRestoredTitle(title);
+    if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current);
+    restoredTimerRef.current = setTimeout(() => {
+      setRestoredTitle(null);
+      restoredTimerRef.current = null;
+    }, 1100);
+
+    // Keep a collapsing ghost in the old list while the new card animates in.
+    // Skip when restoring the very last hidden movie so the whole hidden section squishes smoothly.
+    const shouldAnimateDeparture =
+      Boolean(sourceMovie) && !(isTargetActive && inactiveMovies.length === 1);
+
+    if (sourceMovie && shouldAnimateDeparture) {
+      setDepartingCards((prev) => ({
+        ...prev,
+        [title]: {
+          movie: sourceMovie,
+          from,
+          index: sourceIndex,
+          collapsing: false,
+        },
+      }));
+
+      // Start the collapse on the next frame so CSS transitions from 1fr -> 0fr
+      requestAnimationFrame(() => {
+        setDepartingCards((prev) =>
+          prev[title] ? { ...prev, [title]: { ...prev[title], collapsing: true } } : prev
+        );
+      });
+
+      const prevTimer = transitionTimersRef.current.get(title);
+      if (prevTimer) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        clearDepartingCard(title);
+      }, 280);
+      transitionTimersRef.current.set(title, timer);
+    }
+  };
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [activeMenuTitle, setActiveMenuTitle] = useState<string | null>(null);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [activeScreeningDropdown, setActiveScreeningDropdown] = useState<{
     title: string;
     key: string;
@@ -194,6 +379,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   const onRefreshShowtimesRef = useRef(onRefreshShowtimes);
   onRefreshShowtimesRef.current = onRefreshShowtimes;
   const isQueueError = isAmcQueueError(loadError);
+  const safeShowtimesUrl = useMemo(() => safeHttpUrl(showtimesUrl), [showtimesUrl]);
 
   useEffect(() => {
     setAwaitingQueueReturn(false);
@@ -232,6 +418,13 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     };
   }, [isQueueError, awaitingQueueReturn]);
 
+  // Close header overflow menu on outside click or Escape
+  useClickOutside({
+    onClose: () => setHeaderMenuOpen(false),
+    enabled: headerMenuOpen,
+    ignoreSelector: "[data-movies-header-menu]",
+  });
+
   // Close context menu on outside click or Escape
   useClickOutside({
     onClose: () => setActiveMenuTitle(null),
@@ -244,33 +437,147 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     onClose: () => setActiveScreeningDropdown(null),
     enabled: Boolean(activeScreeningDropdown),
     ignoreSelector: activeScreeningDropdown
-      ? `[data-screening-menu="${activeScreeningDropdown.key}"]`
+      ? `[data-screening-menu="${
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(activeScreeningDropdown.key)
+            : activeScreeningDropdown.key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+        }"]`
       : undefined,
   });
 
-  // Load-in animation control: only runs when loading/reloading a day
-  const [shouldAnimate, setShouldAnimate] = useState(false);
+  // Swap-out / fade-in animation control matching SchedulesTab
+  const contextKey = `${selectedTheaterId ?? ""}:${selectedDate ?? ""}`;
+
+  useEffect(() => {
+    setHeaderMenuOpen(false);
+  }, [contextKey, isLoading, loadError]);
+  const moviesListRef = useRef<HTMLDivElement>(null);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAnimRef = useRef<Animation | null>(null);
+  const pendingEnterRef = useRef(false);
   const prevLoadingRef = useRef(isLoading);
-  const prevDateRef = useRef(selectedDate);
-  const hasInitialAnimated = useRef(false);
+  const latestMoviesRef = useRef({ movies, key: contextKey });
+  latestMoviesRef.current = { movies, key: contextKey };
+
+  const [displayedMoviesState, setDisplayedMoviesState] = useState(() => ({
+    movies,
+    key: contextKey,
+  }));
+
+  useEffect(() => {
+    return () => {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+      }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    transitionTimersRef.current.forEach((timer) => clearTimeout(timer));
+    transitionTimersRef.current.clear();
+    setDepartingCards({});
+  }, [contextKey]);
 
   useLayoutEffect(() => {
-    const dateChanged = prevDateRef.current !== selectedDate;
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
-    const initialLoad = !hasInitialAnimated.current && !isLoading && movies.length > 0;
-
-    prevDateRef.current = selectedDate;
     prevLoadingRef.current = isLoading;
 
-    if ((dateChanged || justFinishedLoading || initialLoad) && !isLoading && movies.length > 0) {
-      hasInitialAnimated.current = true;
-      setShouldAnimate(true);
-      const timer = setTimeout(() => {
-        setShouldAnimate(false);
-      }, 650);
-      return () => clearTimeout(timer);
+    const listEl = moviesListRef.current;
+    const isVisible = !!listEl && listEl.offsetParent !== null;
+
+    if (contextKey === displayedMoviesState.key) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+        activeAnimRef.current?.cancel();
+        activeAnimRef.current = null;
+        pendingEnterRef.current = false;
+      }
+      if (movies !== displayedMoviesState.movies) {
+        setDisplayedMoviesState({ movies, key: contextKey });
+      }
+      if (justFinishedLoading && isVisible && movies.length > 0 && typeof listEl?.animate === "function") {
+        (activeAnimRef.current as Animation | null)?.cancel();
+        const anim = listEl.animate(
+          [
+            { opacity: 0, transform: "translateY(5px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+        anim?.finished?.catch(() => {});
+        activeAnimRef.current = anim;
+      }
+      return;
     }
-  }, [selectedDate, isLoading, movies.length]);
+
+    const canAnimate =
+      isVisible &&
+      !isLoading &&
+      typeof listEl?.animate === "function" &&
+      displayedMoviesState.movies.length > 0 &&
+      movies.length > 0;
+
+    if (!canAnimate) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+      }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+      pendingEnterRef.current = !isLoading && movies.length > 0 && isVisible;
+      setDisplayedMoviesState({ movies, key: contextKey });
+      return;
+    }
+
+    if (swapTimerRef.current) return;
+
+    activeAnimRef.current?.cancel();
+    const exitAnim = listEl!.animate(
+      [
+        { opacity: 1, transform: "translateY(0)" },
+        { opacity: 0, transform: "translateY(-4px)" },
+      ],
+      { duration: 90, easing: "ease-in", fill: "forwards" }
+    );
+    exitAnim?.finished?.catch(() => {});
+    activeAnimRef.current = exitAnim;
+
+    swapTimerRef.current = setTimeout(() => {
+      swapTimerRef.current = null;
+      pendingEnterRef.current = true;
+      setDisplayedMoviesState({
+        movies: latestMoviesRef.current.movies,
+        key: latestMoviesRef.current.key,
+      });
+    }, 90);
+  }, [contextKey, isLoading, movies, displayedMoviesState.key, displayedMoviesState.movies]);
+
+  useLayoutEffect(() => {
+    if (!pendingEnterRef.current) return;
+    pendingEnterRef.current = false;
+
+    const listEl = moviesListRef.current;
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = null;
+
+    if (!listEl || typeof listEl.animate !== "function") return;
+    const enterAnim = listEl.animate(
+      [
+        { opacity: 0, transform: "translateY(5px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    enterAnim?.finished?.catch(() => {});
+    activeAnimRef.current = enterAnim;
+  }, [displayedMoviesState.key]);
+
+  const effectiveMoviesList =
+    displayedMoviesState.key === contextKey ? movies : displayedMoviesState.movies;
 
   useEffect(() => {
     if (metadataProgress?.isOpen && metadataProgress.status !== "idle") {
@@ -309,11 +616,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
     sortedSeen,
     sortedWontWatch,
   } = useMemo(() => {
-    const active = movies.filter(
+    const active = effectiveMoviesList.filter(
       (m) => !m.user_status || m.user_status === UserMovieStatus.ACTIVE
     );
-    const seen = movies.filter((m) => m.user_status === UserMovieStatus.SEEN);
-    const wontWatch = movies.filter(
+    const seen = effectiveMoviesList.filter((m) => m.user_status === UserMovieStatus.SEEN);
+    const wontWatch = effectiveMoviesList.filter(
       (m) => m.user_status === UserMovieStatus.WONT_WATCH
     );
     const inactive = [...seen, ...wontWatch];
@@ -348,56 +655,131 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       sortedSeen: sSeen,
       sortedWontWatch: sWontWatch,
     };
-  }, [movies, rankNonAListLast]);
+  }, [effectiveMoviesList, rankNonAListLast]);
 
-  const metadataPercent = useMemo(() => {
-    return renderedProgress && renderedProgress.total > 0
-      ? Math.min(100, Math.round((renderedProgress.current / renderedProgress.total) * 100))
-      : 0;
-  }, [renderedProgress?.current, renderedProgress?.total]);
+  // Keep last non-zero counts while the hidden section animates out
+  const hasInactive = inactiveMovies.length > 0;
+  if (hasInactive) {
+    lastInactiveCountsRef.current = {
+      total: inactiveMovies.length,
+      seen: sortedSeen.length,
+      wontWatch: sortedWontWatch.length,
+    };
+  }
+  const displayInactiveCounts = hasInactive
+    ? {
+        total: inactiveMovies.length,
+        seen: sortedSeen.length,
+        wontWatch: sortedWontWatch.length,
+      }
+    : lastInactiveCountsRef.current;
 
-  if (showQuickStart && (!selectedTheaterId || !selectedDate)) {
+  useEffect(() => {
+    let animTimer: ReturnType<typeof setTimeout> | null = null;
+    let settledTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (hasInactive) {
+      setIsInactiveSectionRendered(true);
+      const frame = requestAnimationFrame(() => {
+        setIsInactiveSectionOpen(true);
+      });
+      settledTimer = setTimeout(() => {
+        setIsInactiveSectionSettled(true);
+      }, 220);
+
+      return () => {
+        cancelAnimationFrame(frame);
+        if (settledTimer) clearTimeout(settledTimer);
+      };
+    } else if (isInactiveSectionRendered) {
+      setIsInactiveSectionSettled(false);
+      setIsInactiveSectionOpen(false);
+      setInactiveExpanded(false);
+      animTimer = setTimeout(() => {
+        setIsInactiveSectionRendered(false);
+      }, 210);
+
+      return () => {
+        if (animTimer) clearTimeout(animTimer);
+      };
+    }
+  }, [hasInactive, isInactiveSectionRendered]);
+
+  const mergeWithDeparting = (list: Movie[], from: "active" | "seen" | "wont_watch") => {
+    const items: Array<{ movie: Movie; departing: boolean; collapsing: boolean }> = list.map(
+      (movie) => ({ movie, departing: false, collapsing: false })
+    );
+    const departing = Object.values(departingCards)
+      .filter((d) => d.from === from && !list.some((m) => m.title === d.movie.title))
+      .sort((a, b) => a.index - b.index);
+    for (const d of departing) {
+      const insertAt = Math.min(d.index, items.length);
+      items.splice(insertAt, 0, {
+        movie: d.movie,
+        departing: true,
+        collapsing: d.collapsing,
+      });
+    }
+    return items;
+  };
+
+  if (!isOverlayMode && isInitializing && !selectedTheaterId) {
+    return null;
+  }
+
+  if (!isOverlayMode && showQuickStart && (!selectedTheaterId || !selectedDate)) {
     return (
       <QuickStartCard
         selectedTheaterId={selectedTheaterId}
-        onDismiss={onDismissQuickStart}
       />
     );
   }
 
-  if (!selectedTheaterId) {
+  if (!isOverlayMode && !selectedTheaterId) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
-        <MapPin className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
-        <h3 className="text-base font-bold text-gray-200">No Theater Selected</h3>
-        <p className="text-xs text-gray-400 max-w-sm mx-auto">
-          Please select your local AMC theater to browse available dates and showtimes.
-        </p>
-        {onOpenTheaterModal && (
-          <button
-            onClick={onOpenTheaterModal}
-            className="px-4 py-2 bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-bold rounded-lg shadow transition mt-2"
-          >
-            Select AMC Theater
-          </button>
-        )}
+      <div className="flex items-center justify-center py-20 px-6">
+        <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <MapPin className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">Select your theater</h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              Choose your local AMC theater to browse available dates and showtimes.
+            </p>
+          </div>
+          {onOpenTheaterModal && (
+            <button
+              onClick={onOpenTheaterModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold mt-1"
+            >
+              Select AMC Theater
+            </button>
+          )}
+        </div>
       </div>
     );
   }
 
-  if (!selectedDate) {
+  if (!isOverlayMode && !selectedDate) {
     return (
-      <div className="bg-dark-card border border-dark-border rounded-lg p-16 text-center space-y-3.5 my-4 shadow-sm">
-        <Calendar className="w-12 h-12 text-brand-blue mx-auto opacity-70" />
-        <h3 className="text-base font-bold text-gray-200">No Date Selected</h3>
-        <p className="text-xs text-gray-400 max-w-sm mx-auto">
-          Choose a day from the <strong className="text-gray-200">Date Selection</strong> panel on the left to load available showtimes and plan your cinema marathon.
-        </p>
+      <div className="flex items-center justify-center py-20 px-6">
+        <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">Choose a date</h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              Select a day in the sidebar to load showtimes for your marathon.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
 
-  if (isLoading) {
+  if (!loadError && (isLoading || (isOverlayMode && (!selectedTheaterId || !selectedDate)))) {
     return (
       <MoviesTabSkeleton
         selectedDate={selectedDate}
@@ -410,351 +792,153 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   if (loadError) {
     if (isQueueError) {
       return (
-        <div className="bg-dark-card border border-amber-500/35 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
-          <Clock className="w-10 h-10 text-amber-400 mx-auto opacity-90" />
-          <h3 className="text-sm font-bold text-gray-200">
-            AMC waiting room check required
-          </h3>
-          <div className="space-y-1.5 max-w-md mx-auto">
-            <p className="text-xs text-gray-300 leading-relaxed">
-              {awaitingQueueReturn
-                ? "Waiting for you to return from AMC... Showtimes will refresh automatically once you switch back to this tab."
-                : "AMC redirected this request to its waiting room. Open the AMC showtimes page in a new tab to clear the queue, then switch back and Matineer will refresh automatically."}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              AMC sometimes enables a brief waiting room when tickets are in high demand or when refreshing your browser session.
-            </p>
-          </div>
-          <div className="flex items-center justify-center gap-2.5 pt-1">
-            {showtimesUrl && (
-              <a
-                href={showtimesUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  queueOpenedAtRef.current = Date.now();
-                  setAwaitingQueueReturn(true);
-                }}
-                className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
-              >
-                <span>Open AMC Page</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {onRefreshShowtimes && (
-              <button
-                onClick={() => {
-                  setAwaitingQueueReturn(false);
-                  onRefreshShowtimes();
-                }}
-                className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Try Again</span>
-              </button>
-            )}
+        <div className="flex items-center justify-center py-20 px-6">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="max-w-md w-full flex flex-col items-center text-center gap-3"
+          >
+            <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                AMC waiting room active
+              </h3>
+              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                {awaitingQueueReturn
+                  ? "Complete the queue on AMC, then switch back to this tab. Your showtimes will refresh automatically."
+                  : showtimesUrl
+                  ? "Open the AMC page in a new tab to clear the queue. Once you return, Matineer will refresh your showtimes automatically."
+                  : "Open AMC Theatres in a new tab to clear the queue, then click refresh once you're through."}
+              </p>
+              <p className="text-[11px] text-ts-outline pt-0.5 text-pretty">
+                AMC turns on a brief waiting room when ticket demand is high or after a session reset.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {safeShowtimesUrl && (
+                <a
+                  href={safeShowtimesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    queueOpenedAtRef.current = Date.now();
+                    setAwaitingQueueReturn(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <span>Open AMC Page</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              {onRefreshShowtimes && (
+                <button
+                  onClick={() => {
+                    setAwaitingQueueReturn(false);
+                    onRefreshShowtimes();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Try Again</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       );
     }
 
+    const dateLabel = formatFriendlyDate(selectedDate);
+    const forDate = dateLabel ? ` for ${dateLabel}` : "";
     const isNetworkError = /failed to fetch|networkerror/i.test(loadError);
     const friendlyMessage = isNetworkError
-      ? "Could not connect to AMCTheatres.com. Please check your internet connection or try again in a moment."
-      : "Something went wrong while fetching showtimes from AMC. You can retry below or open the theater page directly on AMC.";
+      ? `We couldn't reach AMCTheatres.com${forDate}. Check your internet connection and try again.`
+      : "Showtimes couldn't be retrieved from AMC right now. Try again in a moment, or open the theater page directly on AMC.";
 
     return (
-      <div className="bg-dark-card border border-red-500/30 rounded-lg p-12 text-center space-y-3.5 my-4 shadow-sm">
-        <AlertTriangle className="w-10 h-10 text-red-400 mx-auto opacity-85" />
-        <h3 className="text-sm font-bold text-gray-200">
-          Unable to load showtimes for {formatFriendlyDate(selectedDate)}
-        </h3>
-        <div className="space-y-1 max-w-md mx-auto">
-          <p className="text-xs text-gray-300 leading-relaxed">
-            {friendlyMessage}
-          </p>
-          <p className="text-[11px] text-gray-500 font-mono">
-            Details: {loadError}
-          </p>
-        </div>
-        <div className="flex items-center justify-center gap-2.5 pt-1">
-          {onRefreshShowtimes && (
-            <button
-              onClick={onRefreshShowtimes}
-              className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 shadow transition"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Try Again</span>
-            </button>
-          )}
-          {showtimesUrl && (
-            <a
-              href={showtimesUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-            >
-              <span>View on AMCTheatres.com</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="max-w-md w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-errorContainer border border-ts-error/40 flex items-center justify-center text-ts-onErrorContainer">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              {isNetworkError
+                ? "Couldn't connect to AMC"
+                : `Couldn't load showtimes${forDate}`}
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              {friendlyMessage}
+            </p>
+            <p className="text-[11px] text-ts-outline font-mono pt-0.5">
+              Details: {loadError}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {onRefreshShowtimes && (
+              <button
+                onClick={onRefreshShowtimes}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Try Again</span>
+              </button>
+            )}
+            {safeShowtimesUrl && (
+              <a
+                href={safeShowtimesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <span>View on AMCTheatres.com</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className={`space-y-4 ${shouldAnimate ? "animate-fade-in" : ""}`}>
-      {metadataError && (
-        <div
-          role="alert"
-          className={`flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs border ${
-            metadataError.reason === "invalid_key"
-              ? "bg-rose-50/80 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/50 text-rose-950 dark:text-rose-100"
-              : "bg-amber-50/80 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/50 text-amber-950 dark:text-amber-100"
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <AlertTriangle
-              className={`w-4 h-4 flex-shrink-0 ${
-                metadataError.reason === "invalid_key"
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-amber-600 dark:text-amber-400"
-              }`}
-            />
-            <p className="leading-snug">
-              <span className="font-semibold">
-                {metadataError.reason === "invalid_key"
-                  ? "MDBList API key rejected:"
-                  : "MDBList daily request limit reached:"}
-              </span>{" "}
-              <span className="opacity-85">
-                {metadataError.reason === "invalid_key"
-                  ? "Movie ratings are paused until your key is updated."
-                  : "Remaining movie ratings are paused for now."}
-              </span>
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {metadataError.reason === "invalid_key" && onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-sm transition"
-              >
-                Fix in Settings
-              </button>
-            )}
-            {onRetryMetadata && (
-              <button
-                type="button"
-                onClick={onRetryMetadata}
-                className="px-2.5 py-1 rounded-md bg-white/80 dark:bg-dark-surface hover:bg-white dark:hover:bg-dark-hover border border-current/20 font-medium text-xs transition"
-              >
-                Retry
-              </button>
-            )}
-            {onDismissMetadataError && (
-              <button
-                type="button"
-                onClick={onDismissMetadataError}
-                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition"
-                title="Dismiss notice"
-                aria-label="Dismiss ratings error"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showMdblistPrompt && (
-        <div className="flex items-center justify-between gap-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/40 text-blue-950 dark:text-blue-100 rounded-lg px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-            <p className="text-blue-900/90 dark:text-blue-100/90 leading-snug">
-              <span className="font-semibold">Optional: Show Rotten Tomatoes &amp; IMDb ratings</span>{" "}
-              <span className="text-blue-900/75 dark:text-blue-200/75">
-                on movie cards with a free ratings key.
-              </span>
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="px-2.5 py-1 rounded-md bg-brand-blue hover:bg-brand-blueHover text-brand-text font-semibold text-xs shadow-sm transition"
-              >
-                Set Up Ratings
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleDismissMdblistPrompt}
-              className="p-1 rounded hover:bg-blue-200/60 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition"
-              title="Dismiss recommendation"
-              aria-label="Dismiss recommendation"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Summary Header */}
-      <div className={`flex items-center justify-between flex-wrap gap-2.5 bg-dark-card border border-dark-border rounded-lg p-3 px-4 shadow-sm ${shouldAnimate ? "animate-fade-in" : ""}`}>
-        <div className="flex items-center space-x-2 text-xs sm:text-sm text-gray-200 font-semibold flex-wrap gap-y-1">
-          <div className="flex items-center space-x-1.5 flex-shrink-0">
-            <Film className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>{activeMovies.length} Active Movies</span>
-          </div>
-          <span className="text-gray-400 text-xs font-normal">
-            ({mustSeeCount} Must See · {includedCount} Included · {excludedCount} Excluded)
-          </span>
-          {inactiveMovies.length > 0 && (
-            <span className="text-xs text-gray-500 font-normal">
-              · {inactiveMovies.length} hidden
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center space-x-2 flex-wrap gap-y-1.5 flex-shrink-0">
-          {/* Integrated Header Pill */}
-          {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "running" && (
-            <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded-md bg-blue-100 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-500/40 text-blue-950 dark:text-blue-100 text-xs shadow-sm flex-shrink-0 ${
-                isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
-              }`}
-              title={
-                renderedProgress.currentTitle
-                  ? `Loading ratings (${renderedProgress.current}/${renderedProgress.total}): ${renderedProgress.currentTitle}`
-                  : `Loading ratings (${renderedProgress.current}/${renderedProgress.total})`
-              }
-            >
-              <Loader2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin flex-shrink-0" />
-              <span className="font-medium whitespace-nowrap text-blue-950 dark:text-blue-100">
-                Fetch Ratings
-              </span>
-              {onCancelMetadata && (
-                <button
-                  onClick={onCancelMetadata}
-                  className="p-0.5 hover:bg-blue-200 dark:hover:bg-blue-800/60 rounded text-blue-700 dark:text-blue-300 hover:text-blue-950 dark:hover:text-white transition"
-                  title="Stop fetching ratings"
-                >
-                  <X className="w-3 h-3 text-blue-700 dark:text-blue-300" />
-                </button>
-              )}
-            </div>
-          )}
-
-          {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "complete" && renderedProgress.total > 0 && (
-            <div
-              className={`flex items-center space-x-1.5 px-2.5 py-1 mr-1 sm:mr-1.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-500/40 text-emerald-950 dark:text-emerald-200 text-xs shadow-sm ${
-                isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
-              }`}
-            >
-              <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 flex-shrink-0 stroke-[2.5]" />
-              <span className="font-semibold text-[11px] text-emerald-950 dark:text-emerald-200">Ratings up to date</span>
-            </div>
-          )}
-
-          {onRefreshShowtimes && (
-            <button
-              onClick={onRefreshShowtimes}
-              className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
-              title="Force reload showtimes from AMC"
-            >
-              <RotateCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Refresh Showtimes</span>
-            </button>
-          )}
-
-          {movies.length > 0 && (
-              <>
-                <button
-                    onClick={onIncludeAll}
-                    className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
-                    title="Include all active movies for this date"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"/>
-                  <span>Include All</span>
-                </button>
-                <button
-                    onClick={onExcludeAll}
-                    className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-300 hover:text-gray-100 text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition flex-shrink-0"
-                    title="Exclude all active movies for this date"
-                >
-                  <Ban className="w-3.5 h-3.5 text-red-600 dark:text-red-400"/>
-                  <span>Exclude All</span>
-                </button>
-              </>
-          )}
-        </div>
-      </div>
-
-      {/* Active Movies List with Staggered Cascade */}
-      <div className="space-y-2.5">
-        {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
-          <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center space-y-3">
-            <p className="text-sm font-semibold text-gray-200">
-              No showtimes found for this theater on this date.
-            </p>
-            <p className="text-xs text-gray-400 max-w-md mx-auto leading-relaxed">
-              Theaters typically post their full weekly schedules by Tuesday or Wednesday afternoon. Try selecting another date in the sidebar, or verify directly on AMC.
-            </p>
-            <div className="flex items-center justify-center gap-2.5 pt-2">
-              {onRefreshShowtimes && (
-                <button
-                  onClick={onRefreshShowtimes}
-                  className="bg-dark-surface hover:bg-dark-hover border border-dark-border text-gray-200 hover:text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-                >
-                  <RotateCw className="w-3.5 h-3.5 text-brand-blue" />
-                  <span>Refresh Showtimes</span>
-                </button>
-              )}
-              {showtimesUrl && (
-                <a
-                  href={showtimesUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-brand-blue/15 hover:bg-brand-blue/25 border border-brand-blue/40 text-blue-400 hover:text-blue-300 text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center space-x-1.5 transition"
-                >
-                  <span>View on AMCTheatres.com</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </div>
-          </div>
-        ) : activeMovies.length === 0 ? (
-          <div className="bg-dark-card border border-dark-border rounded-lg p-8 text-center text-gray-400 text-sm">
-            All available movies on this date are marked as Watched or Won't Watch. Expand the section below to view or restore them.
-          </div>
-        ) : (
-          (sortedActive || []).map((m, idx) => (
-            <div
-              key={m.title}
-              className={`${shouldAnimate ? "animate-card-cascade" : ""} ${
-                activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                  ? "relative z-40"
-                  : "relative"
-              }`}
-              style={
-                shouldAnimate
-                  ? {
-                      animationDelay: `${Math.min(idx * 30, 240)}ms`,
-                      animationFillMode: "both",
-                    }
-                  : undefined
-              }
-            >
+  const renderMovieItem = (
+    { movie: m, departing, collapsing }: { movie: Movie; departing: boolean; collapsing: boolean },
+    hideStatusBadge = false
+  ) => {
+    const isCollapsing = departing && collapsing;
+    const isHighlighted = !departing && restoredTitle === m.title;
+    return (
+      <div
+        key={m.title}
+        onTransitionEnd={(e) => departing && handleCollapseTransitionEnd(m.title, e)}
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+          isCollapsing
+            ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+            : "grid-rows-[1fr] opacity-100"
+        } ${
+          activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
+            ? "relative z-40"
+            : "relative"
+        }`}
+      >
+        <div className={departing ? "overflow-hidden" : "min-h-0"}>
+          <div className={`pb-2.5 ${!hideStatusBadge && isHighlighted ? "rounded-md" : ""}`}>
+            <div className={isHighlighted ? "animate-card-restored" : ""}>
               <MovieCard
                 movie={m}
+                hideStatusBadge={hideStatusBadge}
                 pinnedShowing={pinnedShowing}
                 onStatusChange={(st) => onMovieStatusChange(m.title, st)}
                 onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
+                onUserStatusChange={(st) =>
+                  handleUserStatusChange(m.title, m.user_status, st)
+                }
                 onPinShowing={onPinShowing}
                 onUnpinShowing={onUnpinShowing}
                 onSelectAnchor={onSelectAnchor}
@@ -775,96 +959,440 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
                       : { title: m.title, key }
                   )
                 }
-                onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
+                onCloseScreeningDropdown={() =>
+                  setActiveScreeningDropdown((prev) =>
+                    prev?.title === m.title ? null : prev
+                  )
+                }
               />
             </div>
-          ))
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {isOverlayMode && amcFiltersActive && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2 text-xs border border-ts-warning/40 bg-ts-card text-ts-text"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <Info className="w-4 h-4 text-ts-warning shrink-0" />
+            <p className="leading-snug">
+              <strong className="font-semibold text-ts-text">AMC page filters active</strong>
+              <span className="text-ts-muted">
+                {" — "}Movie or Format filters set on the AMC page may limit the showtimes shown here.
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
+      {metadataError && (
+        <div
+          role="alert"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2 text-xs border ${
+            metadataError.reason === "invalid_key"
+              ? "border-ts-error/40 bg-ts-errorContainer/35 text-ts-text"
+              : "border-ts-warning/40 bg-ts-card text-ts-text"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <AlertTriangle
+              className={`w-4 h-4 shrink-0 ${
+                metadataError.reason === "invalid_key"
+                  ? "text-ts-error"
+                  : "text-ts-warning"
+              }`}
+            />
+            <p className="leading-snug">
+              <strong
+                className={`font-semibold ${
+                  metadataError.reason === "invalid_key"
+                    ? "text-ts-onErrorContainer"
+                    : "text-ts-text"
+                }`}
+              >
+                {metadataError.reason === "invalid_key"
+                  ? "MDBList API key rejected"
+                  : "MDBList daily request limit reached"}
+              </strong>
+              <span className="text-ts-muted">
+                {" — "}
+                {metadataError.reason === "invalid_key"
+                  ? "Movie ratings are paused until your key is updated."
+                  : "Remaining movie ratings are paused for now."}
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {metadataError.reason === "invalid_key" && onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-sm bg-ts-error hover:bg-ts-errorContainer text-ts-onError hover:text-ts-onErrorContainer font-semibold text-xs transition-colors"
+              >
+                Fix in Settings
+              </button>
+            )}
+            {onRetryMetadata && (
+              <button
+                type="button"
+                onClick={onRetryMetadata}
+                className="px-2.5 py-1 rounded-sm bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text font-medium text-xs transition-colors"
+              >
+                Retry
+              </button>
+            )}
+            {onDismissMetadataError && (
+              <button
+                type="button"
+                onClick={onDismissMetadataError}
+                className="p-1 rounded-sm text-ts-muted hover:text-ts-text hover:bg-ts-high transition-colors"
+                title="Dismiss notice"
+                aria-label="Dismiss ratings error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showMdblistPrompt && (
+        <div
+          role="region"
+          aria-label="Connect MDBList"
+          className="flex flex-wrap items-center justify-between gap-2 bg-ts-low border border-ts-border text-ts-text rounded-md px-4 py-2 text-xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <Sparkles className="w-4 h-4 text-ts-warning shrink-0" />
+            <p className="text-ts-text leading-snug">
+              <strong className="font-semibold">See Rotten Tomatoes &amp; IMDb scores on every movie</strong>
+              <span className="text-ts-muted">
+                {" — "}Connect a free MDBList key in under a minute so you can pick the best lineup without leaving this page.
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-3 py-1 rounded-sm bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors"
+              >
+                Set Up Ratings
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleDismissMdblistPrompt}
+              className="p-1 rounded-sm hover:bg-ts-high text-ts-muted hover:text-ts-text transition-colors"
+              title="Dismiss recommendation"
+              aria-label="Dismiss recommendation"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Summary Header */}
+      {(activeMovies.length > 0 || inactiveMovies.length > 0) && (
+      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-ts-low border border-ts-border rounded-md p-3 px-4">
+        <div className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold flex-wrap gap-y-1">
+          <div className="flex items-center space-x-1.5 flex-shrink-0">
+            <Film className="w-4 h-4 text-ts-gold" />
+            <span>{activeMovies.length} Movies</span>
+          </div>
+          <span className="text-ts-muted text-xs font-normal tabular-nums">
+            ({mustSeeCount} Must See · {includedCount} Included · {excludedCount} Excluded)
+          </span>
+          {inactiveMovies.length > 0 && (
+            <button
+              type="button"
+              onClick={scrollToInactive}
+              title="Jump to hidden movies"
+              className={`text-xs text-ts-outline hover:text-ts-gold font-normal tabular-nums transition-colors cursor-pointer ${
+                inactiveBarPulse ? "animate-hidden-count-flash" : ""
+              }`}
+            >
+              · <span className="hover:underline underline-offset-2">{inactiveMovies.length} hidden</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center space-x-2 flex-wrap gap-y-1.5 flex-shrink-0">
+          {/* Integrated Header Pill */}
+          {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "running" && (
+            <div
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 mr-1 sm:mr-1.5 rounded-sm bg-ts-low border border-ts-border text-ts-text text-xs flex-shrink-0 ${
+                isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
+              }`}
+              title={
+                renderedProgress.currentTitle
+                  ? `Loading ratings (${renderedProgress.current}/${renderedProgress.total}): ${renderedProgress.currentTitle}`
+                  : `Loading ratings (${renderedProgress.current}/${renderedProgress.total})`
+              }
+            >
+              <Loader2 className="w-3.5 h-3.5 text-ts-gold animate-spin flex-shrink-0" />
+              <span className="font-medium whitespace-nowrap">
+                Loading ratings
+              </span>
+              {onCancelMetadata && (
+                <button
+                  onClick={onCancelMetadata}
+                  className="p-0.5 hover:bg-ts-high rounded-sm text-ts-muted hover:text-ts-text transition-colors"
+                  title="Stop fetching ratings"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {renderedProgress && renderedProgress.isOpen && renderedProgress.status === "complete" && renderedProgress.total > 0 && (
+            <div
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 mr-1 sm:mr-1.5 rounded-sm bg-ts-low border border-ts-success/40 text-ts-text text-xs flex-shrink-0 ${
+                isFadingOut ? "animate-badge-out pointer-events-none" : "animate-badge-in"
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 text-ts-success flex-shrink-0 stroke-[2.25]" />
+              <span className="font-medium whitespace-nowrap">Ratings up to date</span>
+            </div>
+          )}
+
+          {activeMovies.length > 0 && (
+            <div className="inline-flex items-center rounded border border-ts-border bg-ts-card overflow-hidden flex-shrink-0">
+              <button
+                onClick={onIncludeAll}
+                className="hover:bg-ts-high text-ts-text text-xs font-semibold px-2.5 py-1.5 flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ts-gold"
+                title="Include all active movies for this date"
+                aria-label="Include all active movies"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#ADC6FF]" />
+                <span>Include All</span>
+              </button>
+              <button
+                onClick={onExcludeAll}
+                className="border-l border-ts-border hover:bg-ts-high text-ts-text text-xs font-semibold px-2.5 py-1.5 flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ts-gold"
+                title="Exclude all active movies for this date"
+                aria-label="Exclude all active movies"
+              >
+                <Ban className="w-3.5 h-3.5 text-ts-error" />
+                <span>Exclude All</span>
+              </button>
+            </div>
+          )}
+
+          {(onRefreshShowtimes || safeShowtimesUrl) && (
+            <div className="relative flex-shrink-0" data-movies-header-menu>
+              <button
+                type="button"
+                onClick={() => setHeaderMenuOpen((open) => !open)}
+                className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-2.5 py-1.5 rounded flex items-center space-x-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                title="More actions"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={headerMenuOpen}
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-ts-muted transition-transform ${
+                    headerMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {headerMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 w-52 bg-ts-high border border-ts-border rounded-md shadow-xl z-50 py-1"
+                >
+                  {onRefreshShowtimes && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        onRefreshShowtimes();
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-center space-x-2.5 transition-colors"
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
+                      <span>Refresh Showtimes</span>
+                    </button>
+                  )}
+                  {safeShowtimesUrl && (
+                    <a
+                      href={safeShowtimesUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setHeaderMenuOpen(false)}
+                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-center space-x-2.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
+                      <span>Open on AMCTheatres.com</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      )}
+
+      {/* Active Movies List (swaps out cleanly on date/theater change) */}
+      <div ref={moviesListRef} className="space-y-4">
+      <div
+        key={displayedMoviesState.key}
+      >
+        {activeMovies.length === 0 && inactiveMovies.length === 0 ? (
+          <div className="flex items-center justify-center py-20 px-6">
+            <div
+              role="status"
+              aria-live="polite"
+              className="max-w-md w-full flex flex-col items-center text-center gap-3"
+            >
+              <div className="w-12 h-12 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                  No showtimes available yet
+                </h3>
+                <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                  Theaters usually post the week&apos;s schedule on Tuesday or Wednesday afternoon. Try another date, or check AMC directly.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {onRefreshShowtimes && (
+                  <button
+                    onClick={onRefreshShowtimes}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Refresh Showtimes</span>
+                  </button>
+                )}
+                {safeShowtimesUrl && (
+                  <a
+                    href={safeShowtimesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                  >
+                    <span>View on AMCTheatres.com</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : activeMovies.length === 0 && !Object.values(departingCards).some((d) => d.from === "active") ? (
+          <div className="flex items-center justify-center py-12 px-6">
+            <div className="max-w-md w-full flex flex-col items-center text-center gap-2.5">
+              <div className="w-10 h-10 rounded-full bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
+                <EyeOff className="w-4 h-4" />
+              </div>
+              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                Every movie on this date is marked as Watched or Won&apos;t Watch. Expand the hidden list below to restore any movie.
+              </p>
+            </div>
+          </div>
+        ) : (
+          mergeWithDeparting(sortedActive || [], "active").map((entry) =>
+            renderMovieItem(entry)
+          )
         )}
       </div>
 
       {/* Prominent, Left-Grouped Bottom Inactive Section */}
-      {inactiveMovies.length > 0 && (
-        <div className="pt-2">
-          <div className="bg-dark-surface/60 border border-dark-border/80 rounded-lg p-3 px-4">
+      {isInactiveSectionRendered && (
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            isInactiveSectionOpen
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className={isInactiveSectionSettled ? "min-h-0" : "min-h-0 overflow-hidden"}>
+            <div className="pt-2">
+          <div
+            ref={inactiveBarRef}
+            className={`bg-ts-low border border-ts-border rounded-md transition-colors scroll-mt-4 ${
+              inactiveBarPulse ? "animate-hidden-bar-pulse" : ""
+            }`}
+          >
             <button
-              onClick={() => setInactiveExpanded(!inactiveExpanded)}
-              className="flex items-center space-x-2.5 text-xs text-gray-300 hover:text-white font-semibold transition w-full text-left"
+              type="button"
+              onClick={() => {
+                const willExpand = !inactiveExpanded;
+                setInactiveExpanded(willExpand);
+                if (inactiveScrollTimerRef.current) {
+                  clearTimeout(inactiveScrollTimerRef.current);
+                  inactiveScrollTimerRef.current = null;
+                }
+                if (willExpand) {
+                  inactiveScrollTimerRef.current = setTimeout(() => {
+                    inactiveScrollTimerRef.current = null;
+                    inactiveBarRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }, 160);
+                }
+              }}
+              aria-expanded={inactiveExpanded}
+              className="flex items-center space-x-2 text-xs sm:text-sm text-ts-text font-semibold w-full text-left flex-wrap gap-y-1 p-3 px-4 group cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold focus-visible:ring-inset"
             >
-              {inactiveExpanded ? (
-                <ChevronDown className="w-4 h-4 text-brand-blue flex-shrink-0" />
-              ) : (
-                <ChevronRight className="w-4 h-4 text-brand-blue flex-shrink-0" />
-              )}
-              <EyeOff className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span>
-                {inactiveExpanded ? "Hide" : "Show"} Inactive Movies ({inactiveMovies.length} hidden
-                {[
-                  sortedSeen.length > 0 ? `${sortedSeen.length} Watched` : null,
-                  sortedWontWatch.length > 0 ? `${sortedWontWatch.length} Won't Watch` : null,
+              <div className="flex items-center space-x-1.5 flex-shrink-0">
+                <ChevronRight
+                  className={`w-4 h-4 text-ts-gold flex-shrink-0 transition-transform duration-150 ease-out ${
+                    inactiveExpanded ? "rotate-90" : ""
+                  }`}
+                />
+                <EyeOff className="w-4 h-4 text-ts-muted flex-shrink-0" />
+                <span className="group-hover:text-ts-gold transition-colors">
+                  {displayInactiveCounts.total} Hidden {displayInactiveCounts.total === 1 ? "Movie" : "Movies"}
+                </span>
+              </div>
+              <span className="text-ts-muted text-xs font-normal tabular-nums">
+                ({[
+                  displayInactiveCounts.seen > 0 ? `${displayInactiveCounts.seen} Watched` : null,
+                  displayInactiveCounts.wontWatch > 0 ? `${displayInactiveCounts.wontWatch} Won't Watch` : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ") &&
-                  `: ${[
-                    sortedSeen.length > 0 ? `${sortedSeen.length} Watched` : null,
-                    sortedWontWatch.length > 0 ? `${sortedWontWatch.length} Won't Watch` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}`}
-                )
+                  .join(" · ")})
               </span>
             </button>
 
-            {inactiveExpanded && (
-              <div className="space-y-4 mt-3 pt-3 border-t border-dark-border/40">
+            {isInactiveRendered && (
+              <div
+                className={`grid transition-[grid-template-rows,opacity,transform] duration-150 ease-out ${
+                  isInactiveAnimating && inactiveExpanded
+                    ? "grid-rows-[1fr] opacity-100 translate-y-0"
+                    : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none"
+                }`}
+              >
+                <div className={`min-h-0 ${isInactiveFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
+                  <div className="px-4 pb-3">
+                    <div className="space-y-4 pt-3 border-t border-ts-border">
                 {/* Watched Movies Subheader & Cards */}
                 {sortedSeen.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center space-x-2 text-xs font-semibold text-gray-200 pb-1.5 border-b border-dark-border/40">
-                      <Eye className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-ts-text pb-1.5 border-b border-ts-border">
+                      <Eye className="w-3.5 h-3.5 text-ts-gold flex-shrink-0" />
                       <span>Watched Movies</span>
-                      <span className="text-gray-400 text-[11px] font-normal">({sortedSeen.length})</span>
+                      <span className="text-ts-muted text-[11px] font-normal tabular-nums">({sortedSeen.length})</span>
                     </div>
-                    <div className="space-y-2.5">
-                      {(sortedSeen || []).map((m) => (
-                        <div
-                          key={m.title}
-                          className={
-                            activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                              ? "relative z-40"
-                              : "relative"
-                          }
-                        >
-                          <MovieCard
-                            movie={m}
-                            hideStatusBadge
-                            pinnedShowing={pinnedShowing}
-                            onStatusChange={(st) => onMovieStatusChange(m.title, st)}
-                            onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                            onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
-                            onPinShowing={onPinShowing}
-                            onUnpinShowing={onUnpinShowing}
-                            onSelectAnchor={onSelectAnchor}
-                            isMenuOpen={activeMenuTitle === m.title}
-                            onToggleMenu={() =>
-                              setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
-                            }
-                            onCloseMenu={() => setActiveMenuTitle(null)}
-                            openScreeningDropdownKey={
-                              activeScreeningDropdown?.title === m.title
-                                ? activeScreeningDropdown.key
-                                : null
-                            }
-                            onToggleScreeningDropdown={(key) =>
-                              setActiveScreeningDropdown((prev) =>
-                                prev?.title === m.title && prev?.key === key
-                                  ? null
-                                  : { title: m.title, key }
-                              )
-                            }
-                            onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
-                          />
-                        </div>
-                      ))}
+                    <div>
+                      {mergeWithDeparting(sortedSeen || [], "seen").map((entry) =>
+                        renderMovieItem(entry, true)
+                      )}
                     </div>
                   </div>
                 )}
@@ -872,60 +1400,31 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
                 {/* Won't Watch Subheader & Cards */}
                 {sortedWontWatch.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center space-x-2 text-xs font-semibold text-gray-200 pb-1.5 border-b border-dark-border/40">
-                      <Ban className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                    <div className="flex items-center space-x-2 text-xs font-semibold text-ts-text pb-1.5 border-b border-ts-border">
+                      <span className="w-3.5 h-3.5 flex items-center justify-center flex-shrink-0">
+                        <Ban className="w-3 h-3 text-ts-gold" />
+                      </span>
                       <span>Won't Watch</span>
-                      <span className="text-gray-400 text-[11px] font-normal">({sortedWontWatch.length})</span>
+                      <span className="text-ts-muted text-[11px] font-normal tabular-nums">({sortedWontWatch.length})</span>
                     </div>
-                    <div className="space-y-2.5">
-                      {(sortedWontWatch || []).map((m) => (
-                        <div
-                          key={m.title}
-                          className={
-                            activeMenuTitle === m.title || activeScreeningDropdown?.title === m.title
-                              ? "relative z-40"
-                              : "relative"
-                          }
-                        >
-                          <MovieCard
-                            movie={m}
-                            hideStatusBadge
-                            pinnedShowing={pinnedShowing}
-                            onStatusChange={(st) => onMovieStatusChange(m.title, st)}
-                            onFormatToggle={(fmt) => onFormatToggle(m.title, fmt)}
-                            onUserStatusChange={(st) => onUserStatusChange(m.title, st)}
-                            onPinShowing={onPinShowing}
-                            onUnpinShowing={onUnpinShowing}
-                            onSelectAnchor={onSelectAnchor}
-                            isMenuOpen={activeMenuTitle === m.title}
-                            onToggleMenu={() =>
-                              setActiveMenuTitle(activeMenuTitle === m.title ? null : m.title)
-                            }
-                            onCloseMenu={() => setActiveMenuTitle(null)}
-                            openScreeningDropdownKey={
-                              activeScreeningDropdown?.title === m.title
-                                ? activeScreeningDropdown.key
-                                : null
-                            }
-                            onToggleScreeningDropdown={(key) =>
-                              setActiveScreeningDropdown((prev) =>
-                                prev?.title === m.title && prev?.key === key
-                                  ? null
-                                  : { title: m.title, key }
-                              )
-                            }
-                            onCloseScreeningDropdown={() => setActiveScreeningDropdown(null)}
-                          />
-                        </div>
-                      ))}
+                    <div>
+                      {mergeWithDeparting(sortedWontWatch || [], "wont_watch").map((entry) =>
+                        renderMovieItem(entry, true)
+                      )}
                     </div>
                   </div>
                 )}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
+            </div>
+          </div>
         </div>
       )}
+      </div>
     </div>
   );
-};
+});

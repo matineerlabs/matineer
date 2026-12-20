@@ -2,6 +2,8 @@ import React from "react";
 import { ChevronDown, Pin, Ticket } from "lucide-react";
 import { Movie, PinnedShowing, ShowingItem } from "../../../types/api";
 import { formatComparator } from "./FormatChipList";
+import { formatDisplayName, isPremiumFormat, normalizeFormatName } from "../../../../../shared/types/formats";
+import { safeHttpUrl } from "../../../../../shared/utils/url";
 
 export interface ShowtimesAccordionProps {
   movie: Movie;
@@ -77,15 +79,12 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
     >
       <div className={`min-h-0 ${isFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
         <div className="pt-2.5">
-          <div className="border-t border-dark-border/60 pt-3 space-y-2 text-xs bg-dark-surface/40 p-3 rounded">
+          <div className="border-t border-ts-border pt-3 space-y-2 text-xs bg-ts-low p-3 rounded">
       {Object.entries(showingsByFormat)
         .sort(([aFmt], [bFmt]) => formatComparator(aFmt, bFmt))
         .map(([rawFmtName, showList]) => {
-          const fmtName =
-            !rawFmtName || rawFmtName.toLowerCase() === "undefined"
-              ? "Digital"
-              : rawFmtName;
-          const isPrem = /dolby|imax|prime|4dx|screenx|\bxl\b/i.test(fmtName);
+          const fmtName = formatDisplayName(rawFmtName);
+          const isPrem = isPremiumFormat(fmtName);
           const hasOpenDropdownInRow = showList.some(
             (s) => `${fmtName}-${s.time}` === screeningDropdownKey
           );
@@ -93,7 +92,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
           return (
             <div
               key={rawFmtName}
-              className={`flex items-start space-x-3 py-1 border-b border-dark-border/20 last:border-b-0 ${
+              className={`flex items-start space-x-3 py-1 border-b border-ts-border/40 last:border-b-0 ${
                 hasOpenDropdownInRow ? "relative z-20" : "relative"
               }`}
             >
@@ -101,7 +100,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               <div className="w-28 sm:w-36 flex-shrink-0 pt-1">
                 <span
                   className={`font-semibold block ${
-                    isPrem ? "text-purple-600 dark:text-purple-400" : "text-gray-300"
+                    isPrem ? "text-[#E8CCFF]" : "text-ts-text"
                   }`}
                 >
                   {fmtName}:
@@ -112,25 +111,16 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
               <div className="flex-1 grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-2">
                 {showList.map((s, idx) => {
                   const showingKey = `${fmtName}-${s.time}-${idx}`;
-                  const fmtNameNorm =
-                    !fmtName || fmtName.toLowerCase() === "undefined"
-                      ? "digital"
-                      : fmtName.trim().toLowerCase();
+                  const fmtNameNorm = normalizeFormatName(fmtName);
                   const isFormatAllowed = allowedFormats.some(
-                    (f) =>
-                      (!f || f.toLowerCase() === "undefined"
-                        ? "digital"
-                        : f.trim().toLowerCase()) === fmtNameNorm
+                    (f) => normalizeFormatName(f) === fmtNameNorm
                   );
                   const isThisPinned =
                     isFormatAllowed &&
                     pinnedShowing != null &&
                     pinnedShowing.title.trim().toLowerCase() ===
                       movie.title.trim().toLowerCase() &&
-                    (!pinnedShowing.format_name ||
-                    pinnedShowing.format_name.toLowerCase() === "undefined"
-                      ? "digital"
-                      : pinnedShowing.format_name.trim().toLowerCase()) === fmtNameNorm &&
+                    normalizeFormatName(pinnedShowing.format_name) === fmtNameNorm &&
                     pinnedShowing.time.trim().toLowerCase() === s.time.trim().toLowerCase();
 
                   const urls =
@@ -194,42 +184,50 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                               <div className="px-2.5 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider border-b border-dark-border/40 mb-1">
                                 Screenings @ {s.time}
                               </div>
-                              {urls.map((u, uIdx) => (
-                                <a
-                                  key={`${s.time}-aud-${uIdx}`}
-                                  href={u}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => onCloseScreeningDropdown()}
-                                  className="flex items-center justify-between px-2.5 py-1.5 text-xs text-gray-200 hover:text-gray-100 hover:bg-dark-hover transition group/item"
-                                >
-                                  <span className="font-medium">
-                                    Screening #{uIdx + 1}
-                                  </span>
-                                  <Ticket className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
-                                </a>
-                              ))}
+                              {urls.map((u, uIdx) => {
+                                const safeUrl = safeHttpUrl(u);
+                                if (!safeUrl) return null;
+                                return (
+                                  <a
+                                    key={`${s.time}-aud-${uIdx}`}
+                                    href={safeUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => onCloseScreeningDropdown()}
+                                    className="flex items-center justify-between px-2.5 py-1.5 text-xs text-gray-200 hover:text-gray-100 hover:bg-dark-hover transition group/item"
+                                  >
+                                    <span className="font-medium">
+                                      Screening #{uIdx + 1}
+                                    </span>
+                                    <Ticket className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
+                                  </a>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
-                      ) : (
-                        <a
-                          href={s.url || urls[0] || "#"}
-                          target={s.url || urls[0] ? "_blank" : undefined}
-                          rel="noopener noreferrer"
-                          className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
-                          title={
-                            s.url || urls[0]
-                              ? `Open AMC tickets for ${s.time}`
-                              : `${s.time} showtime`
-                          }
-                        >
-                          <span className="tabular-nums whitespace-nowrap">{s.time}</span>
-                          {(s.url || urls[0]) && (
+                      ) : (() => {
+                        const bookingUrl = safeHttpUrl(s.url || urls[0]);
+                        return bookingUrl ? (
+                          <a
+                            href={bookingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
+                            title={`Open AMC tickets for ${s.time}`}
+                          >
+                            <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                             <Ticket className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400 group-hover/item:text-blue-500 dark:group-hover/item:text-blue-300" />
-                          )}
-                        </a>
-                      )}
+                          </a>
+                        ) : (
+                          <span
+                            className="flex-1 min-w-0 px-2 py-1 font-medium flex items-center justify-between gap-1 rounded-l"
+                            title={`${s.time} showtime`}
+                          >
+                            <span className="tabular-nums whitespace-nowrap">{s.time}</span>
+                          </span>
+                        );
+                      })()}
 
                       {/* Right: Pin / unpin this showing button */}
                       {(onPinShowing || onSelectAnchor) && (

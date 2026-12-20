@@ -21,15 +21,27 @@ export type GetTheatersMessage = {
 };
 export type GetTheatersResponse = AMCTheater[];
 
-export type GetShowtimesMessage = {
-  action: 'GET_SHOWTIMES';
+export type GetCachedShowtimesMessage = {
+  action: 'GET_CACHED_SHOWTIMES';
   payload: {
     theater_id: string;
     date_str: string;
-    force_refresh?: boolean;
   };
 };
-export type GetShowtimesResponse = ShowtimesResponse;
+export type GetCachedShowtimesResponse = ShowtimesResponse | null;
+
+export type IngestAmcShowtimesMessage = {
+  action: 'INGEST_AMC_SHOWTIMES';
+  payload: {
+    theater_id: string;
+    theater_name: string;
+    date_str: string;
+    showtimes_url: string;
+    movies: MovieResponse[];
+    amc_filters_active?: boolean;
+  };
+};
+export type IngestAmcShowtimesResponse = ShowtimesResponse;
 
 // 2. Metadata Stream
 export type SubscribeMetadataMessage = {
@@ -144,10 +156,23 @@ export type ClearPastSavedSchedulesMessage = {
 };
 export type ClearPastSavedSchedulesResponse = { status: string; deleted_count: number };
 
+// 8. Tab-Scoped Overlay State
+export type SetTabOverlayStateMessage = {
+  action: 'SET_TAB_OVERLAY_STATE';
+  payload: { open: boolean };
+};
+export type SetTabOverlayStateResponse = { success: boolean; open: boolean };
+
+export type GetTabOverlayStateMessage = {
+  action: 'GET_TAB_OVERLAY_STATE';
+};
+export type GetTabOverlayStateResponse = { open: boolean };
+
 // Union of all possible IPC Messages requested by the frontend
 export type IpcMessage =
   | GetTheatersMessage
-  | GetShowtimesMessage
+  | GetCachedShowtimesMessage
+  | IngestAmcShowtimesMessage
   | SubscribeMetadataMessage
   | CancelMetadataStreamMessage
   | UpdateMovieStatusMessage
@@ -162,12 +187,15 @@ export type IpcMessage =
   | GetSavedSchedulesMessage
   | SaveScheduleMessage
   | DeleteSavedScheduleMessage
-  | ClearPastSavedSchedulesMessage;
+  | ClearPastSavedSchedulesMessage
+  | SetTabOverlayStateMessage
+  | GetTabOverlayStateMessage;
 
 // Helper Type for Return mapping
 export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'GET_THEATERS' ? GetTheatersResponse :
-  T extends 'GET_SHOWTIMES' ? GetShowtimesResponse :
+  T extends 'GET_CACHED_SHOWTIMES' ? GetCachedShowtimesResponse :
+  T extends 'INGEST_AMC_SHOWTIMES' ? IngestAmcShowtimesResponse :
   T extends 'SUBSCRIBE_METADATA' ? SubscribeMetadataResponse :
   T extends 'CANCEL_METADATA_STREAM' ? CancelMetadataStreamResponse :
   T extends 'UPDATE_MOVIE_STATUS' ? UpdateMovieStatusResponse :
@@ -183,4 +211,6 @@ export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'SAVE_SCHEDULE' ? SaveScheduleResponsePayload :
   T extends 'DELETE_SAVED_SCHEDULE' ? DeleteSavedScheduleResponse :
   T extends 'CLEAR_PAST_SAVED_SCHEDULES' ? ClearPastSavedSchedulesResponse :
+  T extends 'SET_TAB_OVERLAY_STATE' ? SetTabOverlayStateResponse :
+  T extends 'GET_TAB_OVERLAY_STATE' ? GetTabOverlayStateResponse :
   never;

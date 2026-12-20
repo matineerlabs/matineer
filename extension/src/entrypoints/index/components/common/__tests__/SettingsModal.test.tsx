@@ -222,6 +222,34 @@ describe("SettingsModal", () => {
     expect(onCloseSpy).toHaveBeenCalled();
   });
 
+  it("does not close SettingsModal when Escape dismisses an open TimePicker dropdown", () => {
+    const onClose = vi.fn();
+    act(() => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS }}>
+          <SettingsModal isOpen={true} initialTab="scheduling" onClose={onClose} />
+        </SettingsProvider>
+      );
+    });
+
+    const earliestTrigger = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("10:00am") || b.textContent?.includes("9:30am")
+    );
+    expect(earliestTrigger).toBeDefined();
+    act(() => {
+      earliestTrigger!.click();
+    });
+
+    expect(container!.querySelector('[data-timepicker-dropdown="true"]')).not.toBeNull();
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(container!.querySelector('[data-timepicker-dropdown="true"]')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("shows Invalid key badge when isKeyInvalid is true", () => {
     act(() => {
       root!.render(

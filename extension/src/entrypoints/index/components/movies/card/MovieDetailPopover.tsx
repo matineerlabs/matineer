@@ -1,40 +1,76 @@
-import React from "react";
-import { Clock, Film, Star } from "lucide-react";
+import React, { useEffect, useState } from "react";
 import { Movie } from "../../../types/api";
-import { normalizeMpaRating } from "../../../../../shared/utils/movie";
+import { safeHttpUrl } from "../../../../../shared/utils/url";
+import { formatLocalDateStr } from "../../../../../shared/utils/time";
 
 export interface MovieDetailPopoverProps {
   movie: Movie;
   placement?: "bottom" | "top";
+  isOpen?: boolean;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+}
+
+function formatReleaseDate(released?: string | null, year?: string | null): string | null {
+  if (released) {
+    const trimmed = released.trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+      if (!Number.isNaN(date.getTime())) {
+        const prefix = trimmed > formatLocalDateStr(new Date()) ? "Releasing" : "Released";
+        return `${prefix} ${date.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        })}`;
+      }
+    }
+  }
+  const cleanYear = year?.trim();
+  if (cleanYear && /^\d{4}$/.test(cleanYear)) {
+    return cleanYear;
+  }
+  return null;
+}
+
+export function hasMoviePopoverDetails(movie: Pick<Movie, "genre" | "plot" | "released" | "year" | "backdrop_url">): boolean {
+  const hasGenres = Boolean(
+    movie.genre &&
+      movie.genre
+        .split(/[,/•]/)
+        .map((g) => g.trim())
+        .filter(Boolean).length > 0
+  );
+  const hasPlot = Boolean(movie.plot?.trim());
+  const hasExactRelease = Boolean(formatReleaseDate(movie.released, null));
+  const hasBackdrop = Boolean(movie.backdrop_url?.trim());
+  return hasGenres || hasPlot || hasExactRelease || hasBackdrop;
 }
 
 export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
   movie,
   placement = "bottom",
+  isOpen = true,
   onMouseEnter,
   onMouseLeave,
 }) => {
-  const mpaa = normalizeMpaRating(movie.rated);
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [entered, setEntered] = useState(false);
 
-  const getRtColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
-    const n = parseInt(valStr.replace(/[^\d]/g, ""), 10);
-    if (isNaN(n)) return "text-gray-300";
-    if (n >= 75) return "text-emerald-400 font-bold";
-    if (n >= 60) return "text-amber-300 font-semibold";
-    return "text-rose-400 font-medium";
-  };
+  useEffect(() => {
+    setBackdropFailed(false);
+  }, [movie.backdrop_url]);
 
-  const getImdbColor = (valStr?: string | null) => {
-    if (!valStr) return "text-gray-300";
-    const n = parseFloat(valStr);
-    if (isNaN(n)) return "text-gray-300";
-    if (n > 7.3) return "text-emerald-400 font-bold";
-    if (n >= 6.0) return "text-amber-300 font-semibold";
-    return "text-rose-400 font-medium";
-  };
+  useEffect(() => {
+    if (!isOpen) {
+      setEntered(false);
+      return;
+    }
+    const rafId = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(rafId);
+  }, [isOpen]);
 
   const genres = movie.genre
     ? movie.genre
@@ -43,8 +79,17 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
         .filter(Boolean)
     : [];
 
-  const formats = movie.all_formats || [];
-  const programs = movie.program_labels || [];
+  const hasExactRelease = Boolean(formatReleaseDate(movie.released, null));
+  const releaseLabel = formatReleaseDate(movie.released, movie.year);
+  const plot = movie.plot?.trim();
+  const backdropUrl = !backdropFailed ? movie.backdrop_url?.trim() || null : null;
+
+  if (genres.length === 0 && !plot && !hasExactRelease && !backdropUrl) return null;
+
+  const hasHeader = genres.length > 0 || Boolean(releaseLabel);
+
+  const isVisible = isOpen && entered;
+  const closedOffsetClass = placement === "top" ? "translate-y-1" : "-translate-y-1";
 
   return (
     <div
@@ -52,127 +97,59 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
       aria-label={`${movie.title} Details`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`absolute z-50 w-80 sm:w-96 p-4 rounded-xl bg-dark-card/95 backdrop-blur-md border border-dark-border shadow-2xl space-y-3 pointer-events-auto transition-all ${
-        placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+      className={`absolute z-50 w-80 sm:w-[360px] overflow-hidden rounded-md bg-ts-high border border-ts-outline shadow-2xl transition-[opacity,transform] duration-100 ease-out ${
+        placement === "top"
+          ? "bottom-full mb-2 origin-bottom-left"
+          : "top-full mt-2 origin-top-left"
+      } ${
+        isVisible
+          ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+          : `opacity-0 ${closedOffsetClass} scale-[0.98] pointer-events-none`
       } left-0`}
     >
-      {/* Header: Masked circular AMC poster + Title and Meta */}
-      <div className="flex items-start space-x-3.5">
-        {/* Masked circular thumbnail */}
-        <div className="w-14 h-14 rounded-full overflow-hidden bg-dark-surface border-2 border-dark-border flex-shrink-0 flex items-center justify-center shadow-md">
-          {movie.poster_url ? (
-            <img
-              src={movie.poster_url}
-              alt={movie.title}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = "none";
-              }}
-            />
-          ) : (
-            <Film className="w-6 h-6 text-gray-500" />
-          )}
+      {safeHttpUrl(backdropUrl) && (
+        <div className="relative h-24 w-full bg-ts-low">
+          <img
+            src={safeHttpUrl(backdropUrl)!}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setBackdropFailed(true)}
+            className="h-full w-full object-cover object-[50%_10%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ts-high via-ts-high/35 to-transparent" />
         </div>
+      )}
 
-        {/* Title, Specs, Badges */}
-        <div className="space-y-1 min-w-0 flex-1">
-          <h4 className="font-bold text-gray-100 text-sm leading-snug break-words">
-            {movie.title}
-          </h4>
-
-          {/* Badges Row: Runtime, MPAA, A-List */}
-          <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-gray-300">
-            {movie.runtime_str && (
-              <span className="flex items-center space-x-1 text-gray-400">
-                <Clock className="w-3 h-3" />
-                <span>{movie.runtime_str}</span>
-              </span>
+      <div className={`p-3 space-y-2 ${backdropUrl ? "-mt-5 relative" : ""}`}>
+        {hasHeader && (
+          <div className="space-y-0.5">
+            {releaseLabel && (
+              <p className="text-[11px] font-medium text-ts-text/80">{releaseLabel}</p>
             )}
-
-            {mpaa && (
-              <span className="text-[10px] bg-dark-surface text-gray-200 font-bold px-1.5 py-0.2 rounded border border-dark-border">
-                {mpaa}
-              </span>
-            )}
-
-            {movie.is_a_list_eligible === false && (
-              <span className="text-[10px] bg-rose-950/60 text-rose-300 font-semibold px-1.5 py-0.2 rounded border border-rose-800/50">
-                Excluded from A-List
-              </span>
+            {genres.length > 0 && (
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
+                {genres.join(" · ")}
+              </p>
             )}
           </div>
+        )}
 
-          {/* Genres */}
-          {genres.length > 0 && (
-            <p className="text-[11px] text-gray-400 font-medium truncate">
-              {genres.join(" • ")}
-            </p>
-          )}
-        </div>
+        {plot && (
+          <p
+            className={`text-xs text-ts-text/90 leading-relaxed max-h-36 overflow-y-auto pr-1 ${
+              hasHeader ? "pt-2 border-t border-ts-border/70" : ""
+            }`}
+          >
+            {plot}
+          </p>
+        )}
+
+        <p className="text-[9.5px] italic text-ts-outline leading-tight pt-0.5">
+          Auto-matched; ratings and details may occasionally be inaccurate.
+        </p>
       </div>
-
-      {/* Ratings Row (RT Critics, RT Audience, IMDb) */}
-      {(movie.rt_score || movie.audience_score || movie.imdb_rating) && (
-        <div className="flex items-center space-x-2 py-1.5 px-2.5 rounded-lg bg-dark-surface/80 border border-dark-border text-xs">
-          {movie.rt_score && (
-            <div className="flex items-center space-x-1">
-              <span title="Rotten Tomatoes Tomatometer">🍅</span>
-              <span className={getRtColor(movie.rt_score)}>{movie.rt_score}</span>
-            </div>
-          )}
-          {movie.audience_score && (
-            <div className="flex items-center space-x-1 border-l border-dark-border pl-2">
-              <span title="Rotten Tomatoes Popcornmeter">🍿</span>
-              <span className={getRtColor(movie.audience_score)}>{movie.audience_score}</span>
-            </div>
-          )}
-          {movie.imdb_rating && (
-            <div className="flex items-center space-x-1 border-l border-dark-border pl-2">
-              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span className={getImdbColor(movie.imdb_rating)}>{movie.imdb_rating}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Synopsis / Description */}
-      {movie.plot && (
-        <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-            Overview
-          </p>
-          <p className="text-xs text-gray-300 leading-relaxed max-h-36 overflow-y-auto pr-1 scrollbar-thin">
-            {movie.plot}
-          </p>
-        </div>
-      )}
-
-      {/* Footer: Programs & Formats */}
-      {(programs.length > 0 || formats.length > 0) && (
-        <div className="pt-2 border-t border-dark-border/60 flex items-center flex-wrap gap-1">
-          {programs.map((prog, idx) => (
-            <span
-              key={`prog-${idx}`}
-              className="text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded font-medium"
-            >
-              ★ {prog}
-            </span>
-          ))}
-          {formats.slice(0, 4).map((fmt, idx) => (
-            <span
-              key={`fmt-${idx}`}
-              className="text-[10px] bg-dark-surface text-gray-400 border border-dark-border px-1.5 py-0.5 rounded"
-            >
-              {fmt}
-            </span>
-          ))}
-          {formats.length > 4 && (
-            <span className="text-[10px] text-gray-500 pl-0.5">
-              +{formats.length - 4} more
-            </span>
-          )}
-        </div>
-      )}
     </div>
   );
 };

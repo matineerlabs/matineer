@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Matineer CWS Small Promo Tile</title>
+    <link rel="stylesheet" href="./theme.css" />
+    <style>
+      html,
+      body {
+        width: 440px;
+        height: 280px;
+      }
+
+      .canvas {
+        width: 440px;
+        height: 280px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px;
+        background:
+          radial-gradient(240px 180px at 30% 50%, rgba(255, 209, 101, 0.08), transparent 72%),
+          linear-gradient(180deg, #0d1118 0%, #090c12 100%);
+      }
+
+      .canvas::before {
+        display: none;
+      }
+
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .logo {
+        width: 96px;
+        height: 96px;
+        display: block;
+        flex-shrink: 0;
+        filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.6));
+      }
+
+      .text {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .wordmark {
+        font-family: "Outfit", sans-serif;
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        text-transform: uppercase;
+        color: #dfe2ec;
+      }
+
+      .tagline {
+        font-family: "Geist", sans-serif;
+        font-size: 16px;
+        font-weight: 500;
+        color: #a8abb5;
+        line-height: 1.25;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <div class="lockup">
+        <img class="logo" src="../extension/public/icon/matineer-logo.svg" alt="Matineer logo" />
+        <div class="text">
+          <h1 class="wordmark">Matineer</h1>
+          <p class="tagline">Movie Marathon Planner</p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

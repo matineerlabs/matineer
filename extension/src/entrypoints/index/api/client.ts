@@ -15,21 +15,20 @@ export async function fetchTheaters(): Promise<TheaterResponse[]> {
   return sendCommand("GET_THEATERS");
 }
 
-export async function fetchShowtimes(
+export async function setTabOverlayState(
+  open: boolean
+): Promise<{ success: boolean; open: boolean }> {
+  return sendCommand("SET_TAB_OVERLAY_STATE", { open });
+}
+
+export async function fetchCachedShowtimes(
   theaterId: string,
-  date: string,
-  forceRefresh: boolean = false,
-  signal?: AbortSignal
-): Promise<ShowtimesResponse> {
-  return sendCommand(
-    "GET_SHOWTIMES",
-    {
-      theater_id: theaterId,
-      date_str: date,
-      force_refresh: forceRefresh,
-    },
-    signal
-  );
+  date: string
+): Promise<ShowtimesResponse | null> {
+  return sendCommand("GET_CACHED_SHOWTIMES", {
+    theater_id: theaterId,
+    date_str: date,
+  });
 }
 
 export async function verifyMdblistKey(

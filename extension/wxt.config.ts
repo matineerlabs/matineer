@@ -6,10 +6,20 @@ export default defineConfig({
   manifest: {
     name: 'Matineer - Movie Marathon Planner',
     description: 'Plan the ultimate movie day. Find showtimes, avoid overlaps, and line up the perfect back-to-back screenings.',
-    permissions: ['storage', 'unlimitedStorage', 'offscreen'],
+    permissions: ['storage', 'unlimitedStorage'],
     host_permissions: [
-      '*://*.amctheatres.com/*',
-      '*://*.mdblist.com/*'
+      'https://*.amctheatres.com/*',
+      'https://*.mdblist.com/*'
+    ],
+    web_accessible_resources: [
+      {
+        resources: ['index.html', 'chunks/*', 'assets/*', 'icon/*'],
+        matches: ['https://www.amctheatres.com/*']
+      },
+      {
+        resources: ['icon/32.png'],
+        matches: ['https://queue.amctheatres.com/*']
+      }
     ],
     action: {
       default_title: 'Open Matineer'

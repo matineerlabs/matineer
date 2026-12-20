@@ -1,9 +1,7 @@
 import React, { useRef } from "react";
 import { ExternalLink, Info, Mail, MessageSquareWarning, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
-
-const GITHUB_ISSUES_URL = "https://github.com/matineerlabs/matineer/issues";
-const FEEDBACK_EMAIL = "matineerlabs+feedback@gmail.com";
+import { FEEDBACK_EMAIL, GITHUB_ISSUES_URL } from "./QuickStartGuide";
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -52,6 +50,9 @@ TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE CREATOR(S), DEVELO
 
 5. Third-Party Websites & Services
 This extension may direct you to or interact with third-party websites. We have no control over the content, privacy practices, terms, or availability of those external sites. Your interactions with third-party sites are governed solely by the terms and policies of those respective third parties.
+
+6. Privacy & Local Data
+All preferences, saved schedules, watchlist history, cached showtimes, and your optional MDBList API key are stored locally in your browser. Matineer does not include analytics or transmit data to developer-operated servers. Network requests go only to AMC Theatres (showtimes), MDBList (optional, only if you add a key), a static compatibility status JSON on GitHub, and movie artwork CDNs (such as TMDB) for posters and backdrops.
 `;
 
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
@@ -65,78 +66,84 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
   const version = typeof chrome !== "undefined" ? chrome.runtime?.getManifest?.().version : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-modal-title"
-        className="w-full max-w-md bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden p-5 space-y-4 text-gray-200"
+        className="w-full max-w-2xl bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col max-h-[90vh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-dark-border/80">
+        <div className="flex items-center justify-between p-4 px-5 border-b border-ts-border bg-ts-card flex-shrink-0">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-8 h-8 rounded bg-ts-high border border-ts-border flex items-center justify-center text-ts-gold">
               <Info className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="about-modal-title" className="text-base font-bold text-gray-100 leading-tight">
+              <h2
+                id="about-modal-title"
+                className="font-headline text-base font-semibold text-ts-text leading-tight"
+              >
                 About &amp; Legal
               </h2>
-              <p className="text-xs text-gray-400">
+              <p className="font-mono text-[11px] text-ts-muted tabular-nums">
                 Matineer{version ? ` v${version}` : ""}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-100 hover:bg-dark-surface transition"
+            className="p-1.5 rounded border border-transparent text-ts-muted hover:text-ts-text hover:bg-ts-high hover:border-ts-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
             aria-label="Close about"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Feedback & Issues */}
-        <div className="bg-dark-surface/60 border border-dark-border rounded-lg p-3 space-y-2">
-          <div className="text-xs font-semibold text-gray-200">
-            Feedback &amp; Bug Reports
+        {/* Body */}
+        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0 bg-ts-low">
+          {/* Feedback & Issues */}
+          <div className="bg-ts-card border border-ts-border rounded-md p-3.5 space-y-2">
+            <div className="text-xs font-semibold text-ts-text">
+              Feedback &amp; Bug Reports
+            </div>
+            <p className="text-[11px] text-ts-muted leading-relaxed">
+              Spot an issue or have a suggestion? Open an issue on GitHub or send an email.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <a
+                href={GITHUB_ISSUES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-ts-low hover:bg-ts-high border border-ts-border hover:border-ts-outline text-xs font-semibold text-ts-text transition-colors"
+              >
+                <MessageSquareWarning className="w-3.5 h-3.5 text-ts-gold" />
+                <span>GitHub Issues</span>
+                <ExternalLink className="w-3 h-3 text-ts-muted" />
+              </a>
+              <a
+                href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Matineer Feedback")}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-ts-low hover:bg-ts-high border border-ts-border hover:border-ts-outline text-xs font-semibold text-ts-text transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-ts-gold" />
+                <span>{FEEDBACK_EMAIL}</span>
+              </a>
+            </div>
           </div>
-          <p className="text-[11px] text-gray-400 leading-relaxed">
-            Spot an issue or have a suggestion? Open an issue on GitHub or send an email.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <a
-              href={GITHUB_ISSUES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dark-card hover:bg-dark-hover border border-dark-border hover:border-gray-500 text-xs font-medium text-gray-200 transition"
-            >
-              <MessageSquareWarning className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>GitHub Issues</span>
-              <ExternalLink className="w-3 h-3 text-gray-400" />
-            </a>
-            <a
-              href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Matineer Feedback")}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dark-card hover:bg-dark-hover border border-dark-border hover:border-gray-500 text-xs font-medium text-gray-200 transition"
-            >
-              <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{FEEDBACK_EMAIL}</span>
-            </a>
-          </div>
-        </div>
 
-        {/* Legal Notice */}
-        <div className="max-h-72 overflow-y-auto bg-dark-surface/60 border border-dark-border rounded-lg p-3 text-xs text-gray-300 leading-relaxed whitespace-pre-line">
-          {LEGAL_NOTICE}
+          {/* Legal Notice */}
+          <div className="bg-ts-card border border-ts-border rounded-md p-4 text-xs text-ts-muted leading-relaxed whitespace-pre-line">
+            {LEGAL_NOTICE}
+          </div>
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-dark-border/80 flex justify-end">
+        <div className="p-4 px-5 border-t border-ts-border bg-ts-card flex justify-end flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="bg-brand-blue hover:bg-brand-blueHover text-brand-text text-xs font-bold px-4 py-1.5 rounded-lg shadow-md transition"
+            className="bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold text-xs font-semibold px-4 py-1.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
           >
             Close
           </button>

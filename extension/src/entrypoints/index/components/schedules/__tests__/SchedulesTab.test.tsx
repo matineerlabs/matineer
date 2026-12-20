@@ -28,13 +28,50 @@ describe('SchedulesTab component', () => {
     }
   });
 
+  it('suppresses empty state and spinner flash while a debounced solve is pending', () => {
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        root!.render(
+          <SchedulesTab
+            schedules={[]}
+            isSolving={false}
+            isPendingSolve={true}
+            mustSeeTitles={['Dune: Part Three']}
+          />
+        );
+      });
+      expect(container!.textContent).not.toContain('No schedules fit your Must-See selections');
+      expect(container!.textContent).not.toContain('Building your schedules...');
+
+      act(() => {
+        root!.render(
+          <SchedulesTab
+            schedules={[]}
+            isSolving={true}
+            isPendingSolve={true}
+            mustSeeTitles={['Dune: Part Three']}
+          />
+        );
+      });
+      expect(container!.textContent).not.toContain('Building your schedules...');
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(container!.textContent).toContain('Building your schedules...');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders solving state when isSolving is true and schedules are empty', () => {
     act(() => {
       root!.render(<SchedulesTab schedules={[]} isSolving={true} />);
     });
 
-    expect(container!.textContent).toContain('Finding Marathon Schedules...');
-    expect(container!.textContent).not.toContain('No valid schedules found');
+    expect(container!.textContent).toContain('Building your schedules...');
+    expect(container!.textContent).not.toContain('No matching schedules found');
   });
 
   it('renders empty constraint message when not solving and no schedules found', () => {
@@ -42,7 +79,7 @@ describe('SchedulesTab component', () => {
       root!.render(<SchedulesTab schedules={[]} isSolving={false} />);
     });
 
-    expect(container!.textContent).toContain('No valid schedules found matching the constraints');
+    expect(container!.textContent).toContain('No matching schedules found');
   });
 
   it('renders deficit message when fewer movies are included than target marathon count', () => {
@@ -57,8 +94,8 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('At least 3 movies must be selected');
-    expect(container!.textContent).toContain('mark at least 2 more movies');
+    expect(container!.textContent).toContain('Select at least 3 movies');
+    expect(container!.textContent).toContain('mark 2 more as Included or Must-See');
   });
 
   it('renders warning when too many Must-See movies are selected', () => {
@@ -73,7 +110,7 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('Too many Must-See movies selected (3) for a 2-movie marathon');
+    expect(container!.textContent).toContain('Too many Must-See movies selected');
     expect(container!.textContent).toContain('Movie A, Movie B, Movie C');
   });
 
@@ -93,8 +130,8 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('No valid schedules could accommodate your pinned screening:');
-    expect(container!.textContent).toContain('Dune: Part Two @ 2:00pm (IMAX)');
+    expect(container!.textContent).toContain('No schedules fit your pinned showtime');
+    expect(container!.textContent).toContain('Dune: Part Two at 2:00pm (IMAX)');
   });
 
   it('renders Must-See constraint message when Must-See titles cannot connect', () => {
@@ -109,7 +146,7 @@ describe('SchedulesTab component', () => {
       );
     });
 
-    expect(container!.textContent).toContain('No valid schedules could accommodate your Must-See movie:');
+    expect(container!.textContent).toContain('No schedules fit your Must-See selections');
     expect(container!.textContent).toContain('Oppenheimer');
   });
 
@@ -249,5 +286,85 @@ describe('SchedulesTab component', () => {
     );
     expect(savedBtn).toBeDefined();
     expect(savedBtn!.textContent).toContain('Saved');
+  });
+
+  it('cancels pending exit animation when switching A -> B -> A within 90ms', () => {
+    vi.useFakeTimers();
+    try {
+      const cancelSpy = vi.fn();
+      const origOffsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+      Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+        get() {
+          return document.body;
+        },
+        configurable: true,
+      });
+      const origAnimate = HTMLElement.prototype.animate;
+      HTMLElement.prototype.animate = vi.fn(() => ({
+        cancel: cancelSpy,
+        finished: Promise.resolve(),
+      })) as any;
+
+      const makeSched = (id: string, title: string) => ({
+        schedule_id: id,
+        start_min: 600,
+        end_min: 720,
+        start_time_str: '10:00am',
+        end_time_str: '12:00pm',
+        total_wasted_wait_min: 0,
+        has_premium: false,
+        premium_movie_count: 0,
+        timeline_items: [
+          {
+            item_type: 'movie' as const,
+            label: title,
+            start_min: 600,
+            end_min: 720,
+            duration_min: 120,
+            showing: {
+              title,
+              time: '10:00am',
+              format_name: 'Digital',
+              start_min: 600,
+              end_min: 720,
+              runtime_min: 120,
+              trailer_min: 20,
+              feature_start_min: 620,
+              is_premium: false,
+            },
+          },
+        ],
+      });
+
+      const schedA = makeSched('a', 'Lineup A') as any;
+      const schedB = makeSched('b', 'Lineup B') as any;
+
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedA]} isSolving={false} />);
+      });
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedB]} isSolving={false} />);
+      });
+      expect(cancelSpy).not.toHaveBeenCalled();
+
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedA]} isSolving={false} />);
+      });
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(container!.textContent).toContain('Lineup A');
+
+      HTMLElement.prototype.animate = origAnimate;
+      if (origOffsetParent) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', origOffsetParent);
+      } else {
+        delete (HTMLElement.prototype as any).offsetParent;
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

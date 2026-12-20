@@ -22,20 +22,34 @@ export interface BreakIntentDefinition {
   allowMultiple: boolean;
 }
 
+const SHARED_SIZE_RANGES = {
+  "15m": [10, 25],
+  "30m": [25, 45],
+  "45m": [35, 60],
+  "1h": [50, 90],
+  "1.5h": [75, 110],
+  "2h": [105, 150],
+  "3h": [165, 210],
+} satisfies Record<string, [number, number]>;
+
+type BreakSizeKey = keyof typeof SHARED_SIZE_RANGES;
+
+function pickSizeRanges(sizes: readonly BreakSizeKey[]): Record<string, [number, number]> {
+  return Object.fromEntries(sizes.map((s) => [s, SHARED_SIZE_RANGES[s]]));
+}
+
+const MEAL_SIZES: BreakSizeKey[] = ["30m", "45m", "1h", "1.5h"];
+const INTERMISSION_SIZES: BreakSizeKey[] = ["15m", "30m", "1h", "2h", "3h"];
+
 export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
   Lunch: {
     intent: "Lunch",
     title: "Lunch Break",
     windowStart: 660, // 11:00 AM
     windowEnd: 870,   // 2:30 PM
-    defaultSize: "60m",
-    sizes: ["30m", "45m", "60m", "90m"],
-    sizeRanges: {
-      "30m": [25, 45],
-      "45m": [35, 60],
-      "60m": [50, 85],
-      "90m": [75, 110],
-    },
+    defaultSize: "1h",
+    sizes: MEAL_SIZES,
+    sizeRanges: pickSizeRanges(MEAL_SIZES),
     allowMultiple: false,
   },
   Dinner: {
@@ -43,14 +57,9 @@ export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
     title: "Dinner Break",
     windowStart: 1020, // 5:00 PM
     windowEnd: 1230,  // 8:30 PM
-    defaultSize: "60m",
-    sizes: ["30m", "45m", "60m", "90m"],
-    sizeRanges: {
-      "30m": [25, 45],
-      "45m": [35, 60],
-      "60m": [50, 85],
-      "90m": [75, 110],
-    },
+    defaultSize: "1h",
+    sizes: MEAL_SIZES,
+    sizeRanges: pickSizeRanges(MEAL_SIZES),
     allowMultiple: false,
   },
   Intermission: {
@@ -59,14 +68,8 @@ export const BREAK_INTENTS_MAP: Record<BreakIntent, BreakIntentDefinition> = {
     windowStart: 0,
     windowEnd: 1800,
     defaultSize: "1h",
-    sizes: ["15m", "30m", "1h", "2h", "3h"],
-    sizeRanges: {
-      "15m": [10, 25],
-      "30m": [20, 40],
-      "1h": [50, 90],
-      "2h": [105, 150],
-      "3h": [165, 210],
-    },
+    sizes: INTERMISSION_SIZES,
+    sizeRanges: pickSizeRanges(INTERMISSION_SIZES),
     allowMultiple: true,
   },
 };
@@ -81,10 +84,16 @@ export function getBreakDisplayName(intentOrLabel: string): string {
     : intentOrLabel;
 }
 
+const LEGACY_BREAK_SIZE_ALIASES: Record<string, BreakSizeKey> = {
+  "60m": "1h",
+  "90m": "1.5h",
+};
+
 export function resolveBreakDuration(intent: BreakIntent, size: string): [number, number] {
   const def = BREAK_INTENTS_MAP[intent];
   if (!def) return [30, 60];
-  return def.sizeRanges[size] ?? def.sizeRanges[def.defaultSize] ?? [30, 60];
+  const normalizedSize = LEGACY_BREAK_SIZE_ALIASES[size] ?? size;
+  return def.sizeRanges[normalizedSize] ?? def.sizeRanges[def.defaultSize] ?? [30, 60];
 }
 
 export const DEFAULT_BREAK_SIZES: Record<BreakIntent, string> = {
@@ -97,5 +106,5 @@ export function getDefaultBreakSize(intent: string): string {
   if (isBreakIntent(intent)) {
     return BREAK_INTENTS_MAP[intent].defaultSize;
   }
-  return "60m";
+  return "1h";
 }

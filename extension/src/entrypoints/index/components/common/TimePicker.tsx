@@ -1,5 +1,5 @@
 import { useClickOutside } from "../../hooks/useClickOutside";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { Clock, ChevronDown } from "lucide-react";
 import { parseMarathonDayMinutes, minutesToTimeString } from "../../../../shared/utils/time";
 
@@ -11,6 +11,8 @@ interface TimePickerProps {
   stepMinutes?: number;
   minTime?: string;
   maxTime?: string;
+  // Upper selectable bound in marathon-day minutes (default 1560 = 2:00am +1, max 1770 = 5:30am +1)
+  rangeEndMinutes?: number;
 }
 
 export const TimePicker: React.FC<TimePickerProps> = ({
@@ -20,19 +22,22 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   stepMinutes = 15,
   minTime,
   maxTime,
+  rangeEndMinutes = 1560,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Generate options throughout the day from 6:00am to 2:00am next day (360m to 1560m)
+  // Generate options throughout the day from 6:00am to rangeEndMinutes (default 2:00am next day = 1560m)
+  const effectiveRangeEnd = Math.min(1770, Math.max(1560, rangeEndMinutes));
   const timeOptions: {
     label: string;
     displayLabel: string;
     minutes: number;
     isNextDay: boolean;
   }[] = [];
-  for (let m = 360; m <= 1560; m += stepMinutes) {
+  for (let m = 360; m <= effectiveRangeEnd; m += stepMinutes) {
     const norm = m % 1440;
     const baseStr = minutesToTimeString(norm);
     const isNextDay = m >= 1440;
@@ -73,32 +78,36 @@ export const TimePicker: React.FC<TimePickerProps> = ({
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="text-xs text-gray-200 block mb-1 font-medium">{label}:</label>
+      <label htmlFor={triggerId} className="text-xs text-ts-muted block mb-1 font-medium">
+        {label}
+      </label>
 
       <button
+        id={triggerId}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         title={isNextDay ? `${baseDisplay} (+1 day)` : baseDisplay}
-        className="w-full bg-dark-surface hover:bg-dark-hover border border-dark-border rounded px-2.5 py-1.5 text-xs text-gray-200 flex items-center justify-between transition focus:outline-none focus:border-blue-500"
+        className="w-full bg-ts-card hover:bg-ts-high border border-ts-border rounded px-2 py-1.5 text-xs text-ts-text flex items-center justify-between transition-colors focus:outline-none focus:border-ts-gold"
       >
-        <div className="flex items-center space-x-1.5 truncate">
-          <Clock className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-          <span className="truncate font-semibold text-xs">
+        <div className="flex items-center space-x-1 whitespace-nowrap">
+          <Clock className="w-3 h-3 text-ts-gold flex-shrink-0" />
+          <span className="font-medium text-xs tabular-nums whitespace-nowrap">
             {baseDisplay}
             {isNextDay && (
-              <sup className="text-[10px] font-bold text-blue-400 ml-0.5 select-none leading-none -top-1 relative">
+              <sup className="text-[9px] font-bold text-ts-gold ml-px select-none leading-none -top-1 relative">
                 +1
               </sup>
             )}
           </span>
         </div>
-        <ChevronDown className="w-3 h-3 text-gray-400 flex-shrink-0 ml-1" />
+        <ChevronDown className="w-3 h-3 text-ts-muted flex-shrink-0 ml-0.5" />
       </button>
 
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="absolute z-40 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-dark-card border border-dark-border rounded-lg shadow-2xl py-1 text-xs divide-y divide-dark-border/40 animate-in fade-in zoom-in-95 duration-100"
+          data-timepicker-dropdown="true"
+          className="absolute z-40 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-ts-high border border-ts-outline rounded-lg shadow-2xl py-1 text-xs divide-y divide-ts-border/60 animate-in fade-in zoom-in-95 duration-100"
         >
           {timeOptions.map((opt, i) => {
             const isMatch = Math.abs(opt.minutes - currentMinutes) < 2;
@@ -110,13 +119,13 @@ export const TimePicker: React.FC<TimePickerProps> = ({
               return (
                 <div
                   key={`${opt.label}-${i}`}
-                  className="w-full text-left px-3 py-1.5 flex items-center justify-between text-gray-600 bg-dark-card/40 cursor-not-allowed opacity-35 select-none"
+                  className="w-full text-left px-3 py-1.5 flex items-center justify-between text-ts-muted bg-ts-card/40 cursor-not-allowed opacity-35 select-none"
                   title="Time falls outside the valid range"
                 >
                   <span className="line-through flex items-center">
                     <span>{opt.label}</span>
                     {opt.isNextDay && (
-                      <sup className="text-[10px] font-bold text-gray-500 ml-0.5 -top-0.5 relative select-none">
+                      <sup className="text-[10px] font-bold text-ts-muted ml-0.5 -top-0.5 relative select-none">
                         +1
                       </sup>
                     )}
@@ -136,19 +145,22 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                 }}
                 className={`w-full text-left px-3 py-1.5 transition flex items-center justify-between ${
                   isMatch
-                    ? "bg-brand-blue text-brand-text font-bold"
-                    : "text-gray-300 hover:bg-dark-surface hover:text-brand-text"
+                    ? "bg-ts-gold text-ts-onGold font-bold"
+                    : "text-ts-text hover:bg-ts-card"
                 }`}
               >
                 <span className="flex items-center">
                   <span>{opt.label}</span>
                   {opt.isNextDay && (
-                    <sup className="text-[10px] font-bold text-blue-400 ml-0.5 -top-0.5 relative select-none">
+                    <sup
+                      className={`text-[10px] font-bold ml-0.5 -top-0.5 relative select-none ${
+                        isMatch ? "text-ts-onGold" : "text-ts-gold"
+                      }`}
+                    >
                       +1
                     </sup>
                   )}
                 </span>
-                {isMatch && <span className="text-[10px] text-blue-200">Selected</span>}
               </button>
             );
           })}

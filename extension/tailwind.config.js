@@ -6,7 +6,50 @@ export default {
   ],
   theme: {
     extend: {
+      borderColor: {
+        DEFAULT: "#2D3038",
+      },
+      fontFamily: {
+        sans: ['"Geist"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        headline: ['"Outfit"', '"Geist"', 'sans-serif'],
+        display: ['"Outfit"', '"Geist"', 'sans-serif'],
+        mono: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+      },
       colors: {
+        // Theater Slate Semantic Tokens
+        ts: {
+          bg: "#0F131A",
+          dim: "#0A0E15",
+          low: "#181C23",
+          card: "#1C2027",
+          high: "#262A32",
+          highest: "#31353D",
+          bright: "#353941",
+          border: "#2D3038",
+          outline: "#737780",
+          text: "#DFE2EC",
+          muted: "#A8ABB5",
+          gold: "#FFD165",
+          goldContainer: "#EAB308",
+          onGold: "#3F2E00",
+          regular: "#1D63D0",
+          regularContainer: "#002E6A",
+          onRegularContainer: "#D8E2FF",
+          premium: "#861FDD",
+          premiumContainer: "#490080",
+          onPremiumContainer: "#F0DBFF",
+          success: "#10B981",
+          onSuccess: "#042F1E",
+          successContainer: "#064E3B",
+          onSuccessContainer: "#D1FAE5",
+          warning: "#F7BE1D",
+          onWarning: "#3F2E00",
+          error: "#FFB4AB",
+          onError: "#690005",
+          errorContainer: "#93000A",
+          onErrorContainer: "#FFDAD6",
+        },
+        // Legacy CSS-variable tokens (mapped to Theater Slate)
         dark: {
           bg: "rgb(var(--color-dark-bg) / <alpha-value>)",
           card: "rgb(var(--color-dark-card) / <alpha-value>)",

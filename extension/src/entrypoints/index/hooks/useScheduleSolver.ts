@@ -72,6 +72,7 @@ export function useScheduleSolver({
   // Schedules state
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [isSolving, setIsSolving] = useState<boolean>(false);
+  const [lastSolvedKey, setLastSolvedKey] = useState<string>("");
 
   const moviesRef = useRef<Movie[]>(movies);
   moviesRef.current = movies;
@@ -111,20 +112,104 @@ export function useScheduleSolver({
   const effectiveMustSeeTitles = mustSeeTitles ?? derivedMustSeeTitles;
   const effectiveMustSeeCount = effectiveMustSeeTitles.length;
 
+  const canSolve =
+    Boolean(selectedDate && theaterId) &&
+    effectiveCandidateCount >= numMovies &&
+    effectiveMustSeeCount <= numMovies &&
+    parseMarathonDayMinutes(latestEnd) > parseMarathonDayMinutes(earliestStart);
+
+  const solveKey = useMemo(() => {
+    const pinSig = pinnedShowing
+      ? `${pinnedShowing.title}|${pinnedShowing.format_name}|${pinnedShowing.time}`
+      : "";
+    return JSON.stringify([
+      theaterId,
+      selectedDate,
+      numMovies,
+      earliestStart,
+      latestEnd,
+      trailerMin,
+      minWaitMin,
+      maxWaitMin,
+      breaks,
+      solverMovieSignature,
+      pinSig,
+      settings?.preferPremiumFormats ?? true,
+    ]);
+  }, [
+    theaterId,
+    selectedDate,
+    numMovies,
+    earliestStart,
+    latestEnd,
+    trailerMin,
+    minWaitMin,
+    maxWaitMin,
+    breaks,
+    solverMovieSignature,
+    pinnedShowing,
+    settings?.preferPremiumFormats,
+  ]);
+
+  const isPendingSolve = canSolve && solveKey !== lastSolvedKey;
+
   // Coordinated rule changes
+  const latestEndMaxMinutes = useMemo(() => {
+    const BASE_MAX = 1560; // 2:00am next day
+    const HARD_MAX = 1770; // 5:30am next day (stays on 30m grid & < 6:00am wraparound)
+    let maxEnd = BASE_MAX;
+    for (const movie of movies) {
+      const runtime = movie.runtime_min || 0;
+      const byFormat = movie.showings_by_format;
+      if (!byFormat) continue;
+      for (const showings of Object.values(byFormat)) {
+        for (const showing of showings) {
+          const cleanedTime = showing?.time?.replace(/\([^)]*\)/g, '').trim();
+          if (!cleanedTime || !/^\d{1,2}:\d{2}\s*([ap]\.?m\.?)?$/i.test(cleanedTime)) continue;
+          const endMin = parseMarathonDayMinutes(cleanedTime) + trailerMin + runtime;
+          if (endMin > maxEnd) {
+            maxEnd = endMin;
+          }
+        }
+      }
+    }
+    if (maxEnd <= BASE_MAX) return BASE_MAX;
+    return Math.min(HARD_MAX, Math.ceil(maxEnd / 30) * 30);
+  }, [movies, trailerMin]);
+
+  // If switching dates/theaters lowers the ceiling below the user's selected latestEnd, clamp it down
+  useEffect(() => {
+    if (movies.length === 0) return;
+    const currentEnd = parseMarathonDayMinutes(latestEnd);
+    if (currentEnd > latestEndMaxMinutes) {
+      setLatestEnd(minutesToTimeString(latestEndMaxMinutes % 1440));
+      const currentStart = parseMarathonDayMinutes(earliestStart);
+      if (currentStart >= latestEndMaxMinutes) {
+        const adjustedStart = Math.max(360, latestEndMaxMinutes - 120);
+        setEarliestStart(minutesToTimeString(adjustedStart % 1440));
+      }
+    }
+  }, [movies.length, earliestStart, latestEnd, latestEndMaxMinutes]);
+
   const handleEarliestStartChange = useCallback(
     (val: string) => {
-      setEarliestStart(val);
       const startMins = parseMarathonDayMinutes(val);
       const endMins = parseMarathonDayMinutes(latestEnd);
+      if (startMins >= latestEndMaxMinutes) {
+        const clampedStart = Math.max(360, latestEndMaxMinutes - 30);
+        setEarliestStart(minutesToTimeString(clampedStart % 1440));
+        setLatestEnd(minutesToTimeString(latestEndMaxMinutes % 1440));
+        return;
+      }
+      setEarliestStart(val);
       if (startMins >= endMins) {
-        // Auto-bump latestEnd to be at least 2h after earliestStart (clamped to 2:00am next day = 1560m)
-        const bumpedMins = Math.min(1560, startMins + 120);
+        // Auto-bump latestEnd to be at least 2h after earliestStart (clamped to latestEndMaxMinutes)
+        const bumpedMins = Math.min(latestEndMaxMinutes, startMins + 120);
         const bumpedEnd = minutesToTimeString(bumpedMins % 1440);
         setLatestEnd(bumpedEnd);
       }
     },
-    [latestEnd]
+    [latestEnd, latestEndMaxMinutes]
   );
 
   const handleLatestEndChange = useCallback(
@@ -213,6 +298,7 @@ export function useScheduleSolver({
       onEarliestStartChange: handleEarliestStartChange,
       latestEnd,
       onLatestEndChange: handleLatestEndChange,
+      latestEndMaxMinutes,
       trailerMin,
       onTrailerMinChange: handleTrailerMinChange,
       minWaitMin,
@@ -230,6 +316,7 @@ export function useScheduleSolver({
       handleEarliestStartChange,
       latestEnd,
       handleLatestEndChange,
+      latestEndMaxMinutes,
       trailerMin,
       handleTrailerMinChange,
       minWaitMin,
@@ -291,12 +378,14 @@ export function useScheduleSolver({
 
       if (currentRequestId === solveRequestIdRef.current) {
         setSchedules(results);
+        setLastSolvedKey(solveKey);
       }
     } catch (e: any) {
       if (e?.name === "AbortError" || currentRequestId !== solveRequestIdRef.current) {
         return;
       }
       console.error(e);
+      setLastSolvedKey(solveKey);
     } finally {
       if (currentRequestId === solveRequestIdRef.current) {
         setIsSolving(false);
@@ -317,15 +406,27 @@ export function useScheduleSolver({
     effectiveCandidateCount,
     effectiveMustSeeCount,
     settings?.preferPremiumFormats,
+    solveKey,
   ]);
 
   // Debounced auto-solve on rules, schedule inputs, or pinned showing change
   useEffect(() => {
+    if (!canSolve) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      solveRequestIdRef.current += 1;
+      setIsSolving(false);
+      setLastSolvedKey("");
+      setSchedules([]);
+      return;
+    }
+
     const timer = setTimeout(() => {
       handleSolve();
     }, 250);
     return () => clearTimeout(timer);
-  }, [handleSolve]);
+  }, [handleSolve, canSolve]);
 
   // Clear schedules when theater or date is unselected
   useEffect(() => {
@@ -366,6 +467,7 @@ export function useScheduleSolver({
     schedules,
     setSchedules,
     isSolving,
+    isPendingSolve,
     handleSolve,
   };
 }

@@ -220,4 +220,77 @@ describe("useScheduleSolver", () => {
       expect.anything()
     );
   });
+
+  it("extends latestEndMaxMinutes for late-night showings and ignores unparseable times", () => {
+    let latestHook: ReturnType<typeof useScheduleSolver> | null = null;
+    function TestComponent({ movies }: { movies: Movie[] }) {
+      latestHook = useScheduleSolver({
+        theaterId: "theater-1",
+        selectedDate: "2026-10-15",
+        movies,
+      });
+      return null;
+    }
+
+    const withTbdAndMalformed: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 150,
+        showings_by_format: {
+          Digital: [
+            { time: "TBD" },
+            { time: "Doors 7:00pm" },
+            { time: "7:00pm" },
+          ],
+        },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withTbdAndMalformed} />);
+    });
+    expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1560);
+
+    const withParenthetical: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 180,
+        showings_by_format: { Digital: [{ time: "11:45pm (Open Cap)" }] },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withParenthetical} />);
+    });
+    // 11:45pm (1425) + 25m trailers + 180m runtime = 1630 -> ceil to 30m = 1650 (3:30am +1)
+    expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1650);
+
+    // Move latestEnd to 3:30am, then switch back to a normal day -> clamps down to 2:00am
+    act(() => {
+      latestHook!.marathonConfig.onLatestEndChange("3:30am");
+    });
+    expect(latestHook!.latestEnd).toBe("3:30am");
+
+    act(() => {
+      root!.render(<TestComponent movies={withTbdAndMalformed} />);
+    });
+    expect(latestHook!.latestEnd).toBe("2:00am");
+
+    // Selecting ceiling time (2:00am) as Earliest Start clamps to keep a valid window
+    act(() => {
+      latestHook!.marathonConfig.onEarliestStartChange("2:30am");
+    });
+    expect(latestHook!.earliestStart).toBe("1:30am");
+    expect(latestHook!.latestEnd).toBe("2:00am");
+
+    const withExtremeShowing: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        runtime_min: 240,
+        showings_by_format: { Digital: [{ time: "3:00am" }] },
+      },
+    ];
+    act(() => {
+      root!.render(<TestComponent movies={withExtremeShowing} />);
+    });
+    expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1770);
+  });
 });

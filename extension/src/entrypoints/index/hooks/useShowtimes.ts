@@ -1,7 +1,35 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../shared/types/movie';
+import type { ShowtimesResponse } from '../../../shared/types/schemas';
 import { useState, useRef, useEffect, useCallback } from "react";
-import { fetchShowtimes, subscribeMetadataStream } from "../api/client";
+import { subscribeMetadataStream } from "../api/client";
 import { MetadataErrorState, MetadataProgressState, Movie } from "../types/api";
+
+export interface ExternalShowtimesSync {
+  enabled: boolean;
+  isLoading: boolean;
+  showtimes: ShowtimesResponse | null;
+  error?: string | null;
+  onRequestResync?: () => void;
+}
+
+function sanitizeMovies(rawMovies: Movie[]): Movie[] {
+  return rawMovies.map((m) => {
+    const formats =
+      m.all_formats && m.all_formats.length > 0
+        ? m.all_formats
+        : Object.keys(m.showings_by_format || {});
+    return {
+      ...m,
+      all_formats: formats,
+      allowed_formats:
+        !m.allowed_formats || m.allowed_formats.length === 0
+          ? [...formats]
+          : m.allowed_formats,
+      user_status: m.user_status || UserMovieStatus.ACTIVE,
+      status: m.status || MovieDayStatus.INCLUDE,
+    };
+  });
+}
 
 export function useShowtimes(
   theaterId: string,
@@ -9,7 +37,8 @@ export function useShowtimes(
   mdblistApiKey: string,
   showRatings: boolean = true,
   mdblistKeyInvalid: boolean = false,
-  onMetadataError?: (reason: "invalid_key" | "rate_limited") => void
+  onMetadataError?: (reason: "invalid_key" | "rate_limited") => void,
+  externalSync?: ExternalShowtimesSync
 ) {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [showtimesUrl, setShowtimesUrl] = useState<string>("");
@@ -47,22 +76,26 @@ export function useShowtimes(
     }
   }, []);
 
-  // Cancel in-flight showtimes loading
-  const handleCancelShowtimesLoading = useCallback(() => {
+  const stopMetadataStream = useCallback(() => {
     clearDismissTimer();
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
     if (metadataUnsubRef.current) {
       metadataUnsubRef.current();
       metadataUnsubRef.current = null;
     }
+    setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
+  }, [clearDismissTimer]);
+
+  // Cancel in-flight showtimes loading
+  const handleCancelShowtimesLoading = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    stopMetadataStream();
     setSettledKey(currentKey);
     setIsScraping(false);
     setScrapeStatus("");
-    setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-  }, [clearDismissTimer, currentKey]);
+  }, [stopMetadataStream, currentKey]);
 
   // Cancel in-flight ratings metadata stream
   const handleCancelMetadata = useCallback(() => {
@@ -134,6 +167,9 @@ export function useShowtimes(
                   imdb_id: evt.imdb_id ?? m.imdb_id,
                   rated: evt.rated ?? m.rated,
                   genre: evt.genre ?? m.genre,
+                  year: evt.year ?? m.year,
+                  released: evt.released ?? m.released,
+                  backdrop_url: evt.backdrop_url ?? m.backdrop_url,
                   plot: evt.plot ?? m.plot,
                   live_ratings_populated: !hadRatings && hasNewRatings,
                 };
@@ -167,105 +203,33 @@ export function useShowtimes(
     [theaterId, selectedDate, clearDismissTimer]
   );
 
-  // Load showtimes when theater or date changes
+  const externalEnabled = Boolean(externalSync?.enabled);
+  const onRequestResyncRef = useRef(externalSync?.onRequestResync);
+  onRequestResyncRef.current = externalSync?.onRequestResync;
+
+  // Load showtimes when theater or date changes (overlay/launcher sync only)
   const loadShowtimes = useCallback(
-    async (force: boolean = false, keyOverride?: string) => {
+    async (_force: boolean = false, keyOverride?: string) => {
+      if (externalEnabled) {
+        if (keyOverride !== undefined && showRatingsRef.current && theaterId && selectedDate) {
+          startMetadataStream(keyOverride);
+          return;
+        }
+        onRequestResyncRef.current?.();
+        return;
+      }
+
       clearDismissTimer();
+      stopMetadataStream();
+      setIsScraping(false);
+      setSettledKey(currentKey);
       if (!selectedDate) {
         setMovies([]);
         setShowtimesUrl("");
         setLoadError(null);
-        return;
-      }
-
-      // Abort previous showtimes fetch if in-flight
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
-
-      setLoadError(null);
-      setMovies([]);
-      setShowtimesUrl("");
-      setIsScraping(true);
-      setScrapeStatus(force ? "Scraping live showtimes..." : "Loading showtimes...");
-
-      // Clean up any ongoing metadata stream
-      if (metadataUnsubRef.current) {
-        metadataUnsubRef.current();
-        metadataUnsubRef.current = null;
-      }
-
-      setMetadataProgress({
-        isOpen: false,
-        status: "idle",
-        current: 0,
-        total: 0,
-      });
-
-      try {
-        const data = await fetchShowtimes(
-          theaterId,
-          selectedDate,
-          force,
-          abortController.signal
-        );
-
-        if (abortController.signal.aborted) {
-          return;
-        }
-
-        const sanitizedMovies: Movie[] = (data.movies || []).map((m) => {
-          const formats =
-            m.all_formats && m.all_formats.length > 0
-              ? m.all_formats
-              : Object.keys(m.showings_by_format || {});
-          return {
-            ...m,
-            all_formats: formats,
-            allowed_formats:
-              !m.allowed_formats || m.allowed_formats.length === 0
-                ? [...formats]
-                : m.allowed_formats,
-            user_status: m.user_status || UserMovieStatus.ACTIVE,
-            status: m.status || MovieDayStatus.INCLUDE,
-          };
-        });
-        setMovies(sanitizedMovies);
-        setShowtimesUrl(data.showtimes_url || "");
-        setScrapeStatus("");
-        setLoadError(null);
-        setSettledKey(currentKey);
-
-        // If ratings are enabled, start listening to live metadata stream for missing ratings
-        if (showRatingsRef.current) {
-          startMetadataStream(keyOverride);
-        }
-      } catch (e: unknown) {
-        const err = e as { name?: string; message?: string };
-        if (err.name === "AbortError" || abortController.signal.aborted) {
-          if (abortControllerRef.current === abortController) {
-            setSettledKey(currentKey);
-            setScrapeStatus("");
-            setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-          }
-          return;
-        }
-        const errorMsg = err.message || "Unknown error";
-        setMovies([]);
-        setLoadError(errorMsg);
-        setScrapeStatus(`Error: ${errorMsg}`);
-        setSettledKey(currentKey);
-        setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-      } finally {
-        if (abortControllerRef.current === abortController) {
-          abortControllerRef.current = null;
-          setIsScraping(false);
-        }
       }
     },
-    [theaterId, selectedDate, currentKey, startMetadataStream, clearDismissTimer]
+    [theaterId, selectedDate, currentKey, startMetadataStream, stopMetadataStream, clearDismissTimer, externalEnabled]
   );
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream
@@ -287,15 +251,105 @@ export function useShowtimes(
     }
   }, [showRatings, theaterId, selectedDate, movies.length, mdblistApiKey, startMetadataStream]);
 
-  // Auto-fetch showtimes on theater or date change
+  // Auto-fetch showtimes on theater or date change (standalone mode only)
   useEffect(() => {
+    if (externalEnabled) return;
     if (theaterId && selectedDate) {
       loadShowtimes(false);
     } else {
       handleCancelShowtimesLoading();
       setMovies([]);
     }
-  }, [theaterId, selectedDate, loadShowtimes, handleCancelShowtimesLoading]);
+  }, [externalEnabled, theaterId, selectedDate, loadShowtimes, handleCancelShowtimesLoading]);
+
+  const lastAppliedOverlaySigRef = useRef<string>("");
+
+  // Sync externally pushed showtimes (overlay mode)
+  useEffect(() => {
+    if (!externalEnabled || !externalSync) return;
+
+    if (externalSync.isLoading) {
+      lastAppliedOverlaySigRef.current = "";
+      stopMetadataStream();
+      setMovies([]);
+      setIsScraping(true);
+      setScrapeStatus("Syncing AMC page showtimes...");
+      setLoadError(null);
+      return;
+    }
+
+    if (externalSync.error) {
+      lastAppliedOverlaySigRef.current = "";
+      stopMetadataStream();
+      setMovies([]);
+      setLoadError(externalSync.error);
+      setScrapeStatus(`Error: ${externalSync.error}`);
+      setIsScraping(false);
+      setSettledKey(currentKey);
+      return;
+    }
+
+    if (externalSync.showtimes) {
+      if (
+        (selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
+        (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
+      ) {
+        lastAppliedOverlaySigRef.current = "";
+        stopMetadataStream();
+        setMovies([]);
+        setShowtimesUrl("");
+        setLoadError(null);
+        setScrapeStatus("Syncing AMC page showtimes...");
+        return;
+      }
+      const rawMovies = externalSync.showtimes.movies || [];
+      const overlaySig = JSON.stringify([
+        currentKey,
+        externalSync.showtimes.showtimes_url || "",
+        rawMovies.map((m) => [
+          m.title,
+          m.status,
+          m.user_status,
+          m.showings_by_format
+            ? Object.entries(m.showings_by_format).map(([f, list]) => [
+                f,
+                list.map((s) => `${s.time}|${s.url ?? ""}`),
+              ])
+            : [],
+        ]),
+      ]);
+      if (overlaySig === lastAppliedOverlaySigRef.current) {
+        return;
+      }
+      lastAppliedOverlaySigRef.current = overlaySig;
+
+      const sanitizedMovies = sanitizeMovies(rawMovies);
+      setMovies(sanitizedMovies);
+      setShowtimesUrl(externalSync.showtimes.showtimes_url || "");
+      setLoadError(null);
+      setScrapeStatus("");
+      setIsScraping(false);
+      setSettledKey(currentKey);
+
+      if (showRatingsRef.current && theaterId && selectedDate && sanitizedMovies.length > 0) {
+        startMetadataStream();
+      }
+      return;
+    }
+
+    lastAppliedOverlaySigRef.current = "";
+    setIsScraping(false);
+  }, [
+    externalEnabled,
+    externalSync?.isLoading,
+    externalSync?.showtimes,
+    externalSync?.error,
+    currentKey,
+    theaterId,
+    selectedDate,
+    startMetadataStream,
+    stopMetadataStream,
+  ]);
 
   // Clean up metadata stream and timers on unmount
   useEffect(() => {
@@ -325,13 +379,28 @@ export function useShowtimes(
     [showRatings, startMetadataStream]
   );
 
-  const isPendingLoad = Boolean(currentKey) && settledKey !== currentKey;
+  const overlayShowtimesMismatch = Boolean(
+    externalSync?.showtimes &&
+      ((selectedDate && externalSync.showtimes.date && externalSync.showtimes.date !== selectedDate) ||
+        (theaterId &&
+          externalSync.showtimes.theater_id &&
+          String(externalSync.showtimes.theater_id) !== String(theaterId)))
+  );
+  const isPendingLoad = !externalEnabled && Boolean(currentKey) && settledKey !== currentKey;
+  const isPendingOverlaySync =
+    externalEnabled &&
+    !externalSync?.isLoading &&
+    !externalSync?.error &&
+    Boolean(externalSync?.showtimes) &&
+    (overlayShowtimesMismatch || (movies.length === 0 && Boolean(currentKey) && settledKey !== currentKey));
 
   return {
     movies,
     setMovies,
     showtimesUrl,
-    isScraping: isScraping || isPendingLoad,
+    isScraping: externalEnabled
+      ? Boolean(externalSync?.isLoading) || isScraping || isPendingOverlaySync
+      : isScraping || isPendingLoad,
     scrapeStatus,
     setScrapeStatus,
     loadError,

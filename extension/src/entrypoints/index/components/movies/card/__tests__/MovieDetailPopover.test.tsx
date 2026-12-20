@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MovieDetailPopover } from "../MovieDetailPopover";
+import { MovieDetailPopover, hasMoviePopoverDetails } from "../MovieDetailPopover";
 import type { Movie } from "../../../../types/api";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,47 +46,132 @@ describe("MovieDetailPopover", () => {
     root = null;
   });
 
-  it("renders movie title, specs, and normalized MPAA rating", () => {
+  it("renders genres and synopsis without redundant row metadata", () => {
     const movie = createMockMovie();
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
-    expect(container?.textContent).toContain("Dune: Part Two");
-    expect(container?.textContent).toContain("2h 46m");
-    expect(container?.textContent).toContain("PG-13");
+    expect(container?.textContent).toContain("Action");
+    expect(container?.textContent).toContain("Adventure");
+    expect(container?.textContent).toContain("Sci-Fi");
+    expect(container?.textContent).toContain(
+      "Paul Atreides unites with Chani and the Fremen while seeking revenge."
+    );
+    expect(container?.textContent).not.toContain("Dune: Part Two");
+    expect(container?.textContent).not.toContain("2h 46m");
+    expect(container?.textContent).not.toContain("PG-13");
+    expect(container?.textContent).not.toContain("92%");
+    expect(container?.textContent).not.toContain("Fan Faves");
+    expect(container?.textContent).not.toContain("Dolby Cinema at AMC");
   });
 
-  it("renders genres and overview synopsis", () => {
-    const movie = createMockMovie();
+  it("returns null when only year is available", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      released: null,
+      year: "2024",
+      backdrop_url: null,
+    });
+    expect(hasMoviePopoverDetails(movie)).toBe(false);
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
-    expect(container?.textContent).toContain("Action • Adventure • Sci-Fi");
-    expect(container?.textContent).toContain("Paul Atreides unites with Chani and the Fremen while seeking revenge.");
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("renders Rotten Tomatoes and IMDb ratings", () => {
-    const movie = createMockMovie();
+  it("returns null when backdrop fails and only year remains", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      released: null,
+      year: "2024",
+      backdrop_url: "https://image.tmdb.org/t/p/w780/broken.jpg",
+    });
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
 
-    expect(container?.textContent).toContain("92%");
-    expect(container?.textContent).toContain("95%");
-    expect(container?.textContent).toContain("8.5");
+    act(() => {
+      img!.dispatchEvent(new Event("error"));
+    });
+
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("renders promotional programs and formats", () => {
-    const movie = createMockMovie();
+  it("returns null when no popover metadata is available", () => {
+    const movie = createMockMovie({
+      genre: null,
+      plot: null,
+      year: null,
+      released: null,
+      backdrop_url: null,
+    });
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
-    expect(container?.textContent).toContain("★ Fan Faves");
-    expect(container?.textContent).toContain("Dolby Cinema at AMC");
-    expect(container?.textContent).toContain("IMAX with Laser at AMC");
+    expect(container?.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
+  it("renders formatted release date and backdrop image when available", () => {
+    const movie = createMockMovie({
+      released: "2024-03-01",
+      year: "2024",
+      backdrop_url: "https://image.tmdb.org/t/p/w780/dune2-backdrop.jpg",
+    });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("Released Mar 1, 2024");
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute("src")).toBe("https://image.tmdb.org/t/p/w780/dune2-backdrop.jpg");
+  });
+
+  it("hides backdrop image after onError fires", () => {
+    const movie = createMockMovie({
+      backdrop_url: "https://image.tmdb.org/t/p/w780/broken.jpg",
+    });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    const img = container?.querySelector("img");
+    expect(img).not.toBeNull();
+
+    act(() => {
+      img!.dispatchEvent(new Event("error"));
+    });
+
+    expect(container?.querySelector("img")).toBeNull();
+  });
+
+  it("falls back to year when exact release date is missing", () => {
+    const movie = createMockMovie({ released: null, year: "1975" });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("1975");
+  });
+
+  it("uses Releasing label for future release dates", () => {
+    const movie = createMockMovie({ released: "2099-07-04", year: "2099" });
+
+    act(() => {
+      root?.render(<MovieDetailPopover movie={movie} />);
+    });
+
+    expect(container?.textContent).toContain("Releasing Jul 4, 2099");
   });
 
   it("handles mouse events for popover dwell time", () => {

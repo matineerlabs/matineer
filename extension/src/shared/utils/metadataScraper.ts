@@ -1,4 +1,5 @@
 import { normalizeMpaRating } from './movie';
+import { safeHttpUrl } from './url';
 
 export const META_LOG_PREFIX = '[Matineer:Meta]';
 
@@ -77,6 +78,8 @@ export interface MetadataFetchResult {
   genre?: string | null;
   plot?: string | null;
   poster_url?: string | null;
+  released?: string | null;
+  backdrop_url?: string | null;
   rt_fetch_attempted?: boolean;
   rt_lookup_done?: boolean;
   imdb_fetch_attempted?: boolean;
@@ -401,6 +404,17 @@ export function scoreMdblistCandidate(
   return scoreMdblistCandidateDetailed(candidate, query, parsed, showingYear).total;
 }
 
+export function normalizeBackdropUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const safe = safeHttpUrl(url);
+  if (!safe) return null;
+  const tmdbMatch = safe.match(/^https?:\/\/(image\.tmdb\.org\/t\/p\/)[^/]+\/+(.*)$/i);
+  if (tmdbMatch) {
+    return `https://${tmdbMatch[1]}w780/${tmdbMatch[2]}`;
+  }
+  return safe;
+}
+
 export async function fetchMetadataSingle(
   title: string,
   runtimeMin: number | null,
@@ -697,6 +711,7 @@ export async function fetchMetadataSingle(
           title,
           matched_title: data.title || bestCand.title || title,
           year: String(data.year || bestCand.year || sYear),
+          released: typeof data.released === 'string' && data.released.trim() ? data.released.trim() : null,
           rt_score,
           audience_score,
           imdb_rating,
@@ -705,6 +720,7 @@ export async function fetchMetadataSingle(
           genre,
           plot: data.description || null,
           poster_url: data.poster || bestCand.poster || null,
+          backdrop_url: normalizeBackdropUrl(data.backdrop ?? bestCand.backdrop),
           rt_fetch_attempted: !detailFailed,
           rt_lookup_done: !detailFailed,
           imdb_fetch_attempted: !detailFailed,

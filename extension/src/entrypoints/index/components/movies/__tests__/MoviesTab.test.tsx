@@ -69,7 +69,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("Optional: Show Rotten Tomatoes & IMDb ratings");
+    expect(container?.textContent).toContain("See Rotten Tomatoes & IMDb scores on every movie");
 
     const setupBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Set Up Ratings")
@@ -211,7 +211,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("AMC waiting room check required");
+    expect(container?.textContent).toContain("AMC waiting room active");
     const openLink = container?.querySelector(
       'a[href="https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-17"]'
     ) as HTMLAnchorElement;
@@ -223,7 +223,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       openLink.click();
     });
 
-    expect(container?.textContent).toContain("Waiting for you to return from AMC");
+    expect(container?.textContent).toContain("Complete the queue on AMC");
     expect(onRefreshShowtimes).not.toHaveBeenCalled();
 
     // Returning to the tab triggers a single automatic refresh
@@ -234,5 +234,156 @@ describe("MoviesTab MDBList prompt banner", () => {
     });
 
     expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
+  });
+
+  it("suppresses standalone empty theater/date prompts in overlay mode and shows loading skeleton", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).not.toContain("Select your theater");
+    expect(container?.textContent).not.toContain("Choose a date");
+    expect(container?.textContent).toContain("Loading showtimes & formats...");
+  });
+
+  it("shows loadError in overlay mode even when theater/date are empty", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            loadError={AMC_QUEUE_ERROR_MESSAGE}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC waiting room active");
+    expect(container?.textContent).toContain("Open AMC Theatres in a new tab");
+    expect(container?.textContent).not.toContain("Loading showtimes & formats...");
+  });
+
+  it("shows non-queue loadError in overlay mode without dangling 'for' when date is empty", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isOverlayMode={true}
+            selectedTheaterId=""
+            selectedDate=""
+            loadError="Failed to fetch"
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("We couldn't reach AMCTheatres.com.");
+    expect(container?.textContent).not.toContain(" for .");
+    expect(container?.textContent).not.toContain("showtimes for ");
+  });
+
+  it("shows AMC page filters notice when isOverlayMode and amcFiltersActive are true", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            isOverlayMode={true}
+            amcFiltersActive={true}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC page filters active");
+  });
+
+  it("renders summary header overflow menu with Refresh Showtimes and Open on AMC link plus Include/Exclude actions", async () => {
+    const onRefreshShowtimes = vi.fn();
+    const onIncludeAll = vi.fn();
+    const onExcludeAll = vi.fn();
+    const amcUrl = "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes?date=2026-12-17";
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            showtimesUrl={amcUrl}
+            onRefreshShowtimes={onRefreshShowtimes}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={onIncludeAll}
+            onExcludeAll={onExcludeAll}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    const moreBtn = container?.querySelector('button[aria-label="More actions"]') as HTMLButtonElement;
+    expect(moreBtn).toBeTruthy();
+
+    act(() => {
+      moreBtn.click();
+    });
+
+    const amcLink = container?.querySelector('a[role="menuitem"]') as HTMLAnchorElement;
+    expect(amcLink).toBeTruthy();
+    expect(amcLink.href).toBe(amcUrl);
+    expect(amcLink.textContent).toContain("Open on AMCTheatres.com");
+
+    const refreshBtn = container?.querySelector('button[role="menuitem"]') as HTMLButtonElement;
+    expect(refreshBtn?.textContent).toContain("Refresh Showtimes");
+
+    const includeBtn = container?.querySelector('button[aria-label="Include all active movies"]') as HTMLButtonElement;
+    const excludeBtn = container?.querySelector('button[aria-label="Exclude all active movies"]') as HTMLButtonElement;
+
+    act(() => {
+      refreshBtn.click();
+      includeBtn.click();
+      excludeBtn.click();
+    });
+
+    expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
+    expect(onIncludeAll).toHaveBeenCalledTimes(1);
+    expect(onExcludeAll).toHaveBeenCalledTimes(1);
   });
 });

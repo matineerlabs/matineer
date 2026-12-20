@@ -8,6 +8,7 @@ export interface MarathonConfigContextType {
   onEarliestStartChange: (s: string) => void;
   latestEnd: string;
   onLatestEndChange: (s: string) => void;
+  latestEndMaxMinutes?: number;
   trailerMin: number;
   onTrailerMinChange: (n: number) => void;
   minWaitMin: number;

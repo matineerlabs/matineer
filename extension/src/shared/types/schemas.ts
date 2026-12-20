@@ -78,6 +78,9 @@ export interface MovieResponse {
 
   rated?: string | null;
   genre?: string | null;
+  year?: string | null;
+  released?: string | null;
+  backdrop_url?: string | null;
   rt_score?: string | null;
   audience_score?: string | null;
   imdb_rating?: string | null;

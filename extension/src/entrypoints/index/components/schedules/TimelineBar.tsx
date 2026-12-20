@@ -47,8 +47,8 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
               key={itemKey}
               style={{ width: `${widthPct}%` }}
               onMouseEnter={() => onHoverKey?.(itemKey)}
-              className={`bg-yellow-400 dark:bg-amber-700 text-brand-text h-full flex items-center justify-center px-1 text-[11px] font-bold border-r border-dark-bg/60 truncate cursor-pointer ${
-                isItemHovered ? "brightness-110 ring-1 ring-inset ring-brand-text/60 z-10" : ""
+              className={`bg-[#C2640A] text-white h-full flex items-center justify-center px-1 text-[11px] font-bold border-r border-ts-bg/60 truncate cursor-pointer ${
+                isItemHovered ? "brightness-110 ring-1 ring-inset ring-white/50 z-10" : ""
               }`}
             >
               <span className="truncate">{getBreakDisplayName(item.label)}</span>

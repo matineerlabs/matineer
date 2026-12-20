@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Check, Map, MapPin, Search, Star, X } from "lucide-react";
+import { Check, ChevronDown, Map, Search, Star, X } from "lucide-react";
 import { Theater } from "../../types/api";
 import { useClickOutside } from "../../hooks/useClickOutside";
 
@@ -24,267 +24,308 @@ export const TheaterPickerModal: React.FC<TheaterPickerModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const PAGE_SIZE = 50;
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const currentTheater = useMemo(() => {
     return theaters.find((t) => t.id === selectedTheaterId);
   }, [theaters, selectedTheaterId]);
 
-  const favoriteTheaters = useMemo(() => {
-    if (!favoriteTheaterIds || favoriteTheaterIds.length === 0) return [];
-    return theaters.filter((t) => favoriteTheaterIds.includes(t.id));
-  }, [theaters, favoriteTheaterIds]);
+  const favoriteIdSet = useMemo(() => new Set(favoriteTheaterIds), [favoriteTheaterIds]);
 
-  // Unique list of states
-  const availableStates = useMemo(() => {
-    const s = new Set<string>();
-    theaters.forEach((t) => {
-      if (t.state) s.add(t.state);
-    });
-    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  const favoriteCount = useMemo(() => {
+    if (favoriteIdSet.size === 0) return 0;
+    let count = 0;
+    for (const t of theaters) {
+      if (favoriteIdSet.has(t.id)) count++;
+    }
+    return count;
+  }, [theaters, favoriteIdSet]);
+
+  // Unique list of states + precomputed counts
+  const { availableStates, stateCounts } = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of theaters) {
+      if (t.state) counts[t.state] = (counts[t.state] || 0) + 1;
+    }
+    const states = Object.keys(counts).sort((a, b) => a.localeCompare(b));
+    return { availableStates: states, stateCounts: counts };
   }, [theaters]);
 
   const [selectedState, setSelectedState] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const wasOpenRef = useRef<boolean>(false);
 
-  // Sync state filter with current theater when modal opens
+  // Sync state filter with current theater when modal transitions from closed to open
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       if (currentTheater?.state) {
         setSelectedState(currentTheater.state);
       } else {
         setSelectedState("ALL");
       }
       setSearchQuery("");
-      // Auto-focus search input
-      timer = setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
     }
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
+    wasOpenRef.current = isOpen;
   }, [isOpen, currentTheater]);
+
+  // Auto-focus search input whenever modal opens (kept separate so catalog updates don't cancel focus)
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   // Close on Escape or click outside via shared hook
   useClickOutside(modalRef, onClose, isOpen);
 
   // Filter theaters by state and search text
   const filteredTheaters = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
     return theaters.filter((t) => {
       if (selectedState === "FAVORITES") {
-        if (!favoriteTheaterIds.includes(t.id)) return false;
+        if (!favoriteIdSet.has(t.id)) return false;
       } else if (selectedState !== "ALL" && t.state !== selectedState) {
         return false;
       }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (q) {
         const matchName = t.name.toLowerCase().includes(q);
         const matchCitySlug = t.city_slug?.toLowerCase().replace(/-/g, " ").includes(q);
         const matchCity = t.city?.toLowerCase().includes(q);
-        return matchName || matchCitySlug || matchCity;
+        const matchState = t.state?.toLowerCase().includes(q);
+        const matchAddress = t.address?.toLowerCase().includes(q);
+        return matchName || matchCitySlug || matchCity || matchState || matchAddress;
       }
       return true;
     });
-  }, [theaters, selectedState, searchQuery, favoriteTheaterIds]);
+  }, [theaters, selectedState, searchQuery, favoriteIdSet]);
+
+  // Reset rendered window and scroll position when filters or modal open state change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [isOpen, selectedState, searchQuery]);
+
+  const visibleTheaters = useMemo(
+    () => filteredTheaters.slice(0, visibleCount),
+    [filteredTheaters, visibleCount]
+  );
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (visibleCount >= filteredTheaters.length) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredTheaters.length));
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div
         ref={modalRef}
-        className="w-full max-w-lg bg-dark-card border border-dark-border rounded-xl shadow-2xl overflow-hidden p-5 space-y-4 text-gray-200 flex flex-col max-h-[85vh]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Choose Theater"
+        className="w-full max-w-2xl bg-ts-card border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col h-[min(640px,85vh)]"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-dark-border/80 flex-shrink-0">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-lg bg-dark-surface border border-dark-border flex items-center justify-center text-blue-600 dark:text-blue-400">
-              <MapPin className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="font-bold text-base text-gray-100 leading-tight">
-                Select AMC Theater
-              </h2>
-              <p className="text-[11px] text-gray-400 leading-tight">
-                Search or filter across 500+ AMC locations nationwide
-              </p>
-            </div>
+        {/* Modal Header */}
+        <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-ts-border bg-ts-low flex-shrink-0">
+          <div>
+            <h2 className="font-headline font-semibold text-base text-ts-text leading-tight">
+              Choose Theater
+            </h2>
+            <p className="text-xs text-ts-muted mt-0.5">
+              Pick a theater to load showtimes, or star locations for quick switching.
+            </p>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-100 hover:bg-dark-surface transition"
+            className="p-1 rounded text-ts-muted hover:text-ts-text hover:bg-ts-high transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Filters Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-shrink-0">
-          {/* State Filter */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-gray-400 block">State</label>
+        {/* Search & Consolidated Filter Dropdown */}
+        <div className="px-4 py-2 border-b border-ts-border flex items-center gap-2 bg-ts-card flex-shrink-0">
+          <div className="relative shrink-0">
             <select
               value={selectedState}
               onChange={(e) => setSelectedState(e.target.value)}
-              className="w-full bg-dark-surface border border-dark-border hover:border-gray-600 text-gray-200 text-xs rounded-lg px-2.5 py-2 focus:ring-1 focus:ring-blue-500 focus:outline-none transition cursor-pointer"
+              aria-label="Filter theaters"
+              className="h-9 appearance-none rounded border border-ts-border bg-ts-low pl-2.5 pr-8 text-xs font-semibold text-ts-text focus:border-ts-gold focus:outline-none cursor-pointer transition-colors"
             >
-              <option value="ALL" className="bg-dark-surface text-gray-200">
-                All States ({theaters.length})
+              <option value="ALL" className="bg-ts-low text-ts-text">
+                All Locations ({theaters.length})
               </option>
-              {favoriteTheaters.length > 0 && (
-                <option value="FAVORITES" className="bg-dark-surface text-amber-600 dark:text-amber-300 font-semibold">
-                  ⭐ Favorites ({favoriteTheaters.length})
-                </option>
-              )}
-              {availableStates.map((st) => {
-                const count = theaters.filter((t) => t.state === st).length;
-                return (
-                  <option key={st} value={st} className="bg-dark-surface text-gray-200">
-                    {st} ({count})
+              <option value="FAVORITES" className="bg-ts-low text-ts-gold font-semibold">
+                ⭐ Favorites ({favoriteCount})
+              </option>
+              <optgroup label="By State" className="bg-ts-low text-ts-muted">
+                {availableStates.map((st) => (
+                  <option key={st} value={st} className="bg-ts-low text-ts-text">
+                    {st} ({stateCounts[st] || 0})
                   </option>
-                );
-              })}
+                ))}
+              </optgroup>
             </select>
+            <ChevronDown className="w-3.5 h-3.5 text-ts-muted pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
           </div>
 
-          {/* Quick Search Input */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-gray-400 block">Search</label>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                placeholder="Filter by name or city..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-dark-surface border border-dark-border hover:border-gray-600 text-gray-200 text-xs rounded-lg pl-8 pr-7 py-2 focus:ring-1 focus:ring-blue-500 focus:outline-none transition"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-100"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
+          <div className="relative flex-1 min-w-[180px]">
+            <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-ts-muted pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search theater, city, or state..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 w-full rounded border border-ts-border bg-ts-low pl-8 pr-7 text-xs text-ts-text placeholder:text-ts-muted focus:border-ts-gold focus:outline-none transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ts-muted hover:text-ts-text"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Theaters List */}
-        <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 min-h-[220px]">
+        {/* Theater Rows */}
+        <div
+          ref={listRef}
+          onScroll={handleListScroll}
+          className="flex-1 overflow-y-auto p-3 flex flex-col gap-1 min-h-[220px]"
+        >
           {filteredTheaters.length === 0 ? (
-            <div className="p-8 text-center text-gray-400 space-y-2">
-              <p className="text-xs">No theaters found matching your filter criteria.</p>
+            <div className="my-auto py-8 text-center text-ts-muted space-y-2">
+              <p className="text-xs">
+                {selectedState === "FAVORITES"
+                  ? "No favorite theaters match your search."
+                  : "No theaters match your search."}
+              </p>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedState("ALL");
                   setSearchQuery("");
                 }}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline"
+                className="text-xs text-ts-gold hover:underline font-medium"
               >
                 Reset filters
               </button>
             </div>
           ) : (
-            filteredTheaters.map((t) => {
+            visibleTheaters.map((t) => {
               const isSelected = t.id === selectedTheaterId;
-              const isFav = favoriteTheaterIds.includes(t.id);
+              const isFav = favoriteIdSet.has(t.id);
+              const cityState = [t.city, t.state].filter(Boolean).join(", ");
+              const subLine =
+                t.address ||
+                (t.city_slug ? t.city_slug.replace(/-/g, " ") : "") ||
+                cityState;
               return (
-                <button
+                <div
                   key={t.id}
-                  onClick={() => {
-                    onSelectTheater(t.id);
-                    onClose();
-                  }}
-                  className={`w-full text-left p-2.5 rounded-lg border transition flex items-center justify-between group ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded border transition-colors ${
                     isSelected
-                      ? "bg-brand-blue/15 dark:bg-brand-blue/20 border-brand-blue text-brand-text dark:text-blue-200 ring-1 ring-brand-blue/50"
-                      : "bg-dark-surface hover:bg-dark-hover border-dark-border/80 text-gray-200 hover:border-gray-500"
+                      ? "border-ts-gold bg-ts-high"
+                      : "border-ts-border bg-ts-low hover:border-ts-outline hover:bg-ts-card"
                   }`}
                 >
-                  <div className="min-w-0 pr-2 flex-1">
-                    <div className="font-semibold text-xs leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-300 transition">
-                      {t.name}
-                    </div>
-                    <div className="text-[11px] text-gray-400 mt-0.5 flex items-center space-x-1.5 truncate">
-                      {t.address ? (
-                        <span>{t.address}</span>
-                      ) : t.city_slug ? (
-                        <span className="capitalize">{t.city_slug.replace(/-/g, " ")}</span>
-                      ) : null}
-                      {t.city && t.address && (
-                        <>
-                          <span>•</span>
-                          <span>{t.city}</span>
-                        </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTheater(t.id);
+                      onClose();
+                    }}
+                    className="flex items-center gap-2 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ts-gold rounded-sm"
+                  >
+                    <Check
+                      className={`w-4 h-4 shrink-0 ${
+                        isSelected ? "text-ts-gold" : "text-transparent"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-semibold text-xs text-ts-text truncate">
+                          {t.name}
+                        </span>
+                        {cityState && (
+                          <span className="text-xs text-ts-muted shrink-0">
+                            {cityState}
+                          </span>
+                        )}
+                      </div>
+                      {subLine && (
+                        <div className="text-xs text-ts-muted truncate mt-0.5">
+                          {subLine}
+                        </div>
                       )}
-                      {t.state && (
-                        <>
-                          <span>•</span>
-                          <span>{t.state}</span>
-                        </>
-                      )}
                     </div>
-                  </div>
+                  </button>
 
-                  <div className="flex items-center space-x-1.5 flex-shrink-0">
-                    {onToggleFavorite && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleFavorite(t.id);
-                        }}
-                        title={isFav ? "Remove from favorites" : "Save as favorite location"}
-                        className={`p-1.5 rounded-md border transition flex items-center justify-center ${
-                          isFav
-                            ? "bg-amber-100 dark:bg-amber-950/40 border-amber-300 dark:border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/50 hover:text-amber-700 dark:hover:text-amber-300"
-                            : "bg-dark-bg/80 border-dark-border text-gray-500 hover:text-amber-500 dark:hover:text-amber-400 hover:border-amber-500/40"
-                        }`}
-                      >
-                        <Star className={`w-3.5 h-3.5 ${isFav ? "fill-amber-400" : ""}`} />
-                      </button>
-                    )}
-
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {t.google_maps_url && (
                       <a
                         href={t.google_maps_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        title={`View ${t.name} on Google Maps`}
-                        className="px-2 py-1 rounded bg-dark-bg/80 hover:bg-dark-card border border-dark-border hover:border-blue-500/50 text-[10px] text-gray-300 hover:text-gray-100 transition flex items-center space-x-1"
+                        title={`Open ${t.name} in Google Maps`}
+                        className="h-8 inline-flex items-center justify-center gap-1 px-2.5 rounded-sm border border-ts-border bg-ts-card text-ts-muted hover:text-[#ADC6FF] text-xs font-semibold transition-colors"
                       >
-                        <Map className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                        <span>Map</span>
+                        <Map className="w-3.5 h-3.5" />
+                        <span>Maps</span>
                       </a>
                     )}
-                    {isSelected && (
-                      <div className="w-5 h-5 rounded-full bg-brand-blue flex items-center justify-center text-brand-text">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
+                    {onToggleFavorite && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavorite(t.id)}
+                        title={isFav ? "Unfavorite" : "Favorite"}
+                        className={`h-8 w-8 inline-flex items-center justify-center rounded-sm border transition-colors ${
+                          isFav
+                            ? "bg-ts-card border-ts-gold text-ts-gold"
+                            : "bg-ts-card border-ts-border text-ts-muted hover:text-ts-text"
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${isFav ? "fill-ts-gold" : ""}`}
+                        />
+                      </button>
                     )}
                   </div>
-                </button>
+                </div>
               );
             })
           )}
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-dark-border/80 flex items-center justify-between text-xs text-gray-400 flex-shrink-0">
+        <div className="px-4 py-2.5 border-t border-ts-border bg-ts-low flex items-center justify-between text-xs text-ts-muted flex-shrink-0">
           <span>
-            Showing <strong className="text-gray-200">{filteredTheaters.length}</strong> location
-            {filteredTheaters.length === 1 ? "" : "s"}
+            Showing <strong className="text-ts-text font-mono tabular-nums">{filteredTheaters.length}</strong>{" "}
+            location{filteredTheaters.length === 1 ? "" : "s"}
           </span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-lg bg-dark-surface hover:bg-dark-hover text-gray-200 border border-dark-border transition"
+            className="px-3 py-1.5 rounded bg-ts-card hover:bg-ts-high text-ts-text border border-ts-border transition-colors font-medium"
           >
             Cancel
           </button>
