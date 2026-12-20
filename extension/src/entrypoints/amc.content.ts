@@ -80,7 +80,7 @@ export default defineContentScript({
       style.textContent = `
         html { background: #0b0f19 !important; overflow: hidden !important; }
         body { visibility: hidden !important; }
-        dialog { display: none !important; }
+        dialog[aria-label="Loading" i] { display: none !important; }
       `;
       root.appendChild(style);
     }
@@ -95,7 +95,7 @@ export default defineContentScript({
       if (!root) return;
       const style = document.createElement('style');
       style.id = OVERLAY_SUPPRESS_STYLE_ID;
-      style.textContent = `dialog { display: none !important; }`;
+      style.textContent = `dialog[aria-label="Loading" i] { display: none !important; }`;
       root.appendChild(style);
     }
 

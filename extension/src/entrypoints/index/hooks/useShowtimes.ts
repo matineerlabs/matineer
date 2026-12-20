@@ -1,7 +1,7 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../shared/types/movie';
 import type { ShowtimesResponse } from '../../../shared/types/schemas';
 import { useState, useRef, useEffect, useCallback } from "react";
-import { fetchShowtimes, subscribeMetadataStream } from "../api/client";
+import { subscribeMetadataStream } from "../api/client";
 import { MetadataErrorState, MetadataProgressState, Movie } from "../types/api";
 
 export interface ExternalShowtimesSync {
@@ -207,9 +207,9 @@ export function useShowtimes(
   const onRequestResyncRef = useRef(externalSync?.onRequestResync);
   onRequestResyncRef.current = externalSync?.onRequestResync;
 
-  // Load showtimes when theater or date changes
+  // Load showtimes when theater or date changes (overlay/launcher sync only)
   const loadShowtimes = useCallback(
-    async (force: boolean = false, keyOverride?: string) => {
+    async (_force: boolean = false, keyOverride?: string) => {
       if (externalEnabled) {
         if (keyOverride !== undefined && showRatingsRef.current && theaterId && selectedDate) {
           startMetadataStream(keyOverride);
@@ -220,76 +220,16 @@ export function useShowtimes(
       }
 
       clearDismissTimer();
+      stopMetadataStream();
+      setIsScraping(false);
+      setSettledKey(currentKey);
       if (!selectedDate) {
         setMovies([]);
         setShowtimesUrl("");
         setLoadError(null);
-        return;
-      }
-
-      // Abort previous showtimes fetch if in-flight
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
-
-      setLoadError(null);
-      setMovies([]);
-      setShowtimesUrl("");
-      setIsScraping(true);
-      setScrapeStatus(force ? "Scraping live showtimes..." : "Loading showtimes...");
-
-      // Clean up any ongoing metadata stream
-      stopMetadataStream();
-
-      try {
-        const data = await fetchShowtimes(
-          theaterId,
-          selectedDate,
-          force,
-          abortController.signal
-        );
-
-        if (abortController.signal.aborted) {
-          return;
-        }
-
-        const sanitizedMovies = sanitizeMovies(data.movies || []);
-        setMovies(sanitizedMovies);
-        setShowtimesUrl(data.showtimes_url || "");
-        setScrapeStatus("");
-        setLoadError(null);
-        setSettledKey(currentKey);
-
-        // If ratings are enabled, start listening to live metadata stream for missing ratings
-        if (showRatingsRef.current) {
-          startMetadataStream(keyOverride);
-        }
-      } catch (e: unknown) {
-        const err = e as { name?: string; message?: string };
-        if (err.name === "AbortError" || abortController.signal.aborted) {
-          if (abortControllerRef.current === abortController) {
-            setSettledKey(currentKey);
-            setScrapeStatus("");
-            setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-          }
-          return;
-        }
-        const errorMsg = err.message || "Unknown error";
-        setMovies([]);
-        setLoadError(errorMsg);
-        setScrapeStatus(`Error: ${errorMsg}`);
-        setSettledKey(currentKey);
-        setMetadataProgress({ isOpen: false, status: "idle", current: 0, total: 0 });
-      } finally {
-        if (abortControllerRef.current === abortController) {
-          abortControllerRef.current = null;
-          setIsScraping(false);
-        }
       }
     },
-    [theaterId, selectedDate, currentKey, startMetadataStream, stopMetadataStream, externalEnabled]
+    [theaterId, selectedDate, currentKey, startMetadataStream, stopMetadataStream, clearDismissTimer, externalEnabled]
   );
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream

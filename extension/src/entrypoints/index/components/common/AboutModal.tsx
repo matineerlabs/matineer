@@ -50,6 +50,9 @@ TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE CREATOR(S), DEVELO
 
 5. Third-Party Websites & Services
 This extension may direct you to or interact with third-party websites. We have no control over the content, privacy practices, terms, or availability of those external sites. Your interactions with third-party sites are governed solely by the terms and policies of those respective third parties.
+
+6. Privacy & Local Data
+All preferences, saved schedules, watchlist history, cached showtimes, and your optional MDBList API key are stored locally in your browser. Matineer does not include analytics or transmit data to developer-operated servers. Network requests go only to AMC Theatres (showtimes), MDBList (optional, only if you add a key), and a static compatibility status JSON on GitHub.
 `;
 
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {

@@ -31,23 +31,6 @@ export async function fetchCachedShowtimes(
   });
 }
 
-export async function fetchShowtimes(
-  theaterId: string,
-  date: string,
-  forceRefresh: boolean = false,
-  signal?: AbortSignal
-): Promise<ShowtimesResponse> {
-  return sendCommand(
-    "GET_SHOWTIMES",
-    {
-      theater_id: theaterId,
-      date_str: date,
-      force_refresh: forceRefresh,
-    },
-    signal
-  );
-}
-
 export async function verifyMdblistKey(
   apiKey: string
 ): Promise<{ valid: boolean; message: string }> {

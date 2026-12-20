@@ -21,16 +21,6 @@ export type GetTheatersMessage = {
 };
 export type GetTheatersResponse = AMCTheater[];
 
-export type GetShowtimesMessage = {
-  action: 'GET_SHOWTIMES';
-  payload: {
-    theater_id: string;
-    date_str: string;
-    force_refresh?: boolean;
-  };
-};
-export type GetShowtimesResponse = ShowtimesResponse;
-
 export type GetCachedShowtimesMessage = {
   action: 'GET_CACHED_SHOWTIMES';
   payload: {
@@ -181,7 +171,6 @@ export type GetTabOverlayStateResponse = { open: boolean };
 // Union of all possible IPC Messages requested by the frontend
 export type IpcMessage =
   | GetTheatersMessage
-  | GetShowtimesMessage
   | GetCachedShowtimesMessage
   | IngestAmcShowtimesMessage
   | SubscribeMetadataMessage
@@ -205,7 +194,6 @@ export type IpcMessage =
 // Helper Type for Return mapping
 export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'GET_THEATERS' ? GetTheatersResponse :
-  T extends 'GET_SHOWTIMES' ? GetShowtimesResponse :
   T extends 'GET_CACHED_SHOWTIMES' ? GetCachedShowtimesResponse :
   T extends 'INGEST_AMC_SHOWTIMES' ? IngestAmcShowtimesResponse :
   T extends 'SUBSCRIBE_METADATA' ? SubscribeMetadataResponse :

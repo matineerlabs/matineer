@@ -5,13 +5,7 @@ import { resolveTheaterId } from '../utils/theaterAliases';
 import theaters from '../data/amc_theaters.json';
 import { cacheRepo } from '../db/repositories/cacheRepo';
 import { preferencesRepo } from '../db/repositories/preferencesRepo';
-import { setupOffscreenDocument } from '../utils/offscreenSetup';
 import type { MovieResponse, ShowtimesResponse } from '../types/schemas';
-import {
-  AMC_QUEUE_ERROR_MESSAGE,
-  isAmcQueueHtml,
-  isAmcQueueUrl,
-} from '../utils/amcQueue';
 
 export async function enrichMoviesWithPreferences(
   rawMovies: MovieResponse[],
@@ -120,99 +114,6 @@ function getTheaterShowtimesUrl(theaterId: string): {
     baseUrl = `https://www.amctheatres.com/movie-theatres/${theaterObj.city_slug}/${theaterId}/showtimes`;
   }
   return { theaterObj, baseUrl };
-}
-
-export interface FetchShowtimesParams {
-  theater_id: string;
-  date_str: string;
-  force_refresh?: boolean;
-}
-
-export async function getShowtimesService(
-  params: FetchShowtimesParams
-): Promise<ShowtimesResponse> {
-  const providerId = 'amc';
-  const theater_id = resolveTheaterId(params.theater_id);
-  const { date_str, force_refresh } = params;
-
-  if (!force_refresh) {
-    const cached = await getCachedShowtimesService({ theater_id, date_str });
-    if (cached) {
-      return cached;
-    }
-  }
-
-  const { theaterObj, baseUrl } = getTheaterShowtimesUrl(theater_id);
-
-  if (!baseUrl) {
-    throw new Error(
-      `Unable to locate showtimes URL for theater "${theaterObj?.name || theater_id}". Theater catalog entry is missing showtimes URL and city.`
-    );
-  }
-
-  const cleanBase = baseUrl.split('?')[0];
-  const url = `${cleanBase}?date=${encodeURIComponent(date_str)}`;
-
-  const res = await fetch(url, {
-    headers: {
-      Accept:
-        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
-
-  if (isAmcQueueUrl(res.url)) {
-    throw new Error(AMC_QUEUE_ERROR_MESSAGE);
-  }
-
-  if (!res.ok) {
-    throw new Error(`AMC returned HTTP ${res.status}`);
-  }
-  const html = await res.text();
-
-  if (isAmcQueueHtml(html)) {
-    throw new Error(AMC_QUEUE_ERROR_MESSAGE);
-  }
-
-  if (html.includes('Incapsula') || html.includes('distil_') || html.includes('captcha')) {
-    throw new Error('AMC returned a bot challenge / block page');
-  }
-
-  await setupOffscreenDocument();
-  const parseResult = await chrome.runtime.sendMessage({
-    target: 'offscreen',
-    action: 'PARSE_AMC_HTML',
-    payload: { html },
-  });
-
-  if (!parseResult.success) {
-    throw new Error(`Parsing failed: ${parseResult.error}`);
-  }
-
-  const rawMovies: MovieResponse[] = parseResult.movies || [];
-
-  // Only persist non-empty schedules into IndexedDB so unposted future dates or temporary
-  // site maintenance never permanently cache an empty array for a theater + date.
-  if (rawMovies.length > 0) {
-    const rawCacheData = {
-      theater_id,
-      theater_name: theaterObj?.name || 'AMC Theatre',
-      date: date_str,
-      movies: rawMovies,
-    };
-    await cacheRepo.saveShowtimes(providerId, theater_id, date_str, rawCacheData);
-  }
-
-  const enriched = await enrichMoviesWithPreferences(rawMovies, date_str);
-
-  return {
-    theater_id,
-    theater_name: theaterObj?.name || 'AMC Theatre',
-    date: date_str,
-    movies: enriched.movies,
-    total_showings: enriched.total_showings,
-    showtimes_url: url,
-  };
 }
 
 export interface GetCachedShowtimesParams {

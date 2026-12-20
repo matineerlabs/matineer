@@ -1,6 +1,6 @@
 # Privacy Policy for Matineer - Movie Marathon Planner
 
-**Last Updated:** November 21, 2026
+**Last Updated:** December 19, 2026
 
 Matineer ("the Extension") is an open-source browser extension designed to help moviegoers plan multi-movie theatrical schedules. We take your privacy seriously: **Matineer does not collect, store, track, or transmit any personal user data to any developer-operated server.**
 
@@ -8,8 +8,9 @@ Matineer ("the Extension") is an open-source browser extension designed to help 
 
 ## 1. Data Stored Locally on Your Device
 
-All user preferences and cached schedule data are stored strictly locally inside your browser using Chrome's native storage APIs (`chrome.storage.local` and `IndexedDB`):
+All user preferences and cached schedule data are stored strictly locally inside your browser using Chrome's native storage APIs (`chrome.storage.local`, `chrome.storage.session`, and `IndexedDB`):
 - **Theater & Schedule Preferences:** Your selected AMC theater, favorite theaters, movie watchlist status ("Seen", "Won't Watch", "Must See"), and marathon timing settings.
+- **Session Overlay State:** When you open Matineer's in-tab overlay on an AMC showtimes page, `chrome.storage.session` (and the tab's `sessionStorage`) tracks only whether the overlay is active for that specific tab.
 - **Optional MDBList API Key:** If you choose to enter a personal MDBList API key in Settings to display movie ratings, that key is stored strictly locally on your device in `chrome.storage.local` and is only sent directly from your browser to `https://api.mdblist.com` when fetching movie ratings.
 - **Local Showtime & Metadata Cache:** Public movie showtimes and movie ratings are cached locally in your browser's `IndexedDB` so that navigating between dates and tabs is fast and minimizes redundant network requests. You can clear this cache at any time from the Settings modal.
 
@@ -32,7 +33,7 @@ Because Matineer operates entirely client-side without a backend server, your br
 ## 3. No Analytics, Tracking, or Data Sales
 
 - **No Analytics or Telemetry:** Matineer does not include Google Analytics, crash trackers, fingerprinting scripts, or third-party advertising SDKs.
-- **No Browsing History Access:** Matineer only runs when you open the Matineer interface and does not monitor or read your general web browsing activity.
+- **No Browsing History Access:** Matineer does not monitor or read your general web browsing activity. Its tab-scoped content scripts run only on `https://www.amctheatres.com/movie-theatres/*/*/showtimes*` and `https://queue.amctheatres.com/*` solely to display the Matineer overlay and queue banner in tabs where you have launched Matineer.
 - **No Sale or Transfer of Data:** We do not collect, sell, rent, or transfer any user data to third parties.
 
 ---

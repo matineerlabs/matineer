@@ -6,7 +6,6 @@ import { cacheRepo } from '../shared/db/repositories/cacheRepo';
 import { savedSchedulesRepo } from '../shared/db/repositories/savedSchedulesRepo';
 import {
   getCachedShowtimesService,
-  getShowtimesService,
   ingestShowtimesService,
 } from '../shared/services/showtimesService';
 import {
@@ -31,7 +30,6 @@ const AMC_QUEUE_ORIGIN = 'https://queue.amctheatres.com/';
 
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
-  'GET_SHOWTIMES',
   'GET_CACHED_SHOWTIMES',
   'INGEST_AMC_SHOWTIMES',
   'SOLVE_SCHEDULES',
@@ -113,12 +111,6 @@ export default defineBackground(() => {
           case 'GET_THEATERS':
             sendResponse(theaters.map((t: any) => ({ ...t, chain: 'AMC' })));
             break;
-
-          case 'GET_SHOWTIMES': {
-            const data = await getShowtimesService(message.payload);
-            sendResponse(data);
-            break;
-          }
 
           case 'GET_CACHED_SHOWTIMES': {
             const data = await getCachedShowtimesService(message.payload);

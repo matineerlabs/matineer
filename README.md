@@ -158,7 +158,7 @@ npm install
 
 ## Privacy & License
 
-Matineer stores all data locally in your browser and only contacts `amctheatres.com` (for theater showtimes) and `mdblist.com` (if you choose to add an MDBList API key). See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full privacy policy.
+Matineer stores all data locally in your browser and only contacts `www.amctheatres.com` (for theater showtimes), `api.mdblist.com` (if you choose to add an MDBList API key), and `raw.githubusercontent.com/matineerlabs/matineer/status/status.json` (for compatibility/update status checks). See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full privacy policy.
 
 The source code is hosted at [matineerlabs/matineer](https://github.com/matineerlabs/matineer).
 
