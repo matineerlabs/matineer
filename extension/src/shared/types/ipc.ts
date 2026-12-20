@@ -50,12 +50,16 @@ export type SubscribeMetadataMessage = {
     theater_id: string;
     date_str: string;
     mdblist_api_key?: string;
+    stream_id?: string;
   };
 };
 export type SubscribeMetadataResponse = { success: boolean };
 
 export type CancelMetadataStreamMessage = {
   action: 'CANCEL_METADATA_STREAM';
+  payload: {
+    stream_id?: string;
+  };
 };
 export type CancelMetadataStreamResponse = { success: boolean };
 

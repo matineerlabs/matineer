@@ -9,7 +9,6 @@ import { useInactiveMoviesTransition } from "./useInactiveMoviesTransition";
 import { QuickStartCard } from "../common/QuickStartGuide";
 import { useOptionalSettings } from "../../context/SettingsContext";
 import { getStorageItem, setStorageItem, STORAGE_KEYS } from "../../../../shared/utils/storage";
-import { isAmcQueueError } from "../../../../shared/utils/amcQueue";
 import { safeHttpUrl } from "../../../../shared/utils/url";
 
 interface MoviesTabProps {
@@ -196,49 +195,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     title: string;
     key: string;
   } | null>(null);
-  const [awaitingQueueReturn, setAwaitingQueueReturn] = useState(false);
-  const queueOpenedAtRef = useRef<number>(0);
-  const onRefreshShowtimesRef = useRef(onRefreshShowtimes);
-  onRefreshShowtimesRef.current = onRefreshShowtimes;
-  const isQueueError = isAmcQueueError(loadError);
   const safeShowtimesUrl = useMemo(() => safeHttpUrl(showtimesUrl), [showtimesUrl]);
-
-  useEffect(() => {
-    setAwaitingQueueReturn(false);
-  }, [loadError, selectedDate, selectedTheaterId]);
-
-  useEffect(() => {
-    if (!isQueueError || !awaitingQueueReturn) {
-      return;
-    }
-
-    let triggered = false;
-    const triggerRefresh = () => {
-      if (triggered || !onRefreshShowtimesRef.current) return;
-      triggered = true;
-      setAwaitingQueueReturn(false);
-      onRefreshShowtimesRef.current();
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        triggerRefresh();
-      }
-    };
-
-    const handleFocus = () => {
-      if (Date.now() - queueOpenedAtRef.current > 300) {
-        triggerRefresh();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", handleFocus);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", handleFocus);
-    };
-  }, [isQueueError, awaitingQueueReturn]);
 
   // Close header overflow menu on outside click or Escape
   useClickOutside({
@@ -570,66 +527,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   }
 
   if (loadError) {
-    if (isQueueError) {
-      return (
-        <div className="flex items-center justify-center py-20 px-6">
-          <div
-            role="alert"
-            aria-live="assertive"
-            className="max-w-md w-full flex flex-col items-center text-center gap-3"
-          >
-            <div className="w-12 h-12 rounded-full bg-ts-card border border-ts-warning/40 flex items-center justify-center text-ts-warning">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
-                AMC waiting room active
-              </h3>
-              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-                {awaitingQueueReturn
-                  ? "Complete the queue on AMC, then switch back to this tab. Your showtimes will refresh automatically."
-                  : showtimesUrl
-                  ? "Open the AMC page in a new tab to clear the queue. Once you return, Matineer will refresh your showtimes automatically."
-                  : "Open AMC Theatres in a new tab to clear the queue, then click refresh once you're through."}
-              </p>
-              <p className="text-[11px] text-ts-outline pt-0.5 text-pretty">
-                AMC turns on a brief waiting room when ticket demand is high or after a session reset.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {safeShowtimesUrl && (
-                <a
-                  href={safeShowtimesUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    queueOpenedAtRef.current = Date.now();
-                    setAwaitingQueueReturn(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
-                >
-                  <span>Open AMC Page</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-              {onRefreshShowtimes && (
-                <button
-                  onClick={() => {
-                    setAwaitingQueueReturn(false);
-                    onRefreshShowtimes();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <span>Try Again</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-
     const dateLabel = formatFriendlyDate(selectedDate);
     const forDate = dateLabel ? ` for ${dateLabel}` : "";
     const isNetworkError = /failed to fetch|networkerror/i.test(loadError);

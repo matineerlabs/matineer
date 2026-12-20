@@ -154,7 +154,7 @@ export default defineBackground(() => {
           }
 
           case 'CANCEL_METADATA_STREAM': {
-            cancelMetadataStream();
+            cancelMetadataStream(message.payload?.stream_id);
             sendResponse({ success: true });
             break;
           }

@@ -392,22 +392,6 @@ export class ScheduleOptimizer {
     });
   }
 
-  _match_strict_break(
-    gap_start: number,
-    gap_end: number,
-    available_breaks: ActivityBreak[]
-  ): [ActivityBreak, number, number] | null {
-    if (gap_end <= gap_start) return null;
-    for (const brk of available_breaks) {
-      const effective_dur = brk.evaluateGap(gap_start, gap_end);
-      if (effective_dur !== null) {
-        // Fold any pre-window or post-window gap into the break so users never see a wait around a break.
-        return [brk, gap_start, gap_end];
-      }
-    }
-    return null;
-  }
-
   _evaluate_gap_options(
     first: MovieShowing,
     second: MovieShowing,
@@ -455,17 +439,6 @@ export class ScheduleOptimizer {
     }
 
     return options;
-  }
-
-  _evaluate_gap(
-    first: MovieShowing,
-    second: MovieShowing,
-    available_breaks: ActivityBreak[]
-  ): [boolean, [ActivityBreak, number, number] | null, number, number] {
-    const options = this._evaluate_gap_options(first, second, available_breaks);
-    const best = options[0];
-    if (!best) return [false, null, 0, 0];
-    return [true, best.matched_break, best.wasted_wait, best.net_wait];
   }
 
   _get_intent_duration_bounds(brk: ActivityBreak): [number, number] {
@@ -737,36 +710,6 @@ export class ScheduleOptimizer {
 
     options.sort((a, b) => a.penalty - b.penalty);
     return options;
-  }
-
-  _evaluate_gap_relaxed(
-    first: MovieShowing,
-    second: MovieShowing,
-    available_breaks: ActivityBreak[],
-    used_break_names: Set<string>,
-    auto_breaks_used: number,
-    max_auto_breaks: number
-  ): RelaxedGapEvaluation {
-    const options = this._evaluate_gap_relaxed_options(
-      first,
-      second,
-      available_breaks,
-      used_break_names,
-      auto_breaks_used,
-      max_auto_breaks
-    );
-    return (
-      options[0] ?? {
-        is_valid: false,
-        matched_break: null,
-        consumed_configured_break: null,
-        is_auto_break: false,
-        wasted_wait: 0,
-        net_wait: 0,
-        penalty: 0,
-        relaxations: [],
-      }
-    );
   }
 
   _determine_pattern(schedule_showings: MovieShowing[], breaks: [ActivityBreak, number, number][]): string {

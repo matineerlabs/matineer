@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RemoteStatusResponse } from "../../../shared/types/schemas";
 import { MovieDayStatus, UserMovieStatus } from "../../../shared/types/movie";
-import { AMC_QUEUE_ERROR_MESSAGE } from "../../../shared/utils/amcQueue";
 import {
   DebugStatesConfig,
   DEFAULT_DEBUG_STATES,
@@ -126,8 +125,6 @@ export function useDebugOverrides(params: UseDebugOverridesParams) {
 
   const effectiveMoviesLoadError = !ENABLE_DEBUG_PANE
     ? params.loadError
-    : debugStates?.movies === "queue_error"
-    ? AMC_QUEUE_ERROR_MESSAGE
     : debugStates?.movies === "network_error"
     ? "Failed to fetch showtimes"
     : debugStates?.movies === "generic_error"

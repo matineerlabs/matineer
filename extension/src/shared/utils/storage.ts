@@ -23,7 +23,6 @@ export const STORAGE_KEYS = {
   SETTINGS_PREFER_PREMIUM_FORMATS: "matineer_settings_prefer_premium_formats",
   SETTINGS_SHOW_RATINGS: "matineer_settings_show_ratings",
   SETTINGS_RANK_NON_A_LIST_LAST: "matineer_settings_rank_non_a_list_last",
-  SETTINGS_THEME: "matineer_settings_theme",
 } as const;
 
 export type StorageArea = "local" | "sync";
@@ -139,7 +138,6 @@ export async function loadAppSettings(): Promise<AppSettings> {
     preferPremiumFormats,
     showRatings,
     rankNonAListLast,
-    theme,
     mdblistApiKey,
   ] = await Promise.all([
     getStorageItem<string>(STORAGE_KEYS.SETTINGS_EARLIEST_START, DEFAULT_APP_SETTINGS.defaultEarliestStart),
@@ -150,7 +148,6 @@ export async function loadAppSettings(): Promise<AppSettings> {
     getStorageItem<boolean>(STORAGE_KEYS.SETTINGS_PREFER_PREMIUM_FORMATS, DEFAULT_APP_SETTINGS.preferPremiumFormats),
     getStorageItem<boolean>(STORAGE_KEYS.SETTINGS_SHOW_RATINGS, DEFAULT_APP_SETTINGS.showRatings),
     getStorageItem<boolean>(STORAGE_KEYS.SETTINGS_RANK_NON_A_LIST_LAST, DEFAULT_APP_SETTINGS.rankNonAListLast),
-    getStorageItem<'dark' | 'light'>(STORAGE_KEYS.SETTINGS_THEME as any, DEFAULT_APP_SETTINGS.theme),
     getStorageItem<string>(STORAGE_KEYS.MDBLIST_API_KEY, DEFAULT_APP_SETTINGS.mdblistApiKey),
   ]);
 
@@ -163,7 +160,6 @@ export async function loadAppSettings(): Promise<AppSettings> {
     preferPremiumFormats,
     showRatings,
     rankNonAListLast,
-    theme,
     mdblistApiKey,
   };
 }
@@ -197,9 +193,6 @@ export async function saveAppSettings(settings: Partial<AppSettings>): Promise<v
   }
   if (settings.rankNonAListLast !== undefined) {
     promises.push(setStorageItem(STORAGE_KEYS.SETTINGS_RANK_NON_A_LIST_LAST, settings.rankNonAListLast));
-  }
-  if (settings.theme !== undefined) {
-    promises.push(setStorageItem(STORAGE_KEYS.SETTINGS_THEME as any, settings.theme));
   }
   if (settings.mdblistApiKey !== undefined) {
     if (settings.mdblistApiKey.trim()) {

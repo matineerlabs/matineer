@@ -9,7 +9,6 @@ export type DebugMoviesState =
   | "no_theater"
   | "no_date"
   | "loading"
-  | "queue_error"
   | "network_error"
   | "generic_error"
   | "empty_showtimes"
@@ -250,12 +249,6 @@ export const DebugStatesPane: React.FC<DebugStatesPaneProps> = ({
               onClick={() => set("movies", "all_hidden", "movies")}
             >
               All Movies Hidden
-            </OptionButton>
-            <OptionButton
-              active={value.movies === "queue_error"}
-              onClick={() => set("movies", "queue_error", "movies")}
-            >
-              AMC Queue Error
             </OptionButton>
             <OptionButton
               active={value.movies === "network_error"}

@@ -4,7 +4,9 @@ import { safeHttpUrl } from './url';
 export const META_LOG_PREFIX = '[Matineer:Meta]';
 
 export function metaLog(...args: any[]) {
-  console.log(META_LOG_PREFIX, ...args);
+  if (import.meta.env?.DEV) {
+    console.log(META_LOG_PREFIX, ...args);
+  }
 }
 
 export function metaWarn(...args: any[]) {
