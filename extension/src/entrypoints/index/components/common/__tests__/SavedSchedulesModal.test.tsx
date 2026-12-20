@@ -246,4 +246,51 @@ describe('SavedSchedulesModal', () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('hides Group by and collapses headers for a single saved schedule', () => {
+    const single = makeSavedSchedule('only-1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM');
+
+    act(() => {
+      root!.render(
+        <SavedSchedulesModal
+          isOpen={true}
+          onClose={vi.fn()}
+          savedSchedules={[single]}
+          todayStr="2026-11-28"
+          onRemoveSchedule={vi.fn()}
+          onOpenInPlanner={vi.fn()}
+        />
+      );
+    });
+
+    expect(container!.textContent).toContain('1 saved');
+    expect(container!.textContent).not.toContain('Group by');
+    expect(container!.textContent).not.toContain('1 schedule');
+    expect(container!.textContent).toContain('AMC Empire 25');
+    expect(container!.textContent).toContain('Open in planner');
+  });
+
+  it('hides redundant group and subgroup counts when all schedules share one date and theater', () => {
+    const items: SavedSchedule[] = [
+      makeSavedSchedule('s1', 'amc-empire', 'AMC Empire 25', '2026-11-28', 780, '1:00 PM'),
+      makeSavedSchedule('s2', 'amc-empire', 'AMC Empire 25', '2026-11-28', 900, '3:00 PM'),
+    ];
+
+    act(() => {
+      root!.render(
+        <SavedSchedulesModal
+          isOpen={true}
+          onClose={vi.fn()}
+          savedSchedules={items}
+          todayStr="2026-11-28"
+          onRemoveSchedule={vi.fn()}
+        />
+      );
+    });
+
+    expect(container!.textContent).toContain('2 saved');
+    expect(container!.textContent).toContain('Group by');
+    expect(container!.textContent).not.toContain('2 schedules');
+    expect(container!.textContent).not.toContain('(2)');
+  });
 });

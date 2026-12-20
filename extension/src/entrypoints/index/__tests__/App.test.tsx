@@ -252,4 +252,48 @@ describe("App overlay mode", () => {
       vi.useRealTimers();
     }
   });
+
+  it("shows What's New v2 modal once for returning users and marks it seen on close", async () => {
+    const setStorageSpy = vi.spyOn(storageUtils, "setStorageItem").mockResolvedValue(undefined);
+    vi.spyOn(storageUtils, "getStorageItem").mockImplementation(async (key, def) => {
+      if (key === storageUtils.STORAGE_KEYS.QUICK_START_SEEN) return true as any;
+      if (key === storageUtils.STORAGE_KEYS.WHATS_NEW_V2_SEEN) return false as any;
+      return def;
+    });
+
+    await act(async () => {
+      root!.render(<App />);
+    });
+
+    expect(container?.textContent).toContain("What's New in Matineer 2.0");
+
+    const gotItBtn = Array.from(container!.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Got it"
+    );
+    expect(gotItBtn).toBeDefined();
+
+    await act(async () => {
+      gotItBtn!.click();
+    });
+
+    expect(container?.textContent).not.toContain("What's New in Matineer 2.0");
+    expect(setStorageSpy).toHaveBeenCalledWith(storageUtils.STORAGE_KEYS.WHATS_NEW_V2_SEEN, true);
+  });
+
+  it("skips What's New v2 modal on fresh installs and silently marks it seen", async () => {
+    const setStorageSpy = vi.spyOn(storageUtils, "setStorageItem").mockResolvedValue(undefined);
+    vi.spyOn(storageUtils, "getStorageItem").mockImplementation(async (key, def) => {
+      if (key === storageUtils.STORAGE_KEYS.QUICK_START_SEEN) return false as any;
+      if (key === storageUtils.STORAGE_KEYS.THEATER_ID) return "" as any;
+      if (key === storageUtils.STORAGE_KEYS.WHATS_NEW_V2_SEEN) return false as any;
+      return def;
+    });
+
+    await act(async () => {
+      root!.render(<App />);
+    });
+
+    expect(container?.textContent).not.toContain("What's New in Matineer 2.0");
+    expect(setStorageSpy).toHaveBeenCalledWith(storageUtils.STORAGE_KEYS.WHATS_NEW_V2_SEEN, true);
+  });
 });

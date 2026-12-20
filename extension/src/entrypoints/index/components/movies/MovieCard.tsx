@@ -84,8 +84,14 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     return () => clearTimeout(unmountTimer);
   }, [isDetailHovered]);
 
-  const handleDetailMouseEnter = () => {
-    if (!hasRichDetails) return;
+  const updateDetailPlacement = () => {
+    if (!detailTriggerRef.current) return;
+    const rect = detailTriggerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    setDetailPlacement(spaceBelow < 280 && rect.top > 280 ? "top" : "bottom");
+  };
+
+  const clearDetailTimers = () => {
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
@@ -94,16 +100,13 @@ export const MovieCard: React.FC<MovieCardProps> = ({
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+  };
+
+  const handleDetailMouseEnter = () => {
+    if (!hasRichDetails) return;
+    clearDetailTimers();
     hoverTimerRef.current = setTimeout(() => {
-      if (detailTriggerRef.current) {
-        const rect = detailTriggerRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        if (spaceBelow < 280 && rect.top > 280) {
-          setDetailPlacement("top");
-        } else {
-          setDetailPlacement("bottom");
-        }
-      }
+      updateDetailPlacement();
       setIsDetailHovered(true);
     }, 200);
   };
@@ -116,6 +119,26 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     closeTimerRef.current = setTimeout(() => {
       setIsDetailHovered(false);
     }, 150);
+  };
+
+  const handleDetailFocus = () => {
+    if (!hasRichDetails) return;
+    clearDetailTimers();
+    updateDetailPlacement();
+    setIsDetailHovered(true);
+  };
+
+  const handleDetailBlur = () => {
+    clearDetailTimers();
+    setIsDetailHovered(false);
+  };
+
+  const handleDetailKeyDown = (e: React.KeyboardEvent<HTMLHeadingElement>) => {
+    if (e.key === "Escape" && isDetailHovered) {
+      e.stopPropagation();
+      clearDetailTimers();
+      setIsDetailHovered(false);
+    }
   };
 
   useEffect(() => {
@@ -192,13 +215,18 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             {/* Row 1: Title + Specs (Runtime, MPAA) + Ratings Capsule + Badges */}
             <div className="flex items-center flex-wrap gap-1.5">
               <h3
+                tabIndex={hasRichDetails ? 0 : undefined}
+                aria-expanded={hasRichDetails ? isDetailHovered : undefined}
                 className={`font-headline font-semibold text-ts-text text-[15px] leading-snug mr-1 break-words ${
                   hasRichDetails
-                    ? "cursor-help hover:text-ts-gold transition-colors"
+                    ? "cursor-help hover:text-ts-gold focus-visible:text-ts-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold rounded-sm transition-colors"
                     : ""
                 }`}
                 onMouseEnter={handleDetailMouseEnter}
                 onMouseLeave={handleDetailMouseLeave}
+                onFocus={handleDetailFocus}
+                onBlur={handleDetailBlur}
+                onKeyDown={handleDetailKeyDown}
               >
                 {movie.title}
               </h3>
@@ -239,13 +267,23 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               {/* Watched / Won't watch indicator */}
               {!hideStatusBadge && movie.user_status && movie.user_status !== UserMovieStatus.ACTIVE && (
                 <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border whitespace-nowrap flex-shrink-0 ${
+                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border whitespace-nowrap flex-shrink-0 ${
                     movie.user_status === UserMovieStatus.SEEN
                       ? "bg-ts-successContainer/80 border-ts-success/50 text-[#D7FBE9]"
                       : "bg-ts-errorContainer/70 border-ts-error/40 text-[#FFD0CA]"
                   }`}
                 >
-                  {movie.user_status === UserMovieStatus.SEEN ? "👁 Watched" : "🚫 Won't Watch"}
+                  {movie.user_status === UserMovieStatus.SEEN ? (
+                    <>
+                      <Eye className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
+                      <span>Watched</span>
+                    </>
+                  ) : (
+                    <>
+                      <Ban className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
+                      <span>Won&apos;t Watch</span>
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -259,7 +297,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-ts-low hover:bg-ts-high text-ts-muted hover:text-ts-text px-1.5 py-0.5 rounded-sm border border-ts-border flex items-center space-x-1 text-[11px] font-medium whitespace-nowrap flex-shrink-0 transition-colors"
+                className="bg-ts-low hover:bg-ts-high text-ts-muted hover:text-ts-text px-1.5 py-0.5 rounded-sm border border-ts-border flex items-center space-x-1 text-[11px] font-medium whitespace-nowrap flex-shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
               >
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-ts-error fill-current flex-shrink-0" aria-hidden="true">
                   <path d="M8 5v14l11-7z" />
@@ -272,8 +310,9 @@ export const MovieCard: React.FC<MovieCardProps> = ({
 
               {/* Showtimes accordion button */}
               <button
+                type="button"
                 onClick={() => setAccordionOpen(!accordionOpen)}
-                className="text-[11px] text-[#ADC6FF] hover:text-ts-text font-semibold flex items-center space-x-1 ml-1 whitespace-nowrap flex-shrink-0 transition-colors group"
+                className="text-[11px] text-[#ADC6FF] hover:text-ts-text font-semibold flex items-center space-x-1 ml-1 whitespace-nowrap flex-shrink-0 transition-colors group rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
                 aria-expanded={accordionOpen}
               >
                 <span>Showtimes ({totalShowtimes})</span>
@@ -301,7 +340,11 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         {/* Right: Preference segmented buttons + More menu TOGETHER, with tucked pinned badge underneath */}
         <div className="flex flex-col items-start gap-1 flex-shrink-0 self-start">
           <div className="flex items-center space-x-1.5">
-            <div className="relative inline-grid grid-cols-3 bg-ts-low p-0.5 rounded border border-ts-border flex-shrink-0">
+            <div
+              role="group"
+              aria-label={`Status for ${movie.title}`}
+              className="relative inline-grid grid-cols-3 bg-ts-low p-0.5 rounded border border-ts-border flex-shrink-0"
+            >
               <span
                 aria-hidden="true"
                 className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-sm pointer-events-none transition-[transform,background-color] duration-150 ease-out ${
@@ -317,8 +360,10 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 return (
                   <button
                     key={MOVIE_DAY_STATUS_LABELS[st]}
+                    type="button"
+                    aria-pressed={active}
                     onClick={() => onStatusChange(st)}
-                    className={`relative z-10 text-xs px-2 py-0.5 rounded-sm font-semibold transition-colors duration-150 ease-out whitespace-nowrap text-center ${
+                    className={`relative z-10 text-xs px-2 py-0.5 rounded-sm font-semibold transition-colors duration-150 ease-out whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold ${
                       active
                         ? st === MovieDayStatus.MUST_SEE
                           ? "text-ts-onGold"
@@ -342,19 +387,23 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                   e.stopPropagation();
                   toggleMenu();
                 }}
-                className={`p-1 rounded-sm transition-colors ${
+                className={`p-1 rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold ${
                   menuOpen
                     ? "text-ts-gold bg-ts-high"
                     : "text-ts-muted hover:text-ts-text hover:bg-ts-high"
                 }`}
                 title="More options"
-                aria-haspopup="true"
+                aria-label={`More options for ${movie.title}`}
+                aria-haspopup="menu"
                 aria-expanded={menuOpen}
               >
                 <MoreVertical className="w-4 h-4" />
               </button>
               {menuOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-ts-high border border-ts-border rounded-md shadow-2xl py-1 z-50 text-xs">
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1 w-48 bg-ts-high border border-ts-border rounded-md shadow-2xl py-1 z-50 text-xs"
+                >
                   {!movie.user_status || movie.user_status === UserMovieStatus.ACTIVE ? (
                     <>
                       <div className="px-3 pt-1 pb-1 mb-1 border-b border-ts-border text-[10px] font-semibold uppercase tracking-wider text-ts-muted">
@@ -362,6 +411,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                       </div>
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                           onUserStatusChange(UserMovieStatus.SEEN);
                           closeMenu();
@@ -373,6 +423,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                       </button>
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                           onUserStatusChange(UserMovieStatus.WONT_WATCH);
                           closeMenu();
@@ -389,6 +440,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                     <>
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                           onUserStatusChange(UserMovieStatus.ACTIVE);
                           closeMenu();
@@ -401,6 +453,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                       {movie.user_status === UserMovieStatus.SEEN ? (
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             onUserStatusChange(UserMovieStatus.WONT_WATCH);
                             closeMenu();
@@ -415,6 +468,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                       ) : (
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             onUserStatusChange(UserMovieStatus.SEEN);
                             closeMenu();

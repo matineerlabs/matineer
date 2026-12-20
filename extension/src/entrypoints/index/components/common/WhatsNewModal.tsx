@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { Sparkles, X } from "lucide-react";
 import { useClickOutside } from "../../hooks/useClickOutside";
 
@@ -9,7 +9,19 @@ interface WhatsNewModalProps {
 
 export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ isOpen, onClose }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   useClickOutside(modalRef, onClose, isOpen);
+
+  useEffect(() => {
+    if (!isOpen) {
+      previousFocusRef.current?.focus?.();
+      previousFocusRef.current = null;
+      return;
+    }
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    modalRef.current?.focus();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -17,10 +29,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ isOpen, onClose })
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div
         ref={modalRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="w-full max-w-md bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col"
+        className="w-full max-w-md bg-ts-low border border-ts-outline rounded-md shadow-2xl overflow-hidden text-ts-text flex flex-col focus:outline-none"
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 px-5 border-b border-ts-border bg-ts-card">

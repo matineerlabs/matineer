@@ -27,6 +27,8 @@ Because Matineer operates entirely client-side without a backend server, your br
    - **Purpose:** Fetches public movie ratings (Rotten Tomatoes, IMDb) and movie synopses if you configure an MDBList API key in Settings.
 3. **GitHub Raw Status Configuration (`https://raw.githubusercontent.com/matineerlabs/matineer/status/status.json`)**
    - **Purpose:** Periodically checks a static JSON file hosted on GitHub to verify whether your installed version of the Extension is compatible with AMC's latest website layout or if an extension update is required.
+4. **Movie Artwork CDNs (e.g., `image.tmdb.org`)** *(Optional)*
+   - **Purpose:** Loads poster and backdrop images directly in movie cards and detail popovers when ratings metadata is enabled.
 
 ---
 

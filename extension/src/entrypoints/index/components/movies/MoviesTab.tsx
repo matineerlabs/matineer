@@ -379,6 +379,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   const onRefreshShowtimesRef = useRef(onRefreshShowtimes);
   onRefreshShowtimesRef.current = onRefreshShowtimes;
   const isQueueError = isAmcQueueError(loadError);
+  const safeShowtimesUrl = useMemo(() => safeHttpUrl(showtimesUrl), [showtimesUrl]);
 
   useEffect(() => {
     setAwaitingQueueReturn(false);
@@ -446,6 +447,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
   // Swap-out / fade-in animation control matching SchedulesTab
   const contextKey = `${selectedTheaterId ?? ""}:${selectedDate ?? ""}`;
+
+  useEffect(() => {
+    setHeaderMenuOpen(false);
+  }, [contextKey, isLoading, loadError]);
   const moviesListRef = useRef<HTMLDivElement>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<Animation | null>(null);
@@ -812,9 +817,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {safeHttpUrl(showtimesUrl) && (
+              {safeShowtimesUrl && (
                 <a
-                  href={safeHttpUrl(showtimesUrl)!}
+                  href={safeShowtimesUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -885,9 +890,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 <span>Try Again</span>
               </button>
             )}
-            {safeHttpUrl(showtimesUrl) && (
+            {safeShowtimesUrl && (
               <a
-                href={safeHttpUrl(showtimesUrl)!}
+                href={safeShowtimesUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
@@ -1182,7 +1187,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             </div>
           )}
 
-          {(onRefreshShowtimes || safeHttpUrl(showtimesUrl)) && (
+          {(onRefreshShowtimes || safeShowtimesUrl) && (
             <div className="relative flex-shrink-0" data-movies-header-menu>
               <button
                 type="button"
@@ -1219,9 +1224,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                       <span>Refresh Showtimes</span>
                     </button>
                   )}
-                  {safeHttpUrl(showtimesUrl) && (
+                  {safeShowtimesUrl && (
                     <a
-                      href={safeHttpUrl(showtimesUrl)!}
+                      href={safeShowtimesUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
@@ -1273,9 +1278,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                     <span>Refresh Showtimes</span>
                   </button>
                 )}
-                {safeHttpUrl(showtimesUrl) && (
+                {safeShowtimesUrl && (
                   <a
-                    href={safeHttpUrl(showtimesUrl)!}
+                    href={safeShowtimesUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high hover:border-ts-outline text-[#ADC6FF] font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
