@@ -242,4 +242,155 @@ describe("useShowtimes", () => {
 
     expect(mockedSubscribeMetadata).not.toHaveBeenCalled();
   });
+
+  it("restarts metadata stream when mdblistApiKey finishes loading after showtimes arrive", () => {
+    const sync: ExternalShowtimesSync = {
+      enabled: true,
+      isLoading: false,
+      showtimes: {
+        theater_id: "amc-1",
+        theater_name: "AMC 1",
+        date: "2026-12-17",
+        total_showings: 1,
+        showtimes_url: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+        movies: [
+          {
+            title: "Dune",
+            runtime_min: 155,
+            runtime_str: "2h35m",
+            showings_by_format: { Digital: [{ time: "7:00pm" }] },
+          },
+        ],
+      },
+      error: null,
+    };
+
+    act(() => {
+      root.render(
+        <OverlayHarness
+          theaterId="amc-1"
+          selectedDate="2026-12-17"
+          mdblistApiKey=""
+          sync={sync}
+        />
+      );
+    });
+
+    expect(mockedSubscribeMetadata).toHaveBeenCalledTimes(1);
+    expect(mockedSubscribeMetadata).toHaveBeenLastCalledWith(
+      "amc-1",
+      "2026-12-17",
+      "",
+      expect.any(Function)
+    );
+
+    act(() => {
+      root.render(
+        <OverlayHarness
+          theaterId="amc-1"
+          selectedDate="2026-12-17"
+          mdblistApiKey="loaded-key"
+          sync={sync}
+        />
+      );
+    });
+
+    expect(mockedSubscribeMetadata).toHaveBeenCalledTimes(2);
+    expect(mockedSubscribeMetadata).toHaveBeenLastCalledWith(
+      "amc-1",
+      "2026-12-17",
+      "loaded-key",
+      expect.any(Function)
+    );
+  });
+
+  it("preserves live-streamed ratings when a subsequent overlay snapshot for the same day omits them", () => {
+    let streamCallback: ((evt: any) => void) | undefined;
+    mockedSubscribeMetadata.mockImplementation((_t, _d, _k, cb) => {
+      streamCallback = cb;
+      return () => {};
+    });
+
+    act(() => {
+      root.render(
+        <OverlayHarness
+          theaterId="amc-1"
+          selectedDate="2026-12-17"
+          sync={{
+            enabled: true,
+            isLoading: false,
+            showtimes: {
+              theater_id: "amc-1",
+              theater_name: "AMC 1",
+              date: "2026-12-17",
+              total_showings: 1,
+              showtimes_url: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+              movies: [
+                {
+                  title: "Dune",
+                  runtime_min: 155,
+                  runtime_str: "2h35m",
+                  showings_by_format: { Digital: [{ time: "7:00pm" }] },
+                },
+              ],
+            },
+            error: null,
+          }}
+        />
+      );
+    });
+
+    act(() => {
+      streamCallback?.({
+        type: "movie_updated",
+        title: "Dune",
+        current: 1,
+        total: 1,
+        rt_score: "92%",
+        audience_score: "95%",
+        imdb_rating: "8.5",
+        plot: "Paul Atreides unites with the Fremen.",
+      });
+    });
+
+    expect(hookResult!.movies[0]!.rt_score).toBe("92%");
+    expect(hookResult!.movies[0]!.imdb_rating).toBe("8.5");
+
+    // Push a new snapshot for the same theater/date with a changed showtime URL and no ratings
+    act(() => {
+      root.render(
+        <OverlayHarness
+          theaterId="amc-1"
+          selectedDate="2026-12-17"
+          sync={{
+            enabled: true,
+            isLoading: false,
+            showtimes: {
+              theater_id: "amc-1",
+              theater_name: "AMC 1",
+              date: "2026-12-17",
+              total_showings: 1,
+              showtimes_url: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+              movies: [
+                {
+                  title: "Dune",
+                  runtime_min: 155,
+                  runtime_str: "2h35m",
+                  showings_by_format: {
+                    Digital: [{ time: "7:00pm", url: "https://amc.example/show/1" }],
+                  },
+                },
+              ],
+            },
+            error: null,
+          }}
+        />
+      );
+    });
+
+    expect(hookResult!.movies[0]!.rt_score).toBe("92%");
+    expect(hookResult!.movies[0]!.audience_score).toBe("95%");
+    expect(hookResult!.movies[0]!.imdb_rating).toBe("8.5");
+    expect(hookResult!.movies[0]!.plot).toBe("Paul Atreides unites with the Fremen.");
+  });
 });
