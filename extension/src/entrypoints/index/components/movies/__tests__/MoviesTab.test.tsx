@@ -332,4 +332,58 @@ describe("MoviesTab MDBList prompt banner", () => {
 
     expect(container?.textContent).toContain("AMC page filters active");
   });
+
+  it("renders summary header overflow menu with Refresh Showtimes and Open on AMC link plus Include/Exclude actions", async () => {
+    const onRefreshShowtimes = vi.fn();
+    const onIncludeAll = vi.fn();
+    const onExcludeAll = vi.fn();
+    const amcUrl = "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes?date=2026-12-17";
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            showtimesUrl={amcUrl}
+            onRefreshShowtimes={onRefreshShowtimes}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={onIncludeAll}
+            onExcludeAll={onExcludeAll}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    const moreBtn = container?.querySelector('button[aria-label="More actions"]') as HTMLButtonElement;
+    expect(moreBtn).toBeTruthy();
+
+    act(() => {
+      moreBtn.click();
+    });
+
+    const amcLink = container?.querySelector('a[role="menuitem"]') as HTMLAnchorElement;
+    expect(amcLink).toBeTruthy();
+    expect(amcLink.href).toBe(amcUrl);
+    expect(amcLink.textContent).toContain("Open on AMCTheatres.com");
+
+    const refreshBtn = container?.querySelector('button[role="menuitem"]') as HTMLButtonElement;
+    expect(refreshBtn?.textContent).toContain("Refresh Showtimes");
+
+    const includeBtn = container?.querySelector('button[aria-label="Include all active movies"]') as HTMLButtonElement;
+    const excludeBtn = container?.querySelector('button[aria-label="Exclude all active movies"]') as HTMLButtonElement;
+
+    act(() => {
+      refreshBtn.click();
+      includeBtn.click();
+      excludeBtn.click();
+    });
+
+    expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
+    expect(onIncludeAll).toHaveBeenCalledTimes(1);
+    expect(onExcludeAll).toHaveBeenCalledTimes(1);
+  });
 });

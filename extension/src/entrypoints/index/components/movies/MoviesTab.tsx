@@ -369,6 +369,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   };
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [activeMenuTitle, setActiveMenuTitle] = useState<string | null>(null);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [activeScreeningDropdown, setActiveScreeningDropdown] = useState<{
     title: string;
     key: string;
@@ -415,6 +416,13 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       window.removeEventListener("focus", handleFocus);
     };
   }, [isQueueError, awaitingQueueReturn]);
+
+  // Close header overflow menu on outside click or Escape
+  useClickOutside({
+    onClose: () => setHeaderMenuOpen(false),
+    enabled: headerMenuOpen,
+    ignoreSelector: "[data-movies-header-menu]",
+  });
 
   // Close context menu on outside click or Escape
   useClickOutside({
@@ -1151,36 +1159,82 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             </div>
           )}
 
-          {onRefreshShowtimes && (
-            <button
-              onClick={onRefreshShowtimes}
-              className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
-              title="Force reload showtimes from AMC"
-            >
-              <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF]" />
-              <span>Refresh Showtimes</span>
-            </button>
+          {activeMovies.length > 0 && (
+            <div className="inline-flex items-center rounded border border-ts-border bg-ts-card overflow-hidden flex-shrink-0">
+              <button
+                onClick={onIncludeAll}
+                className="hover:bg-ts-high text-ts-text text-xs font-semibold px-2.5 py-1.5 flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ts-gold"
+                title="Include all active movies for this date"
+                aria-label="Include all active movies"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#ADC6FF]" />
+                <span>Include All</span>
+              </button>
+              <button
+                onClick={onExcludeAll}
+                className="border-l border-ts-border hover:bg-ts-high text-ts-text text-xs font-semibold px-2.5 py-1.5 flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ts-gold"
+                title="Exclude all active movies for this date"
+                aria-label="Exclude all active movies"
+              >
+                <Ban className="w-3.5 h-3.5 text-ts-error" />
+                <span>Exclude All</span>
+              </button>
+            </div>
           )}
 
-          {activeMovies.length > 0 && (
-              <>
-                <button
-                    onClick={onIncludeAll}
-                    className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
-                    title="Include all active movies for this date"
+          {(onRefreshShowtimes || safeHttpUrl(showtimesUrl)) && (
+            <div className="relative flex-shrink-0" data-movies-header-menu>
+              <button
+                type="button"
+                onClick={() => setHeaderMenuOpen((open) => !open)}
+                className="bg-ts-card hover:bg-ts-high border border-ts-border text-ts-text text-xs font-semibold px-2.5 py-1.5 rounded flex items-center space-x-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                title="More actions"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={headerMenuOpen}
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-ts-muted transition-transform ${
+                    headerMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {headerMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 w-52 bg-ts-high border border-ts-border rounded-md shadow-xl z-50 py-1"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#ADC6FF]"/>
-                  <span>Include All</span>
-                </button>
-                <button
-                    onClick={onExcludeAll}
-                    className="bg-ts-card hover:bg-ts-high border border-ts-border hover:border-ts-error/60 text-ts-muted hover:text-ts-text text-xs font-semibold px-3 py-1.5 rounded flex items-center space-x-1.5 transition-colors flex-shrink-0"
-                    title="Exclude all active movies for this date"
-                >
-                  <Ban className="w-3.5 h-3.5 text-ts-error"/>
-                  <span>Exclude All</span>
-                </button>
-              </>
+                  {onRefreshShowtimes && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        onRefreshShowtimes();
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-center space-x-2.5 transition-colors"
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
+                      <span>Refresh Showtimes</span>
+                    </button>
+                  )}
+                  {safeHttpUrl(showtimesUrl) && (
+                    <a
+                      href={safeHttpUrl(showtimesUrl)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setHeaderMenuOpen(false)}
+                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-center space-x-2.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
+                      <span>Open on AMCTheatres.com</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
