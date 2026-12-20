@@ -60,6 +60,7 @@ export function useShowtimes(
   const abortControllerRef = useRef<AbortController | null>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevShowRatingsRef = useRef<boolean>(showRatings);
+  const prevMdblistApiKeyRef = useRef<string>(mdblistApiKey);
   const mdblistApiKeyRef = useRef<string>(mdblistApiKey);
   mdblistApiKeyRef.current = mdblistApiKey;
   const showRatingsRef = useRef<boolean>(showRatings);
@@ -251,6 +252,32 @@ export function useShowtimes(
     }
   }, [showRatings, theaterId, selectedDate, movies.length, mdblistApiKey, startMetadataStream]);
 
+  // If mdblistApiKey finishes loading asynchronously after movies arrived, start the stream
+  useEffect(() => {
+    const prevTrimmed = prevMdblistApiKeyRef.current.trim();
+    const nextTrimmed = mdblistApiKey.trim();
+    prevMdblistApiKeyRef.current = mdblistApiKey;
+    if (
+      !prevTrimmed &&
+      nextTrimmed &&
+      showRatings &&
+      theaterId &&
+      selectedDate &&
+      movies.length > 0 &&
+      !mdblistKeyInvalid
+    ) {
+      startMetadataStream(nextTrimmed);
+    }
+  }, [
+    mdblistApiKey,
+    showRatings,
+    theaterId,
+    selectedDate,
+    movies.length,
+    mdblistKeyInvalid,
+    startMetadataStream,
+  ]);
+
   // Auto-fetch showtimes on theater or date change (standalone mode only)
   useEffect(() => {
     if (externalEnabled) return;
@@ -263,6 +290,7 @@ export function useShowtimes(
   }, [externalEnabled, theaterId, selectedDate, loadShowtimes, handleCancelShowtimesLoading]);
 
   const lastAppliedOverlaySigRef = useRef<string>("");
+  const lastAppliedOverlayKeyRef = useRef<string>("");
 
   // Sync externally pushed showtimes (overlay mode)
   useEffect(() => {
@@ -270,6 +298,7 @@ export function useShowtimes(
 
     if (externalSync.isLoading) {
       lastAppliedOverlaySigRef.current = "";
+      lastAppliedOverlayKeyRef.current = "";
       stopMetadataStream();
       setMovies([]);
       setIsScraping(true);
@@ -280,6 +309,7 @@ export function useShowtimes(
 
     if (externalSync.error) {
       lastAppliedOverlaySigRef.current = "";
+      lastAppliedOverlayKeyRef.current = "";
       stopMetadataStream();
       setMovies([]);
       setLoadError(externalSync.error);
@@ -295,6 +325,7 @@ export function useShowtimes(
         (theaterId && externalSync.showtimes.theater_id && String(externalSync.showtimes.theater_id) !== String(theaterId))
       ) {
         lastAppliedOverlaySigRef.current = "";
+        lastAppliedOverlayKeyRef.current = "";
         stopMetadataStream();
         setMovies([]);
         setShowtimesUrl("");
@@ -324,7 +355,31 @@ export function useShowtimes(
       lastAppliedOverlaySigRef.current = overlaySig;
 
       const sanitizedMovies = sanitizeMovies(rawMovies);
-      setMovies(sanitizedMovies);
+      const isSameKey = lastAppliedOverlayKeyRef.current === currentKey;
+      lastAppliedOverlayKeyRef.current = currentKey;
+
+      setMovies((prevMovies) => {
+        if (!isSameKey || prevMovies.length === 0) return sanitizedMovies;
+        const prevByTitle = new Map(prevMovies.map((m) => [m.title, m]));
+        return sanitizedMovies.map((m) => {
+          const prev = prevByTitle.get(m.title);
+          if (!prev) return m;
+          return {
+            ...m,
+            rt_score: m.rt_score ?? prev.rt_score,
+            audience_score: m.audience_score ?? prev.audience_score,
+            imdb_rating: m.imdb_rating ?? prev.imdb_rating,
+            imdb_id: m.imdb_id ?? prev.imdb_id,
+            rated: m.rated ?? prev.rated,
+            genre: m.genre ?? prev.genre,
+            year: m.year ?? prev.year,
+            released: m.released ?? prev.released,
+            backdrop_url: m.backdrop_url ?? prev.backdrop_url,
+            plot: m.plot ?? prev.plot,
+            live_ratings_populated: m.live_ratings_populated ?? prev.live_ratings_populated,
+          };
+        });
+      });
       setShowtimesUrl(externalSync.showtimes.showtimes_url || "");
       setLoadError(null);
       setScrapeStatus("");
@@ -338,6 +393,7 @@ export function useShowtimes(
     }
 
     lastAppliedOverlaySigRef.current = "";
+    lastAppliedOverlayKeyRef.current = "";
     setIsScraping(false);
   }, [
     externalEnabled,
