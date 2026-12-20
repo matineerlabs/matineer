@@ -30,6 +30,7 @@ export type DebugSchedulesState =
 export interface DebugStatesConfig {
   banner: DebugBannerState;
   settingsKeyInvalidBadge: boolean;
+  showWhatsNewModal: boolean;
   movies: DebugMoviesState;
   amcFiltersActive: boolean;
   metadataError: DebugMetadataErrorState;
@@ -40,6 +41,7 @@ export interface DebugStatesConfig {
 export const DEFAULT_DEBUG_STATES: DebugStatesConfig = {
   banner: "none",
   settingsKeyInvalidBadge: false,
+  showWhatsNewModal: false,
   movies: "normal",
   amcFiltersActive: false,
   metadataError: "none",
@@ -51,6 +53,7 @@ export function hasActiveDebugOverride(cfg: DebugStatesConfig): boolean {
   return (
     cfg.banner !== "none" ||
     cfg.settingsKeyInvalidBadge ||
+    cfg.showWhatsNewModal ||
     cfg.movies !== "normal" ||
     cfg.amcFiltersActive ||
     cfg.metadataError !== "none" ||
@@ -188,6 +191,14 @@ export const DebugStatesPane: React.FC<DebugStatesPaneProps> = ({
               }
             >
               Settings Key Dot
+            </OptionButton>
+            <OptionButton
+              active={value.showWhatsNewModal}
+              onClick={() =>
+                set("showWhatsNewModal", !value.showWhatsNewModal)
+              }
+            >
+              What&apos;s New v2 Modal
             </OptionButton>
           </div>
         </section>

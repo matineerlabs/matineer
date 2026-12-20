@@ -14,7 +14,7 @@ export default defineConfig({
     web_accessible_resources: [
       {
         resources: ['index.html', 'chunks/*', 'assets/*', 'icon/*'],
-        matches: ['https://www.amctheatres.com/movie-theatres/*/*/showtimes*']
+        matches: ['https://www.amctheatres.com/*']
       },
       {
         resources: ['icon/32.png'],

@@ -8,6 +8,7 @@ import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsModal, SettingsTab } from "./components/common/SettingsModal";
 import { AboutModal } from "./components/common/AboutModal";
 import { QuickStartModal } from "./components/common/QuickStartGuide";
+import { WhatsNewModal } from "./components/common/WhatsNewModal";
 import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
 import {
   DebugStatesPane,
@@ -191,6 +192,7 @@ const AppContent: React.FC = () => {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isQuickStartModalOpen, setIsQuickStartModalOpen] = useState<boolean>(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
+  const [isWhatsNewModalOpen, setIsWhatsNewModalOpen] = useState<boolean>(false);
   const [showQuickStart, setShowQuickStart] = useState<boolean>(false);
   const [debugStates, setDebugStates] = useState<DebugStatesConfig | null>(() =>
     ENABLE_DEBUG_PANE ? DEFAULT_DEBUG_STATES : null
@@ -416,14 +418,25 @@ const AppContent: React.FC = () => {
       getStorageItem<string>(STORAGE_KEYS.THEATER_ID, ""),
       getStorageItem<string[]>(STORAGE_KEYS.FAVORITE_THEATERS, []),
       getStorageItem<boolean>(STORAGE_KEYS.QUICK_START_SEEN, false),
+      getStorageItem<boolean>(STORAGE_KEYS.WHATS_NEW_V2_SEEN, false),
       fetchTheaters(),
-    ]).then(([savedTheaterId, savedFavorites, quickStartSeen, th]) => {
+    ]).then(([savedTheaterId, savedFavorites, quickStartSeen, whatsNewV2Seen, th]) => {
       const catalogIds = new Set(th.map((t) => t.id));
       const candidateTheaterId = resolveTheaterId(savedTheaterId);
       const effectiveTheaterId =
         candidateTheaterId && catalogIds.has(candidateTheaterId)
           ? candidateTheaterId
           : savedTheaterId;
+
+      if (!whatsNewV2Seen) {
+        const isReturningUser =
+          quickStartSeen || Boolean(effectiveTheaterId && catalogIds.has(effectiveTheaterId));
+        if (isReturningUser) {
+          setIsWhatsNewModalOpen(true);
+        } else {
+          setStorageItem(STORAGE_KEYS.WHATS_NEW_V2_SEEN, true).catch(() => {});
+        }
+      }
 
       if (effectiveTheaterId && effectiveTheaterId !== savedTheaterId) {
         setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveTheaterId).catch(() => {});
@@ -1323,6 +1336,23 @@ const AppContent: React.FC = () => {
           <QuickStartModal
             isOpen={isQuickStartModalOpen}
             onClose={() => setIsQuickStartModalOpen(false)}
+          />
+          <WhatsNewModal
+            isOpen={
+              isWhatsNewModalOpen ||
+              Boolean(ENABLE_DEBUG_PANE && debugStates?.showWhatsNewModal)
+            }
+            onClose={() => {
+              if (ENABLE_DEBUG_PANE && debugStates?.showWhatsNewModal) {
+                setDebugStates((prev) =>
+                  prev ? { ...prev, showWhatsNewModal: false } : prev
+                );
+              }
+              if (isWhatsNewModalOpen) {
+                setIsWhatsNewModalOpen(false);
+                setStorageItem(STORAGE_KEYS.WHATS_NEW_V2_SEEN, true).catch(() => {});
+              }
+            }}
           />
           <SavedSchedulesModal
             isOpen={isSavedModalOpen}
