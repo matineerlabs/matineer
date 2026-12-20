@@ -66,6 +66,18 @@ export default defineBackground(() => {
       }
     });
   }
+  // Clear cached showtimes and metadata once when upgrading from 1.x to 2.x
+  // so fresh AMC scrapes and MDBList fields (released, backdrop_url) populate cleanly.
+  if (typeof chrome !== 'undefined' && chrome.runtime?.onInstalled) {
+    chrome.runtime.onInstalled.addListener((details) => {
+      if (details.reason === 'update' && details.previousVersion) {
+        const major = parseInt(details.previousVersion.split('.')[0] || '', 10);
+        if (Number.isFinite(major) && major < 2) {
+          cacheRepo.clearCache('all').catch(() => {});
+        }
+      }
+    });
+  }
   if (typeof chrome !== 'undefined' && chrome.tabs?.onRemoved) {
     chrome.tabs.onRemoved.addListener((tabId) => {
       removeTabOverlayState(tabId).catch(() => {});
