@@ -372,7 +372,7 @@ export class ScheduleOptimizer {
     const latestBound =
       this.latest_end_min !== null
         ? relaxed
-          ? Math.min(1560, this.latest_end_min + RELAX_LATEST_END_DELTA_MIN)
+          ? Math.min(1770, this.latest_end_min + RELAX_LATEST_END_DELTA_MIN)
           : this.latest_end_min
         : null;
 
@@ -805,30 +805,37 @@ export class ScheduleOptimizer {
     return segments.join(" → ");
   }
 
-  findSchedules(topN: number = 20): Schedule[] {
-    const candidates = this._filter_candidate_showings(false);
-    const bestBySignature = new Map<string, Schedule>();
-
+  _prepare_search(relaxed: boolean): { candidates: MovieShowing[]; normalized_required: Set<string> } | null {
+    const candidates = this._filter_candidate_showings(relaxed);
     if (this.pinned_showing && !candidates.some(s => this._is_same_showing(s, this.pinned_showing!))) {
-      return [];
+      return null;
     }
 
     const candidate_keys = new Set(candidates.map(s => s.movie_key));
-    if (candidate_keys.size < this.num_movies) return [];
+    if (candidate_keys.size < this.num_movies) return null;
 
     const normalized_required = new Set(Array.from(this.required_titles).map(normalizeMovieKey));
-    if (normalized_required.size > this.num_movies) return [];
+    if (normalized_required.size > this.num_movies) return null;
 
     for (const req of normalized_required) {
-      if (!candidate_keys.has(req)) return [];
+      if (!candidate_keys.has(req)) return null;
     }
 
     if (this.pinned_showing) {
       const pinned_key = this.pinned_showing.movie_key;
       if (!normalized_required.has(pinned_key) && normalized_required.size >= this.num_movies) {
-        return [];
+        return null;
       }
     }
+
+    return { candidates, normalized_required };
+  }
+
+  findSchedules(topN: number = 20): Schedule[] {
+    const prepared = this._prepare_search(false);
+    if (!prepared) return [];
+    const { candidates, normalized_required } = prepared;
+    const bestBySignature = new Map<string, Schedule>();
 
     const MAX_BACKTRACK_STEPS = 50000;
     let steps = 0;
@@ -976,27 +983,9 @@ export class ScheduleOptimizer {
   findRelaxedSchedules(topN: number = 20, excludeSignatures: Set<string> = new Set()): Schedule[] {
     if (topN <= 0) return [];
 
-    const candidates = this._filter_candidate_showings(true);
-    if (this.pinned_showing && !candidates.some(s => this._is_same_showing(s, this.pinned_showing!))) {
-      return [];
-    }
-
-    const candidate_keys = new Set(candidates.map(s => s.movie_key));
-    if (candidate_keys.size < this.num_movies) return [];
-
-    const normalized_required = new Set(Array.from(this.required_titles).map(normalizeMovieKey));
-    if (normalized_required.size > this.num_movies) return [];
-
-    for (const req of normalized_required) {
-      if (!candidate_keys.has(req)) return [];
-    }
-
-    if (this.pinned_showing) {
-      const pinned_key = this.pinned_showing.movie_key;
-      if (!normalized_required.has(pinned_key) && normalized_required.size >= this.num_movies) {
-        return [];
-      }
-    }
+    const prepared = this._prepare_search(true);
+    if (!prepared) return [];
+    const { candidates, normalized_required } = prepared;
 
     const bestBySignature = new Map<string, Schedule>();
     const maxAutoBreaks = Math.max(1, this.num_movies - 2);

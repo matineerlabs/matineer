@@ -38,7 +38,6 @@ const BACKGROUND_ACTIONS = new Set<string>([
   'UPDATE_MOVIE_STATUS',
   'UPDATE_DAY_SELECTION',
   'BATCH_UPDATE_DAY_SELECTION',
-  'GET_USER_PREFERENCES',
   'RESET_MOVIE_STATUSES',
   'CLEAR_CACHE',
   'GET_REMOTE_STATUS',
@@ -52,6 +51,9 @@ const BACKGROUND_ACTIONS = new Set<string>([
 ]);
 
 export default defineBackground(() => {
+  // Prune expired showtime and metadata cache rows on worker startup
+  cacheRepo.pruneExpired().catch(() => {});
+
   // Automatically apply pending CWS updates when downloaded ONLY if the user's
   // currently running version is outdated (< min_version).
   if (typeof chrome !== 'undefined' && chrome.runtime?.onUpdateAvailable) {
@@ -180,12 +182,6 @@ export default defineBackground(() => {
             );
             sendResponse({ success: true });
             break;
-
-          case 'GET_USER_PREFERENCES': {
-            const prefs = await preferencesRepo.getAllMovieStatuses();
-            sendResponse(prefs);
-            break;
-          }
 
           case 'RESET_MOVIE_STATUSES': {
             const count = await preferencesRepo.resetMovieStatuses(message.payload.status);

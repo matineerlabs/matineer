@@ -180,29 +180,6 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
     expect(actions).toContainEqual({ type: 'complete', total: 1 });
   });
 
-  it('supports legacy omdb_api_key parameter as fallback for mdblist_api_key', async () => {
-    (cacheRepo.getShowtimes as any).mockResolvedValue({
-      movies: [
-        { title: 'Gladiator II', runtime_min: 148 },
-      ],
-    });
-    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
-
-    await streamMetadataService({
-      theater_id: 'amc-1',
-      date_str: '2026-10-15',
-      omdb_api_key: 'fallback_key',
-    });
-
-    expect(fetchMetadataSingle).toHaveBeenCalledWith(
-      'Gladiator II',
-      148,
-      2026,
-      'fallback_key',
-      null
-    );
-  });
-
   it('deduplicates fetch requests across multiple showtime cards sharing the same normalized movie key', async () => {
     (cacheRepo.getShowtimes as any).mockResolvedValue({
       movies: [

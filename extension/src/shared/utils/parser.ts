@@ -337,6 +337,9 @@ export class AmcHtmlParser {
                 existing.booking_urls = currentUrls;
                 existing.url = currentUrls[0];
               }
+              if (existing.is_sold_out) {
+                existing.is_sold_out = false;
+              }
             }
           }
         }
@@ -492,7 +495,9 @@ export class AmcHtmlParser {
                     if (!byT[t].program_label && s.program_label) {
                       byT[t].program_label = s.program_label;
                     }
-                    if (s.is_sold_out) {
+                    if (byT[t].booking_urls && byT[t].booking_urls!.length > 0) {
+                      byT[t].is_sold_out = false;
+                    } else if (s.is_sold_out) {
                       byT[t].is_sold_out = true;
                     }
                   } else {

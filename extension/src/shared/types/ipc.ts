@@ -98,14 +98,6 @@ export type BatchUpdateDaySelectionMessage = {
 };
 export type BatchUpdateDaySelectionResponse = { success: boolean };
 
-export type GetUserPreferencesMessage = {
-  action: 'GET_USER_PREFERENCES';
-};
-export type GetUserPreferencesResponse = {
-  seen_movies: string[];
-  wont_watch_movies: string[];
-};
-
 // 4. Solver
 export type SolveSchedulesMessage = {
   action: 'SOLVE_SCHEDULES';
@@ -179,7 +171,6 @@ export type IpcMessage =
   | ResetMovieStatusesMessage
   | UpdateDaySelectionMessage
   | BatchUpdateDaySelectionMessage
-  | GetUserPreferencesMessage
   | SolveSchedulesMessage
   | ClearCacheMessage
   | GetRemoteStatusMessage
@@ -202,7 +193,6 @@ export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'RESET_MOVIE_STATUSES' ? ResetMovieStatusesResponse :
   T extends 'UPDATE_DAY_SELECTION' ? UpdateDaySelectionResponse :
   T extends 'BATCH_UPDATE_DAY_SELECTION' ? BatchUpdateDaySelectionResponse :
-  T extends 'GET_USER_PREFERENCES' ? GetUserPreferencesResponse :
   T extends 'SOLVE_SCHEDULES' ? SolveSchedulesResponse :
   T extends 'CLEAR_CACHE' ? ClearCacheResponsePayload :
   T extends 'GET_REMOTE_STATUS' ? GetRemoteStatusResponse :

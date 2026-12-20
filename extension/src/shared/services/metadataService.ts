@@ -13,7 +13,6 @@ export interface MetadataStreamParams {
   theater_id: string;
   date_str: string;
   mdblist_api_key?: string;
-  omdb_api_key?: string;
 }
 
 let activeSessionId = 0;
@@ -40,7 +39,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
   const theater_id = resolveTheaterId(params.theater_id);
   const { date_str } = params;
   const providerId = 'amc';
-  const apiKey = (params.mdblist_api_key ?? params.omdb_api_key ?? '').trim();
+  const apiKey = (params.mdblist_api_key ?? '').trim();
   const hasApiKey = Boolean(apiKey);
   const showingYear = parseInt(date_str?.slice(0, 4) || '', 10) || new Date().getFullYear();
 

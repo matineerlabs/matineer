@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { AlertTriangle, Bookmark, Download, Film, HelpCircle, ListOrdered, Loader2, Settings, Info, X } from "lucide-react";
-import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate, setTabOverlayState, fetchCachedShowtimes } from "./api/client";
-import type { RemoteStatusResponse, ShowtimesResponse } from "../../shared/types/schemas";
-import type { MatineerHostToIframeMessage, MatineerIframeToHostMessage } from "../../shared/types/overlay";
+import { fetchTheaters, fetchRemoteStatus, triggerExtensionUpdate } from "./api/client";
+import type { RemoteStatusResponse } from "../../shared/types/schemas";
 import { HeaderBanner } from "./components/layout/HeaderBanner";
 import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsModal, SettingsTab } from "./components/common/SettingsModal";
@@ -10,16 +9,13 @@ import { AboutModal } from "./components/common/AboutModal";
 import { QuickStartModal } from "./components/common/QuickStartGuide";
 import { WhatsNewModal } from "./components/common/WhatsNewModal";
 import { SavedSchedulesModal } from "./components/common/SavedSchedulesModal";
-import {
-  DebugStatesPane,
-  DebugStatesConfig,
-  DEFAULT_DEBUG_STATES,
-} from "./components/common/DebugStatesPane";
-import { AMC_QUEUE_ERROR_MESSAGE } from "../../shared/utils/amcQueue";
+import { DebugStatesPane } from "./components/common/DebugStatesPane";
 import { MoviesTab } from "./components/movies/MoviesTab";
 import { SchedulesTab } from "./components/schedules/SchedulesTab";
 import { Schedule, Theater } from "./types/api";
 import { useShowtimes, useMoviePreferences, useScheduleSolver, useCurrentDate, useSavedSchedules } from "./hooks";
+import { ENABLE_DEBUG_PANE, useDebugOverrides } from "./hooks/useDebugOverrides";
+import { useOverlayBridge } from "./hooks/useOverlayBridge";
 import { MarathonConfigProvider } from "./context/MarathonConfigContext";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { UserMovieStatus, MovieDayStatus } from "../../shared/types/movie";
@@ -29,10 +25,6 @@ import {
   STORAGE_KEYS,
 } from "../../shared/utils/storage";
 import { resolveTheaterId } from "../../shared/utils/theaterAliases";
-
-const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
-const ENABLE_DEBUG_PANE =
-  import.meta.env.DEV || import.meta.env.VITE_DEBUG_STATES === "true";
 
 interface ScheduleCountPillProps {
   count: number;
@@ -194,37 +186,6 @@ const AppContent: React.FC = () => {
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
   const [isWhatsNewModalOpen, setIsWhatsNewModalOpen] = useState<boolean>(false);
   const [showQuickStart, setShowQuickStart] = useState<boolean>(false);
-  const [debugStates, setDebugStates] = useState<DebugStatesConfig | null>(() =>
-    ENABLE_DEBUG_PANE ? DEFAULT_DEBUG_STATES : null
-  );
-  const [isDebugPaneVisible, setIsDebugPaneVisible] = useState<boolean>(() => {
-    if (!ENABLE_DEBUG_PANE) return false;
-    try {
-      return window.localStorage.getItem("matineer:debug-pane-visible") !== "false";
-    } catch {
-      return true;
-    }
-  });
-
-  useEffect(() => {
-    if (!ENABLE_DEBUG_PANE) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {
-        e.preventDefault();
-        setIsDebugPaneVisible((prev) => {
-          const next = !prev;
-          try {
-            window.localStorage.setItem("matineer:debug-pane-visible", String(next));
-          } catch {
-            // ignore storage errors
-          }
-          return next;
-        });
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   // Saved Schedules
   const {
@@ -240,70 +201,31 @@ const AppContent: React.FC = () => {
   const [isUpdatingExtension, setIsUpdatingExtension] = useState<boolean>(false);
   const [updateFeedback, setUpdateFeedback] = useState<string>("");
 
-  // Overlay / launcher cache-first sync state
-  const [overlayState, setOverlayState] = useState<{
-    isLoading: boolean;
-    showtimes: ShowtimesResponse | null;
-    error: string | null;
-    amcFiltersActive: boolean;
-    theaterName: string;
-  }>({
-    isLoading: isOverlayMode,
-    showtimes: null,
-    error: null,
-    amcFiltersActive: false,
-    theaterName: "",
-  });
-
-  const hostPageContextRef = useRef<{ theaterId: string; dateStr: string }>({
-    theaterId: "",
-    dateStr: "",
-  });
-  const cachedViewTargetRef = useRef<{ theaterId: string; dateStr: string } | null>(null);
-  const cacheLookupSeqRef = useRef<number>(0);
-
-  const postToHost = (msg: MatineerIframeToHostMessage) => {
-    if (!isOverlayMode || window.parent === window) return;
-    window.parent.postMessage(msg, AMC_HOST_ORIGIN);
-  };
-
   const currentTheater = useMemo(() => {
     return theaters.find((t) => t.id === theaterId);
   }, [theaters, theaterId]);
 
-  const buildAmcShowtimesUrl = (targetTheaterId: string, targetDateStr?: string): string => {
-    const resolvedId = resolveTheaterId(targetTheaterId);
-    const targetTheater = theaters.find((t) => t.id === resolvedId);
-    let baseUrl =
-      targetTheater?.showtimes_url ||
-      (targetTheater?.city_slug
-        ? `${AMC_HOST_ORIGIN}/movie-theatres/${targetTheater.city_slug}/${targetTheater.id}/showtimes`
-        : "");
-    if (
-      !baseUrl &&
-      resolvedId &&
-      resolvedId === resolveTheaterId(theaterId) &&
-      overlayState.showtimes?.theater_id &&
-      resolveTheaterId(overlayState.showtimes.theater_id) === resolvedId
-    ) {
-      baseUrl = overlayState.showtimes.showtimes_url || "";
-    }
-    if (!baseUrl) return "";
-    const cleanBase = baseUrl.split("?")[0] ?? baseUrl;
-    return targetDateStr ? `${cleanBase}?date=${targetDateStr}` : cleanBase;
-  };
+  const unpinRef = useRef<() => void>(() => {});
+  const onUnpinForBridge = useCallback(() => unpinRef.current(), []);
 
-  const launcherTargetUrl = useMemo(() => {
-    if (isOverlayMode || !theaterId || !selectedDate) return "";
-    return buildAmcShowtimesUrl(theaterId, selectedDate);
-  }, [
+  const {
+    overlayState,
+    setOverlayState,
+    postToHost,
+    buildAmcShowtimesUrl,
+    navigateOrLoadCachedOverlay,
+    invalidateCacheLookup,
+    externalSync,
+  } = useOverlayBridge({
     isOverlayMode,
+    theaters,
     theaterId,
     selectedDate,
-    theaters,
-    overlayState.showtimes?.showtimes_url,
-    overlayState.showtimes?.theater_id,
-  ]);
+    currentTheater,
+    setTheaterId,
+    setSelectedDate,
+    onUnpinShowing: onUnpinForBridge,
+  });
 
   // 1. Hook: Showtime fetching, caching, and RT/IMDb live streaming
   const {
@@ -332,50 +254,7 @@ const AppContent: React.FC = () => {
         setKeyInvalidState(true);
       }
     },
-    isOverlayMode
-      ? {
-          enabled: true,
-          isLoading: overlayState.isLoading,
-          showtimes: overlayState.showtimes,
-          error: overlayState.error,
-          onRequestResync: () => {
-            cacheLookupSeqRef.current += 1;
-            if (!theaterId || !selectedDate) {
-              postToHost({ type: "MATINEER_REQUEST_RESYNC" });
-              return;
-            }
-            cachedViewTargetRef.current = null;
-            const host = hostPageContextRef.current;
-            if (host.theaterId === theaterId && host.dateStr === selectedDate) {
-              setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
-              postToHost({ type: "MATINEER_RELOAD_AMC" });
-              return;
-            }
-            const url = buildAmcShowtimesUrl(theaterId, selectedDate);
-            if (url) {
-              setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
-              postToHost({
-                type: "MATINEER_NAVIGATE_AMC",
-                payload: { theaterId, dateStr: selectedDate, url },
-              });
-            }
-          },
-        }
-      : launcherTargetUrl
-      ? {
-          enabled: true,
-          isLoading: overlayState.isLoading,
-          showtimes: overlayState.showtimes,
-          error: overlayState.error,
-          onRequestResync: () => {
-            void (async () => {
-              await setStorageItem(STORAGE_KEYS.THEATER_ID, theaterId).catch(() => {});
-              await setTabOverlayState(true).catch(() => {});
-              window.location.href = launcherTargetUrl;
-            })();
-          },
-        }
-      : undefined
+    externalSync
   );
 
   // 2. Hook: Movie preferences, format toggling, seen / won't watch, optimistic sync & pinning
@@ -391,6 +270,7 @@ const AppContent: React.FC = () => {
     handleExcludeAll,
     handleIncludeAll,
   } = useMoviePreferences(selectedDate, movies, setMovies);
+  unpinRef.current = handleUnpinShowing;
 
   // 3. Hook: Schedule solver parameters, breaks, and solver execution
   const {
@@ -484,157 +364,7 @@ const AppContent: React.FC = () => {
     });
   }, [isOverlayMode]);
 
-  const prevOverlayTheaterIdRef = useRef<string>("");
-  const prevOverlayDateRef = useRef<string>("");
   const lastRolloverTargetRef = useRef<string>("");
-
-  // Overlay mode: listen for MATINEER_SYNC_STATE from content script & notify readiness
-  useEffect(() => {
-    if (!isOverlayMode) return;
-
-    const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== AMC_HOST_ORIGIN) return;
-      if (event.source !== window.parent) return;
-
-      const msg = event.data as MatineerHostToIframeMessage | undefined;
-      if (!msg || msg.type !== "MATINEER_SYNC_STATE" || !msg.payload) return;
-
-      const {
-        theaterId: nextTheaterId,
-        theaterName: nextTheaterName,
-        dateStr: nextDateStr,
-        isLoading,
-        amcFiltersActive,
-        showtimes,
-        error,
-      } = msg.payload;
-
-      const prevHost = hostPageContextRef.current;
-      const hostContextChanged =
-        Boolean(prevHost.theaterId || prevHost.dateStr) &&
-        (nextTheaterId !== prevHost.theaterId || nextDateStr !== prevHost.dateStr);
-      hostPageContextRef.current = { theaterId: nextTheaterId, dateStr: nextDateStr };
-
-      const cachedTarget = cachedViewTargetRef.current;
-      if (
-        cachedTarget &&
-        !hostContextChanged &&
-        (nextTheaterId !== cachedTarget.theaterId || nextDateStr !== cachedTarget.dateStr)
-      ) {
-        return;
-      }
-      cachedViewTargetRef.current = null;
-
-      const theaterChanged =
-        Boolean(prevOverlayTheaterIdRef.current) &&
-        Boolean(nextTheaterId) &&
-        prevOverlayTheaterIdRef.current !== nextTheaterId;
-      const dateChanged =
-        Boolean(prevOverlayDateRef.current) &&
-        Boolean(nextDateStr) &&
-        prevOverlayDateRef.current !== nextDateStr;
-
-      if (theaterChanged || dateChanged) {
-        handleUnpinShowing();
-      }
-
-      prevOverlayTheaterIdRef.current = nextTheaterId;
-      prevOverlayDateRef.current = nextDateStr;
-
-      setTheaterId(nextTheaterId);
-      setSelectedDate(nextDateStr);
-      setOverlayState({
-        isLoading,
-        showtimes,
-        error: error ?? null,
-        amcFiltersActive,
-        theaterName: nextTheaterName,
-      });
-    };
-
-    window.addEventListener("message", handleMessage);
-    postToHost({ type: "MATINEER_IFRAME_READY" });
-    return () => window.removeEventListener("message", handleMessage);
-  }, [isOverlayMode, handleUnpinShowing]);
-
-  // Launcher mode: serve 1h cached showtimes immediately if available; otherwise enable tab overlay and redirect to AMC
-  useEffect(() => {
-    if (isOverlayMode || !theaterId || !selectedDate || !launcherTargetUrl) return;
-    let cancelled = false;
-    setOverlayState({
-      isLoading: true,
-      showtimes: null,
-      error: null,
-      amcFiltersActive: false,
-      theaterName: currentTheater?.name || "",
-    });
-    (async () => {
-      const cached = await fetchCachedShowtimes(theaterId, selectedDate).catch(() => null);
-      if (cancelled) return;
-      if (cached && cached.movies && cached.movies.length > 0) {
-        setOverlayState({
-          isLoading: false,
-          showtimes: cached,
-          error: null,
-          amcFiltersActive: false,
-          theaterName: cached.theater_name || currentTheater?.name || "",
-        });
-        return;
-      }
-      await setStorageItem(STORAGE_KEYS.THEATER_ID, theaterId).catch(() => {});
-      await setTabOverlayState(true).catch(() => {});
-      if (!cancelled) {
-        window.location.href = launcherTargetUrl;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOverlayMode, theaterId, selectedDate, launcherTargetUrl]);
-
-  const navigateOrLoadCachedOverlay = (targetTheaterId: string, targetDateStr: string) => {
-    const seq = ++cacheLookupSeqRef.current;
-    void (async () => {
-      const cached = await fetchCachedShowtimes(targetTheaterId, targetDateStr).catch(() => null);
-      if (seq !== cacheLookupSeqRef.current) return;
-      if (cached && cached.movies && cached.movies.length > 0) {
-        cachedViewTargetRef.current = { theaterId: targetTheaterId, dateStr: targetDateStr };
-        prevOverlayTheaterIdRef.current = targetTheaterId;
-        prevOverlayDateRef.current = targetDateStr;
-        handleUnpinShowing();
-        setTheaterId(targetTheaterId);
-        setSelectedDate(targetDateStr);
-        setOverlayState({
-          isLoading: false,
-          showtimes: cached,
-          error: null,
-          amcFiltersActive: false,
-          theaterName: cached.theater_name || "",
-        });
-        return;
-      }
-
-      cachedViewTargetRef.current = null;
-      const url = buildAmcShowtimesUrl(targetTheaterId, targetDateStr);
-      if (url) {
-        const targetTheaterName =
-          theaters.find((t) => t.id === targetTheaterId)?.name || "";
-        handleUnpinShowing();
-        setTheaterId(targetTheaterId);
-        setSelectedDate(targetDateStr);
-        setOverlayState((prev) => ({
-          ...prev,
-          isLoading: true,
-          error: null,
-          theaterName: targetTheaterName || prev.theaterName,
-        }));
-        postToHost({
-          type: "MATINEER_NAVIGATE_AMC",
-          payload: { theaterId: targetTheaterId, dateStr: targetDateStr, url },
-        });
-      }
-    })();
-  };
 
   // Check remote status on startup, when theater/date changes, and when the tab regains focus
   useEffect(() => {
@@ -678,8 +408,7 @@ const AppContent: React.FC = () => {
         if (lastRolloverTargetRef.current === rolloverKey) return;
         handleUnpinShowing();
         setSchedules([]);
-        cacheLookupSeqRef.current += 1;
-        cachedViewTargetRef.current = null;
+        invalidateCacheLookup();
         const url = buildAmcShowtimesUrl(theaterId, todayStr);
         if (url) {
           lastRolloverTargetRef.current = rolloverKey;
@@ -879,165 +608,47 @@ const AppContent: React.FC = () => {
     [handleToggleSaveSchedule, theaterId, currentTheater?.name, selectedDate]
   );
 
-// Derived debug overrides (only active when toggled in DebugStatesPane)
-  const effectiveRemoteStatus: RemoteStatusResponse | null = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return remoteStatus;
-    if (debugStates.banner === "update_required") {
-      return {
-        min_version: "2.0.0",
-        is_outdated: true,
-        update_available: true,
-      } as RemoteStatusResponse;
-    }
-    if (debugStates.banner === "maintenance") {
-      return {
-        min_version: "2.0.0",
-        is_outdated: true,
-        update_available: false,
-      } as RemoteStatusResponse;
-    }
-    return remoteStatus;
-  }, [debugStates, remoteStatus]);
-
-  const showSettingsKeyDot =
-    (ENABLE_DEBUG_PANE && Boolean(debugStates?.settingsKeyInvalidBadge)) ||
-    (mdblistKeyInvalid && Boolean(settings.mdblistApiKey.trim()));
-
-  const effectiveMoviesIsOverlayMode =
-    ENABLE_DEBUG_PANE &&
-    (debugStates?.movies === "quick_start" ||
-      debugStates?.movies === "no_theater" ||
-      debugStates?.movies === "no_date")
-      ? false
-      : ENABLE_DEBUG_PANE && debugStates?.amcFiltersActive
-      ? true
-      : isOverlayMode;
-
-  const effectiveMoviesShowQuickStart =
-    ENABLE_DEBUG_PANE && debugStates?.movies === "quick_start" ? true : showQuickStart;
-
-  const effectiveMoviesTheaterId =
-    ENABLE_DEBUG_PANE &&
-    (debugStates?.movies === "quick_start" || debugStates?.movies === "no_theater")
-      ? ""
-      : theaterId;
-
-  const effectiveMoviesSelectedDate =
-    ENABLE_DEBUG_PANE &&
-    (debugStates?.movies === "quick_start" || debugStates?.movies === "no_date")
-      ? ""
-      : selectedDate;
-
-  const effectiveMoviesIsLoading =
-    ENABLE_DEBUG_PANE && debugStates?.movies === "loading" ? true : isScraping;
-
-  const effectiveMoviesLoadError = !ENABLE_DEBUG_PANE
-    ? loadError
-    : debugStates?.movies === "queue_error"
-    ? AMC_QUEUE_ERROR_MESSAGE
-    : debugStates?.movies === "network_error"
-    ? "Failed to fetch showtimes"
-    : debugStates?.movies === "generic_error"
-    ? "Unexpected response from AMC (HTTP 500)"
-    : loadError;
-
-  const effectiveMovies = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return movies;
-    if (debugStates.movies === "empty_showtimes") return [];
-    if (debugStates.movies === "all_hidden") {
-      if (movies.length > 0) {
-        return movies.map((m) => ({ ...m, user_status: UserMovieStatus.SEEN }));
-      }
-      return [
-        {
-          title: "Sample Hidden Movie",
-          runtime_min: 120,
-          all_formats: ["Standard"],
-          allowed_formats: ["Standard"],
-          showings_by_format: {},
-          status: MovieDayStatus.INCLUDE,
-          user_status: UserMovieStatus.SEEN,
-        },
-      ] as typeof movies;
-    }
-    return movies;
-  }, [debugStates, movies]);
-
-  const effectiveMetadataError = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return metadataError;
-    if (debugStates.metadataError === "invalid_key") {
-      return {
-        reason: "invalid_key" as const,
-        message: "Invalid MDBList API key.",
-      };
-    }
-    if (debugStates.metadataError === "rate_limited") {
-      return {
-        reason: "rate_limited" as const,
-        message: "Daily request limit reached.",
-      };
-    }
-    return metadataError;
-  }, [debugStates, metadataError]);
-
-  const effectiveMetadataProgress = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return metadataProgress;
-    if (debugStates.metadataProgress === "running") {
-      return {
-        isOpen: true,
-        status: "running" as const,
-        current: 3,
-        total: 10,
-        currentTitle: "Dune: Part Two",
-      };
-    }
-    if (debugStates.metadataProgress === "complete") {
-      return {
-        isOpen: true,
-        status: "complete" as const,
-        current: 10,
-        total: 10,
-      };
-    }
-    return metadataProgress;
-  }, [debugStates, metadataProgress]);
-
-  const effectiveAmcFiltersActive =
-    (ENABLE_DEBUG_PANE && Boolean(debugStates?.amcFiltersActive)) || overlayState.amcFiltersActive;
-
-  const effectiveSchedules =
-    !ENABLE_DEBUG_PANE || debugStates?.schedules === "normal" ? schedules : [];
-
-  const effectiveIsSolving =
-    ENABLE_DEBUG_PANE && debugStates?.schedules === "solving" ? true : isSolving;
-
-  const effectiveSelectedMoviesCount =
-    ENABLE_DEBUG_PANE && debugStates?.schedules === "too_few_movies"
-      ? 1
-      : selectedMoviesCount;
-
-  const effectiveMustSeeTitles = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return mustSeeTitles;
-    if (debugStates.schedules === "too_many_must_see") {
-      return ["Dune: Part Two", "Oppenheimer", "Interstellar", "Arrival", "Blade Runner 2049"];
-    }
-    if (debugStates.schedules === "must_see_conflict") {
-      return ["Dune: Part Two"];
-    }
-    return mustSeeTitles;
-  }, [debugStates, mustSeeTitles]);
-
-  const effectivePinnedShowing = useMemo(() => {
-    if (!ENABLE_DEBUG_PANE || !debugStates) return pinnedShowing;
-    if (debugStates.schedules === "pinned_conflict") {
-      return {
-        title: "Dune: Part Two",
-        time: "7:00 PM",
-        format_name: "IMAX",
-      } as NonNullable<typeof pinnedShowing>;
-    }
-    return pinnedShowing;
-  }, [debugStates, pinnedShowing]);
+  const {
+    debugStates,
+    setDebugStates,
+    isDebugPaneVisible,
+    effectiveRemoteStatus,
+    showSettingsKeyDot,
+    effectiveMoviesIsOverlayMode,
+    effectiveMoviesShowQuickStart,
+    effectiveMoviesTheaterId,
+    effectiveMoviesSelectedDate,
+    effectiveMoviesIsLoading,
+    effectiveMoviesLoadError,
+    effectiveMovies,
+    effectiveMetadataError,
+    effectiveMetadataProgress,
+    effectiveAmcFiltersActive,
+    effectiveSchedules,
+    effectiveIsSolving,
+    effectiveSelectedMoviesCount,
+    effectiveMustSeeTitles,
+    effectivePinnedShowing,
+  } = useDebugOverrides({
+    remoteStatus,
+    mdblistKeyInvalid,
+    mdblistApiKey: settings.mdblistApiKey,
+    isOverlayMode,
+    showQuickStart,
+    theaterId,
+    selectedDate,
+    isScraping,
+    loadError,
+    movies,
+    metadataError,
+    metadataProgress,
+    amcFiltersActive: overlayState.amcFiltersActive,
+    schedules,
+    isSolving,
+    selectedMoviesCount,
+    mustSeeTitles,
+    pinnedShowing,
+  });
 
   return (
     <MarathonConfigProvider value={marathonConfig}>

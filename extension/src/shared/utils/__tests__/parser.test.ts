@@ -173,4 +173,28 @@ describe('AmcHtmlParser', () => {
 
     expect(fromEl).toEqual(fromDoc);
   });
+
+  it('clears is_sold_out when another auditorium at the same start time still has seats', () => {
+    const html = `
+      <html><body>
+        <section>
+          <h2><a href="/movies/opening-weekend-hit">Opening Weekend Hit</a></h2>
+          <span>2 HR 0 MIN</span>
+          <li role="listitem" aria-label="Digital Showtimes">
+            <h3><span>Digital</span></h3>
+            <button disabled><time>7:00pm</time><span class="sr-only">Sold Out</span></button>
+            <a href="/showtimes/5555" aria-label="7:00 PM">7:00pm</a>
+          </li>
+        </section>
+      </body></html>
+    `;
+    const parser = new AmcHtmlParser();
+    const movies = parser.parse(html);
+
+    expect(movies).toHaveLength(1);
+    const showing = movies[0]!.showings_by_format?.['Digital']?.[0];
+    expect(showing?.time).toBe('7:00pm');
+    expect(showing?.is_sold_out).toBe(false);
+    expect(showing?.booking_urls).toEqual(['https://www.amctheatres.com/showtimes/5555']);
+  });
 });

@@ -32,7 +32,6 @@ export interface MovieCardProps {
   onUserStatusChange: (st: UserMovieStatus) => void;
   onPinShowing?: (movie: Movie, formatName: string, showing: ShowingItem) => void;
   onUnpinShowing?: (title: string) => void;
-  onSelectAnchor?: (movie: Movie, formatName: string, showing: ShowingItem) => void;
   isMenuOpen?: boolean;
   onToggleMenu?: () => void;
   onCloseMenu?: () => void;
@@ -50,7 +49,6 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   onUserStatusChange,
   onPinShowing,
   onUnpinShowing,
-  onSelectAnchor,
   isMenuOpen,
   onToggleMenu,
   onCloseMenu,
@@ -502,7 +500,6 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         pinnedShowing={pinnedShowing}
         onPinShowing={onPinShowing}
         onUnpinShowing={onUnpinShowing}
-        onSelectAnchor={onSelectAnchor}
         screeningDropdownKey={screeningDropdownKey}
         onToggleScreeningDropdown={toggleScreeningDropdown}
         onCloseScreeningDropdown={closeScreeningDropdown}

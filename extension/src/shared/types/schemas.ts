@@ -164,6 +164,7 @@ export interface SolveSchedulesRequest {
   movie_formats?: Record<string, string[]> | null;
   pinned_showing?: PinnedShowingSchema | null;
   prefer_premium_formats?: boolean;
+  movies?: MovieResponse[];
 }
 
 export type RelaxationType =

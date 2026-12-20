@@ -492,50 +492,12 @@ export async function fetchMetadataSingle(
 
   let bestCand: any = null;
   let bestScore = -999;
+  let bestQuery = parsed.primaryQuery;
 
-  for (let i = 0; i < candidates.length; i++) {
-    const c = candidates[i];
-    const breakdown = scoreMdblistCandidateDetailed(c, parsed.primaryQuery, parsed, sYear);
-    const cTitle = c.title || c.name || '';
-    const cYear = c.year ?? 'N/A';
-    const cImdb =
-      c.ids?.imdb ||
-      c.imdbid ||
-      c.imdb_id ||
-      (typeof c.imdb === 'string' && c.imdb.startsWith('tt') ? c.imdb : null) ||
-      'none';
-    const cTmdb = c.ids?.tmdb || c.tmdbid || c.tmdb_id || c.tmdb || 'none';
-    const cMdblist =
-      c.ids?.mdblist ||
-      c.mdblist_id ||
-      (c.id !== undefined && c.id !== null ? String(c.id) : null) ||
-      (typeof c.slug === 'string' ? c.slug.split('-')[0] : null) ||
-      'none';
-    metaLog(
-      `[Search]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${cImdb}, TMDb: ${cTmdb}, MDB: ${cMdblist}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
-    );
-
-    if (breakdown.total > bestScore) {
-      bestScore = breakdown.total;
-      bestCand = c;
-    }
-  }
-
-  // If best score < 25 and parsed.fallbackQuery exists, run 1 fallback search
-  if (bestScore < 25 && parsed.fallbackQuery) {
-    metaLog(
-      `[Fallback] Best primary candidate score was ${bestScore} (< 25). Running fallback search for "${parsed.fallbackQuery}"...`
-    );
-    const fallbackRes = await searchMdblist(parsed.fallbackQuery);
-    const fallbackCandidates = fallbackRes.candidates;
-    if (fallbackRes.failed) anySearchFailed = true;
-    metaLog(
-      `[Fallback] MDBList returned ${fallbackCandidates.length} candidate(s) for fallback query "${parsed.fallbackQuery}"`
-    );
-
-    for (let i = 0; i < fallbackCandidates.length; i++) {
-      const c = fallbackCandidates[i];
-      const breakdown = scoreMdblistCandidateDetailed(c, parsed.fallbackQuery, parsed, sYear);
+  const evaluateCandidates = (list: any[], query: string, label: string) => {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const breakdown = scoreMdblistCandidateDetailed(c, query, parsed, sYear);
       const cTitle = c.title || c.name || '';
       const cYear = c.year ?? 'N/A';
       const cImdb =
@@ -552,14 +514,31 @@ export async function fetchMetadataSingle(
         (typeof c.slug === 'string' ? c.slug.split('-')[0] : null) ||
         'none';
       metaLog(
-        `[Fallback]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${cImdb}, TMDb: ${cTmdb}, MDB: ${cMdblist}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
+        `[${label}]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${cImdb}, TMDb: ${cTmdb}, MDB: ${cMdblist}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
       );
 
       if (breakdown.total > bestScore) {
         bestScore = breakdown.total;
         bestCand = c;
+        bestQuery = query;
       }
     }
+  };
+
+  evaluateCandidates(candidates, parsed.primaryQuery, 'Search');
+
+  // If best score < 25 and parsed.fallbackQuery exists, run 1 fallback search
+  if (bestScore < 25 && parsed.fallbackQuery) {
+    metaLog(
+      `[Fallback] Best primary candidate score was ${bestScore} (< 25). Running fallback search for "${parsed.fallbackQuery}"...`
+    );
+    const fallbackRes = await searchMdblist(parsed.fallbackQuery);
+    const fallbackCandidates = fallbackRes.candidates;
+    if (fallbackRes.failed) anySearchFailed = true;
+    metaLog(
+      `[Fallback] MDBList returned ${fallbackCandidates.length} candidate(s) for fallback query "${parsed.fallbackQuery}"`
+    );
+    evaluateCandidates(fallbackCandidates, parsed.fallbackQuery, 'Fallback');
   }
 
   if (bestScore >= 25 && bestCand) {
@@ -644,7 +623,7 @@ export async function fetchMetadataSingle(
           .replace(/\s+/g, ' ')
           .trim();
       const normCand = normalize(bestCand.title || bestCand.name || '');
-      const normQuery = normalize(parsed.primaryQuery);
+      const normQuery = normalize(bestQuery);
       const isExactTitle = normCand === normQuery;
 
       const detailRuntime = Number(data.runtime) || 0;

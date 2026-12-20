@@ -49,7 +49,7 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
     const next = { ...prev, ...partial };
     settingsRef.current = next;
     try {
-      await saveAppSettings(next);
+      await saveAppSettings(partial);
       setSettings(next);
     } catch (err) {
       settingsRef.current = prev;

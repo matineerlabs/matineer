@@ -1123,4 +1123,41 @@ describe('ScheduleOptimizer', () => {
     expect(addedRel!.target).toBe('Intermission');
     expect(addedRel!.start_min).toBe(parseMarathonTime('3:00pm'));
   });
+
+  it('retains late-night showings ending after 2:00 AM in relaxed fallback schedules', () => {
+    // Movie A ends 11:50pm; Movie B starts 12:30am (40m wait > 30m max) and ends 2:30am (1590m).
+    // With latest_end_min = 3:00am (1620m), relaxed mode must not clamp back to 2:00am (1560m).
+    const showings = [
+      createMovieShowing({
+        title: 'Late Movie A',
+        format_name: 'Digital',
+        start_time_str: '9:50pm',
+        start_min: parseMarathonTime('9:50pm'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 11:50pm
+      }),
+      createMovieShowing({
+        title: 'Late Movie B',
+        format_name: 'Digital',
+        start_time_str: '12:30am',
+        start_min: parseMarathonTime('12:30am'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 2:30am (1590)
+      }),
+    ];
+
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      earliest_start_min: parseMarathonTime('9:00pm'),
+      latest_end_min: parseMarathonTime('3:00am'),
+      min_consecutive_wait_min: 5,
+      max_consecutive_wait_min: 30,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    expect(fallback[0]!.is_relaxed).toBe(true);
+    expect(fallback[0]!.end_time_str).toBe('2:30am');
+  });
 });

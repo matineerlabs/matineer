@@ -372,6 +372,7 @@ export function useScheduleSolver({
           movie_formats: movieFormats,
           pinned_showing: pinnedShowing || undefined,
           prefer_premium_formats: settings?.preferPremiumFormats ?? true,
+          movies: moviesRef.current,
         },
         abortController.signal
       );

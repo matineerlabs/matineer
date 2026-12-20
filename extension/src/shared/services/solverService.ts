@@ -15,12 +15,16 @@ export async function solveSchedulesService(
   const theaterId = resolveTheaterId(req.theater_id || '');
   const dateStr = req.date;
 
-  const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theaterId, dateStr);
-  if (!cachedShowtimes || !cachedShowtimes.movies) {
-    return [];
+  let rawMovies: MovieResponse[];
+  if (Array.isArray(req.movies) && req.movies.length > 0) {
+    rawMovies = req.movies;
+  } else {
+    const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theaterId, dateStr, 0);
+    if (!cachedShowtimes || !cachedShowtimes.movies) {
+      return [];
+    }
+    rawMovies = cachedShowtimes.movies;
   }
-
-  const rawMovies: MovieResponse[] = cachedShowtimes.movies;
   const daySelections = await preferencesRepo.getDaySelectionsForDate(dateStr);
   const { seen_movies, wont_watch_movies } = await preferencesRepo.getAllMovieStatuses();
   const excludeTitles = new Set([...seen_movies, ...wont_watch_movies].map((t) => t.toLowerCase()));

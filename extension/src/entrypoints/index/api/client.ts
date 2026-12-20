@@ -3,6 +3,7 @@ import { sendCommand } from "../../../shared/api/ipcClient";
 import type {
   TheaterResponse,
   ShowtimesResponse,
+  MovieResponse,
   ScheduleResponse,
   RemoteStatusResponse,
   TriggerExtensionUpdateResponse,
@@ -181,6 +182,7 @@ export interface SolveParams {
   movie_formats?: Record<string, string[]>;
   pinned_showing?: PinnedShowing;
   prefer_premium_formats?: boolean;
+  movies?: MovieResponse[];
 }
 
 export async function solveSchedules(
