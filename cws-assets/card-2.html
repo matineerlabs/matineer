@@ -40,14 +40,11 @@
         min-height: 0;
       }
 
-      /* Crop out the left sidebar, top nav, and right scrollbar track */
+      /* Image is already cropped to the movies list */
       .shot-frame img {
-        position: absolute;
-        width: 1504px;
-        max-width: none;
+        display: block;
+        width: 100%;
         height: auto;
-        left: -286px;
-        top: -86px;
       }
 
       .shot-frame::after {
@@ -71,7 +68,7 @@
 
       <div class="shot-wrap">
         <div class="shot-frame">
-          <img src="./sources/available-movies.jpg" alt="Matineer available movies list" />
+          <img src="./sources/available-movies.png" alt="Matineer available movies list" />
         </div>
       </div>
     </main>

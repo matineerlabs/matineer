@@ -6,7 +6,7 @@ HTML/CSS templates rendered to exact PNG dimensions via headless Chrome (`render
 
 - `sources/` — Raw screenshots captured from the production build (`npm --prefix extension run build`, so `DebugStatesPane` is stripped).
   - `schedules-overview.png` — Schedules tab (used by `card-1`, `card-4`, `marquee`)
-  - `available-movies.jpg` — Available Movies tab (used by `card-2`)
+  - `available-movies.png` — Available Movies tab (used by `card-2`)
   - `schedule-card.png` — Single schedule card with trailer overlap (used by `card-3`)
   - `theater-picker.png` — Choose Theater modal (used by `card-5`)
 - `theme.css` — Shared Theater Slate colors, local `.woff2` font imports (from `extension/.output/chrome-mv3/assets/`), ambient glows, gold top accent bar, and `.shot-frame` styling.
@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\cws-assets\render.ps1 -Names marquee 
 | File | Size | Source image | Layout notes |
 | :--- | :--- | :--- | :--- |
 | `card-1.html` | `1280×800` | `schedules-overview.png` | Full app width (`1184px`), bottom bleed |
-| `card-2.html` | `1280×800` | `available-movies.jpg` | Sidebar, top nav, and scrollbar cropped out |
+| `card-2.html` | `1280×800` | `available-movies.png` | Full app width (`1184px`), bottom bleed |
 | `card-3.html` | `1280×800` | `schedule-card.png` | Full-width single card + color legend pills |
 | `card-4.html` | `1280×800` | `schedules-overview.png` | Split layout with 3 floating 3D isometric sidebar crops |
 | `card-5.html` | `1280×800` | `theater-picker.png` | Split layout with modal bleeding right & bottom |
