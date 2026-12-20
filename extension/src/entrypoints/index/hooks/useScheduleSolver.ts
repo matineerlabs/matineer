@@ -46,6 +46,16 @@ export function useScheduleSolver({
   );
   const [breaks, setBreaks] = useState<BreakConfig[]>([]);
 
+  const handleTrailerMinChange = useCallback((val: number) => {
+    setTrailerMin(val);
+    const minLimit = val === 0 ? 0 : -val;
+    setMinWaitMin((prevMin) => {
+      const nextMin = Math.max(prevMin, minLimit);
+      return nextMin === 0 ? 0 : nextMin;
+    });
+    setMaxWaitMin((prevMax) => Math.max(prevMax, minLimit + 10));
+  }, []);
+
   // Update defaults on initial load of settings from storage and sync trailerMin when changed in settings
   const hasLoadedSettingsRef = useRef<boolean>(false);
   const prevDefaultTrailerMinRef = useRef<number | undefined>(settings?.defaultTrailerMin);
@@ -64,10 +74,10 @@ export function useScheduleSolver({
         settings.defaultTrailerMin !== prevDefaultTrailerMinRef.current
       ) {
         prevDefaultTrailerMinRef.current = settings.defaultTrailerMin;
-        setTrailerMin(settings.defaultTrailerMin);
+        handleTrailerMinChange(settings.defaultTrailerMin);
       }
     }
-  }, [settingsContext?.isLoaded, settings]);
+  }, [settingsContext?.isLoaded, settings, handleTrailerMinChange]);
 
   // Schedules state
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -227,16 +237,6 @@ export function useScheduleSolver({
     [earliestStart]
   );
 
-  const handleTrailerMinChange = useCallback((val: number) => {
-    setTrailerMin(val);
-    const minLimit = val === 0 ? 0 : -val;
-    setMinWaitMin((prevMin) => {
-      const nextMin = Math.max(prevMin, minLimit);
-      return nextMin === 0 ? 0 : nextMin;
-    });
-    setMaxWaitMin((prevMax) => Math.max(prevMax, minLimit + 10));
-  }, []);
-
   const handleMinWaitMinChange = useCallback(
     (val: number) => {
       const minLimit = trailerMin === 0 ? 0 : -trailerMin;
@@ -372,6 +372,7 @@ export function useScheduleSolver({
           movie_formats: movieFormats,
           pinned_showing: pinnedShowing || undefined,
           prefer_premium_formats: settings?.preferPremiumFormats ?? true,
+          movies: moviesRef.current,
         },
         abortController.signal
       );

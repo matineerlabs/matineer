@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { useScheduleSolver } from "../useScheduleSolver";
 import { Movie } from "../../types/api";
-import { SettingsProvider } from "../../context/SettingsContext";
+import { SettingsProvider, useSettings } from "../../context/SettingsContext";
 import { DEFAULT_APP_SETTINGS } from "../../../../shared/types/settings";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -292,5 +292,37 @@ describe("useScheduleSolver", () => {
       root!.render(<TestComponent movies={withExtremeShowing} />);
     });
     expect(latestHook!.marathonConfig.latestEndMaxMinutes).toBe(1770);
+  });
+
+  it("clamps minWaitMin when defaultTrailerMin is lowered in Settings", async () => {
+    let latestHook: ReturnType<typeof useScheduleSolver> | null = null;
+    let updateSettingsFn: ((partial: Partial<typeof DEFAULT_APP_SETTINGS>) => Promise<void>) | null = null;
+    function TestComponent() {
+      const { updateSettings } = useSettings();
+      updateSettingsFn = updateSettings;
+      latestHook = useScheduleSolver({
+        theaterId: "theater-1",
+        selectedDate: "2026-10-15",
+        movies: sampleMovies,
+      });
+      return null;
+    }
+
+    act(() => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, defaultTrailerMin: 25, defaultMinWaitMin: -20 }}>
+          <TestComponent />
+        </SettingsProvider>
+      );
+    });
+    expect(latestHook!.trailerMin).toBe(25);
+    expect(latestHook!.minWaitMin).toBe(-20);
+
+    // Lowering defaultTrailerMin to 0 in Settings must clamp minWaitMin from -20 to 0
+    await act(async () => {
+      await updateSettingsFn!({ defaultTrailerMin: 0 });
+    });
+    expect(latestHook!.trailerMin).toBe(0);
+    expect(latestHook!.minWaitMin).toBe(0);
   });
 });

@@ -3,6 +3,7 @@ import { sendCommand } from "../../../shared/api/ipcClient";
 import type {
   TheaterResponse,
   ShowtimesResponse,
+  MovieResponse,
   ScheduleResponse,
   RemoteStatusResponse,
   TriggerExtensionUpdateResponse,
@@ -99,6 +100,8 @@ export async function clearCache(
   };
 }
 
+let nextMetadataStreamId = 0;
+
 export function subscribeMetadataStream(
   theaterId: string,
   date: string,
@@ -106,10 +109,11 @@ export function subscribeMetadataStream(
   onEvent?: (event: any) => void
 ): () => void {
   let isSubscribed = true;
+  const streamId = `meta-${Date.now()}-${++nextMetadataStreamId}`;
   const listener = (message: any) => {
-    if (isSubscribed && message.action === 'METADATA_UPDATE') {
-      onEvent?.(message.payload);
-    }
+    if (!isSubscribed || message?.action !== 'METADATA_UPDATE') return;
+    if (message.payload?.stream_id && message.payload.stream_id !== streamId) return;
+    onEvent?.(message.payload);
   };
 
   chrome.runtime.onMessage.addListener(listener);
@@ -117,13 +121,14 @@ export function subscribeMetadataStream(
   sendCommand("SUBSCRIBE_METADATA", {
     theater_id: theaterId,
     date_str: date,
-    mdblist_api_key: mdblistApiKey
+    mdblist_api_key: mdblistApiKey,
+    stream_id: streamId,
   }).catch(e => console.error("Failed to start metadata stream", e));
 
   return () => {
     isSubscribed = false;
     chrome.runtime.onMessage.removeListener(listener);
-    sendCommand("CANCEL_METADATA_STREAM").catch(() => {});
+    sendCommand("CANCEL_METADATA_STREAM", { stream_id: streamId }).catch(() => {});
   };
 }
 
@@ -181,6 +186,7 @@ export interface SolveParams {
   movie_formats?: Record<string, string[]>;
   pinned_showing?: PinnedShowing;
   prefer_premium_formats?: boolean;
+  movies?: MovieResponse[];
 }
 
 export async function solveSchedules(

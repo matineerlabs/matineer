@@ -16,7 +16,7 @@ Movie metadata and ratings provided by MDBList.
 - Note: This product uses MDBList but is not endorsed or certified by MDBList, IMDb.com, or Rotten Tomatoes.
 
 Legal Disclaimer & Terms of Use
-Last Updated: 10/13/2026
+Last Updated: 12/19/2026
 
 1. Independent Fan Project & No Affiliation
 Matineer is an independent, open-source fan project created by a movie enthusiast to assist fellow filmgoers in organizing and planning movie schedules.

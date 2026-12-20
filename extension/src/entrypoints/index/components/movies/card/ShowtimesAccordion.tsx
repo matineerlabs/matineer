@@ -11,7 +11,6 @@ export interface ShowtimesAccordionProps {
   pinnedShowing?: PinnedShowing | null;
   onPinShowing?: (movie: Movie, formatName: string, showing: ShowingItem) => void;
   onUnpinShowing?: (title: string) => void;
-  onSelectAnchor?: (movie: Movie, formatName: string, showing: ShowingItem) => void;
   screeningDropdownKey?: string | null;
   onToggleScreeningDropdown: (key: string) => void;
   onCloseScreeningDropdown: () => void;
@@ -23,7 +22,6 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
   pinnedShowing,
   onPinShowing,
   onUnpinShowing,
-  onSelectAnchor,
   screeningDropdownKey,
   onToggleScreeningDropdown,
   onCloseScreeningDropdown,
@@ -230,7 +228,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                       })()}
 
                       {/* Right: Pin / unpin this showing button */}
-                      {(onPinShowing || onSelectAnchor) && (
+                      {onPinShowing && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -238,10 +236,8 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                             e.stopPropagation();
                             if (isThisPinned) {
                               onUnpinShowing?.(movie.title);
-                            } else if (onPinShowing) {
+                            } else {
                               onPinShowing(movie, fmtName, s);
-                            } else if (onSelectAnchor) {
-                              onSelectAnchor(movie, fmtName, s);
                             }
                           }}
                           className={`px-2 py-1 border-l shrink-0 transition flex items-center justify-center rounded-r group/pin ${

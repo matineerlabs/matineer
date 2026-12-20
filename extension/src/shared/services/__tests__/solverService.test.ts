@@ -136,4 +136,38 @@ describe('solveSchedulesService', () => {
     expect(titles).toEqual(['Format Filtered Movie', 'Second Movie']);
     expect(strictResults[0]!.timeline_items[0]!.showing!.format_name).toBe('IMAX at AMC');
   });
+
+  it('solves directly from req.movies even when IndexedDB cache is empty or expired', async () => {
+    (cacheRepo.getShowtimes as any).mockResolvedValue(null);
+
+    const results = await solveSchedulesService({
+      theater_id: 'amc-1',
+      date: '2026-10-15',
+      num_movies: 2,
+      earliest_start: '11:00am',
+      latest_end: '6:00pm',
+      trailer_min: 20,
+      min_wait_min: 5,
+      max_wait_min: 30,
+      movies: [
+        {
+          title: 'Movie A',
+          runtime_min: 90,
+          runtime_str: '1h 30m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '12:00pm', url: 'https://amc.test/a' }] },
+        },
+        {
+          title: 'Movie B',
+          runtime_min: 90,
+          runtime_str: '1h 30m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '2:00pm', url: 'https://amc.test/b' }] },
+        },
+      ],
+    });
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(cacheRepo.getShowtimes).not.toHaveBeenCalled();
+  });
 });

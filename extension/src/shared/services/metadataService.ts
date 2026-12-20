@@ -1,4 +1,5 @@
 import { cacheRepo } from '../db/repositories/cacheRepo';
+import { buildInitialMovieMetadataFromAmc } from './showtimesService';
 import {
   fetchMetadataSingle,
   parseAmcTitle,
@@ -13,13 +14,19 @@ export interface MetadataStreamParams {
   theater_id: string;
   date_str: string;
   mdblist_api_key?: string;
-  omdb_api_key?: string;
+  stream_id?: string;
 }
 
-let activeSessionId = 0;
+const activeSessionByStream = new Map<string, number>();
+let nextSessionSeq = 0;
 
-export function cancelMetadataStream(): void {
-  activeSessionId++;
+export function cancelMetadataStream(streamId?: string): void {
+  nextSessionSeq++;
+  if (streamId) {
+    activeSessionByStream.delete(streamId);
+  } else {
+    activeSessionByStream.clear();
+  }
 }
 
 function safeSendMessage(message: any) {
@@ -36,21 +43,27 @@ function safeSendMessage(message: any) {
 }
 
 export async function streamMetadataService(params: MetadataStreamParams): Promise<void> {
-  const sessionId = ++activeSessionId;
+  const streamKey = params.stream_id || 'default';
+  const sessionId = ++nextSessionSeq;
+  activeSessionByStream.set(streamKey, sessionId);
+  const isCurrentSession = () => activeSessionByStream.get(streamKey) === sessionId;
+  const sendUpdate = (payload: Record<string, any>) => {
+    safeSendMessage({
+      action: 'METADATA_UPDATE',
+      payload: params.stream_id ? { ...payload, stream_id: params.stream_id } : payload,
+    });
+  };
   const theater_id = resolveTheaterId(params.theater_id);
   const { date_str } = params;
   const providerId = 'amc';
-  const apiKey = (params.mdblist_api_key ?? params.omdb_api_key ?? '').trim();
+  const apiKey = (params.mdblist_api_key ?? '').trim();
   const hasApiKey = Boolean(apiKey);
   const showingYear = parseInt(date_str?.slice(0, 4) || '', 10) || new Date().getFullYear();
 
   const cachedShowtimes = await cacheRepo.getShowtimes(providerId, theater_id, date_str);
   if (!cachedShowtimes || !cachedShowtimes.movies) {
-    if (sessionId === activeSessionId) {
-      safeSendMessage({
-        action: 'METADATA_UPDATE',
-        payload: { type: 'complete', total: 0 },
-      });
+    if (isCurrentSession()) {
+      sendUpdate({ type: 'complete', total: 0 });
     }
     return;
   }
@@ -65,25 +78,16 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
   const moviesNeedingFetch: MovieResponse[] = [];
 
   for (const m of movies) {
-    if (sessionId !== activeSessionId) return;
+    if (!isCurrentSession()) return;
     let meta = await cacheRepo.getMovieMetadata(m.title);
 
     // If no metadata record exists yet, seed the cache with AMC's built-in details
-    if (!meta && (m.rt_score || m.audience_score || m.rated || m.genre || m.plot)) {
-      meta = {
-        title: m.title,
-        rt_score: m.rt_score ?? null,
-        audience_score: m.audience_score ?? null,
-        rated: normalizeMpaRating(m.rated) ?? null,
-        genre: m.genre ?? null,
-        plot: m.plot ?? null,
-        poster_url: m.poster_url ?? null,
-        rt_fetch_attempted: Boolean(m.rt_score && m.audience_score),
-        rt_lookup_done: Boolean(m.rt_score && m.audience_score),
-        imdb_fetch_attempted: false,
-        cached_at: Date.now(),
-      };
-      await cacheRepo.saveMovieMetadata(m.title, meta);
+    if (!meta) {
+      const seeded = buildInitialMovieMetadataFromAmc(m);
+      if (seeded) {
+        meta = seeded;
+        await cacheRepo.saveMovieMetadata(m.title, meta);
+      }
     }
 
     if (meta) {
@@ -108,22 +112,16 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
     `[Stream] Pre-filter: ${moviesNeedingFetch.length}/${movies.length} movies need MDBList fetch (${movies.length - moviesNeedingFetch.length} satisfied in cache)`
   );
 
-  if (sessionId !== activeSessionId) return;
+  if (!isCurrentSession()) return;
 
   if (moviesNeedingFetch.length === 0) {
     metaLog(`[Stream] No movies require fetching. Stream complete.`);
-    safeSendMessage({
-      action: 'METADATA_UPDATE',
-      payload: { type: 'complete', total: 0 },
-    });
+    sendUpdate({ type: 'complete', total: 0 });
     return;
   }
 
   const total = moviesNeedingFetch.length;
-  safeSendMessage({
-    action: 'METADATA_UPDATE',
-    payload: { type: 'start', total },
-  });
+  sendUpdate({ type: 'start', total });
 
   // Group movies needing fetch by normalizeMovieKey(m.title)
   const groups = new Map<string, MovieResponse[]>();
@@ -145,7 +143,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
   const authErrorThreshold = Math.min(2, groups.size);
 
   for (const [_key, group] of groups) {
-    if (sessionId !== activeSessionId) return;
+    if (!isCurrentSession()) return;
 
     // Fetch from MDBList only once for the group
     const rep = group[0];
@@ -171,14 +169,11 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
       if (err instanceof MdblistApiError) {
         if (err.reason === 'rate_limited') {
           metaLog(`[Stream] MDBList rate limit reached; aborting stream.`);
-          if (sessionId === activeSessionId) {
-            safeSendMessage({
-              action: 'METADATA_UPDATE',
-              payload: {
-                type: 'error',
-                reason: 'rate_limited',
-                message: err.message,
-              },
+          if (isCurrentSession()) {
+            sendUpdate({
+              type: 'error',
+              reason: 'rate_limited',
+              message: err.message,
             });
           }
           return;
@@ -190,14 +185,11 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
             metaLog(
               `[Stream] MDBList API key rejected (${consecutiveAuthErrors} consecutive); aborting stream.`
             );
-            if (sessionId === activeSessionId) {
-              safeSendMessage({
-                action: 'METADATA_UPDATE',
-                payload: {
-                  type: 'error',
-                  reason: 'invalid_key',
-                  message: err.message,
-                },
+            if (isCurrentSession()) {
+              sendUpdate({
+                type: 'error',
+                reason: 'invalid_key',
+                message: err.message,
               });
             }
             return;
@@ -211,7 +203,7 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
     }
 
     for (const m of group) {
-      if (sessionId !== activeSessionId) return;
+      if (!isCurrentSession()) return;
       current++;
 
       const existing = existingMetas.get(m.title) || (await cacheRepo.getMovieMetadata(m.title));
@@ -270,33 +262,27 @@ export async function streamMetadataService(params: MetadataStreamParams): Promi
         `[Stream] Broadcasting update for "${m.title}": RT Critics=${updatedMeta.rt_score ?? 'N/A'}, RT Audience=${updatedMeta.audience_score ?? 'N/A'}, IMDb=${updatedMeta.imdb_rating ?? 'N/A'}`
       );
 
-      safeSendMessage({
-        action: 'METADATA_UPDATE',
-        payload: {
-          type: 'movie_updated',
-          title: m.title,
-          current,
-          total,
-          rt_score: updatedMeta.rt_score,
-          audience_score: updatedMeta.audience_score,
-          imdb_rating: updatedMeta.imdb_rating,
-          imdb_id: updatedMeta.imdb_id,
-          rated: updatedMeta.rated,
-          genre: updatedMeta.genre,
-          year: updatedMeta.year,
-          released: updatedMeta.released,
-          backdrop_url: updatedMeta.backdrop_url,
-          plot: updatedMeta.plot,
-        },
+      sendUpdate({
+        type: 'movie_updated',
+        title: m.title,
+        current,
+        total,
+        rt_score: updatedMeta.rt_score,
+        audience_score: updatedMeta.audience_score,
+        imdb_rating: updatedMeta.imdb_rating,
+        imdb_id: updatedMeta.imdb_id,
+        rated: updatedMeta.rated,
+        genre: updatedMeta.genre,
+        year: updatedMeta.year,
+        released: updatedMeta.released,
+        backdrop_url: updatedMeta.backdrop_url,
+        plot: updatedMeta.plot,
       });
     }
   }
 
-  if (sessionId === activeSessionId) {
+  if (isCurrentSession()) {
     metaLog(`[Stream] Metadata stream complete for theater="${theater_id}", date="${date_str}"`);
-    safeSendMessage({
-      action: 'METADATA_UPDATE',
-      payload: { type: 'complete', total },
-    });
+    sendUpdate({ type: 'complete', total });
   }
 }

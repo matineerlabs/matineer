@@ -172,6 +172,30 @@ describe('PreferencesRepository', () => {
       expect(await db.dayMovieSelections.get('expired movie')).toBeUndefined();
       expect(await db.dayMovieSelections.get('2023-11-10|legacy movie')).toBeUndefined();
     });
+
+    it('resetMovieStatuses clears or resets matching dayMovieSelections rows while preserving custom formats', async () => {
+      await preferencesRepo.setMovieStatus('Seen Plain', UserMovieStatus.SEEN);
+      await preferencesRepo.setDaySelection('2026-12-20', 'Seen Plain', MovieDayStatus.EXCLUDE);
+
+      await preferencesRepo.setMovieStatus('Seen IMAX', UserMovieStatus.SEEN);
+      await preferencesRepo.setDaySelection('2026-12-20', 'Seen IMAX', MovieDayStatus.EXCLUDE, ['IMAX at AMC']);
+
+      await preferencesRepo.setMovieStatus('Wont Watch', UserMovieStatus.WONT_WATCH);
+      await preferencesRepo.setDaySelection('2026-12-20', 'Wont Watch', MovieDayStatus.EXCLUDE);
+
+      const count = await preferencesRepo.resetMovieStatuses(UserMovieStatus.SEEN);
+      expect(count).toBe(2);
+
+      // Plain excluded row is deleted; custom-format row flips back to INCLUDE with formats intact
+      expect(await db.dayMovieSelections.get('seen plain')).toBeUndefined();
+      const imaxSel = await db.dayMovieSelections.get('seen imax');
+      expect(imaxSel?.status).toBe(MovieDayStatus.INCLUDE);
+      expect(imaxSel?.allowed_formats).toEqual(['IMAX at AMC']);
+
+      // Unrelated WONT_WATCH movie stays excluded
+      const wontWatchSel = await db.dayMovieSelections.get('wont watch');
+      expect(wontWatchSel?.status).toBe(MovieDayStatus.EXCLUDE);
+    });
   });
 });
 

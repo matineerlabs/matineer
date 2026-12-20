@@ -7,6 +7,25 @@ import { cacheRepo } from '../db/repositories/cacheRepo';
 import { preferencesRepo } from '../db/repositories/preferencesRepo';
 import type { MovieResponse, ShowtimesResponse } from '../types/schemas';
 
+export function buildInitialMovieMetadataFromAmc(m: MovieResponse): Record<string, any> | null {
+  if (!(m.rt_score || m.audience_score || m.rated || m.genre || m.plot)) {
+    return null;
+  }
+  return {
+    title: m.title,
+    rt_score: m.rt_score ?? null,
+    audience_score: m.audience_score ?? null,
+    rated: normalizeMpaRating(m.rated) ?? null,
+    genre: m.genre ?? null,
+    plot: m.plot ?? null,
+    poster_url: m.poster_url ?? null,
+    rt_fetch_attempted: Boolean(m.rt_score && m.audience_score),
+    rt_lookup_done: Boolean(m.rt_score && m.audience_score),
+    imdb_fetch_attempted: false,
+    cached_at: Date.now(),
+  };
+}
+
 export async function enrichMoviesWithPreferences(
   rawMovies: MovieResponse[],
   dateStr: string
@@ -32,21 +51,12 @@ export async function enrichMoviesWithPreferences(
 
     // If no metadata record exists yet, but raw AMC showtime already has RT scores or details,
     // seed the cache record with details.
-    if (!meta && (m.rt_score || m.audience_score || m.rated || m.genre || m.plot)) {
-      meta = {
-        title: m.title,
-        rt_score: m.rt_score ?? null,
-        audience_score: m.audience_score ?? null,
-        rated: normalizeMpaRating(m.rated) ?? null,
-        genre: m.genre ?? null,
-        plot: m.plot ?? null,
-        poster_url: m.poster_url ?? null,
-        rt_fetch_attempted: Boolean(m.rt_score && m.audience_score),
-        rt_lookup_done: Boolean(m.rt_score && m.audience_score),
-        imdb_fetch_attempted: false,
-        cached_at: Date.now(),
-      };
-      cacheRepo.saveMovieMetadata(m.title, meta).catch(() => {});
+    if (!meta) {
+      const seeded = buildInitialMovieMetadataFromAmc(m);
+      if (seeded) {
+        meta = seeded;
+        cacheRepo.saveMovieMetadata(m.title, meta).catch(() => {});
+      }
     }
 
     const formats =

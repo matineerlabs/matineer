@@ -10,7 +10,6 @@ export interface AppSettings {
   // Browsing & Display Preferences
   showRatings: boolean;
   rankNonAListLast: boolean;
-  theme: 'dark' | 'light';
 
   // Integrations
   mdblistApiKey: string;
@@ -25,6 +24,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   preferPremiumFormats: true,
   showRatings: true,
   rankNonAListLast: false,
-  theme: 'dark',
   mdblistApiKey: '',
 };

@@ -180,29 +180,6 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
     expect(actions).toContainEqual({ type: 'complete', total: 1 });
   });
 
-  it('supports legacy omdb_api_key parameter as fallback for mdblist_api_key', async () => {
-    (cacheRepo.getShowtimes as any).mockResolvedValue({
-      movies: [
-        { title: 'Gladiator II', runtime_min: 148 },
-      ],
-    });
-    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
-
-    await streamMetadataService({
-      theater_id: 'amc-1',
-      date_str: '2026-10-15',
-      omdb_api_key: 'fallback_key',
-    });
-
-    expect(fetchMetadataSingle).toHaveBeenCalledWith(
-      'Gladiator II',
-      148,
-      2026,
-      'fallback_key',
-      null
-    );
-  });
-
   it('deduplicates fetch requests across multiple showtime cards sharing the same normalized movie key', async () => {
     (cacheRepo.getShowtimes as any).mockResolvedValue({
       movies: [
@@ -428,5 +405,40 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
       },
       expect.any(Function)
     );
+  });
+
+  it('isolates concurrent streams by stream_id so a second tab does not cancel or pollute the first', async () => {
+    (cacheRepo.getShowtimes as any).mockImplementation(async (_p: string, theaterId: string) => ({
+      movies: [{ title: theaterId === 'amc-1' ? 'Movie One' : 'Movie Two', runtime_min: 110 }],
+    }));
+    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
+    (fetchMetadataSingle as any).mockImplementation(async (title: string) => {
+      await new Promise((r) => setTimeout(r, 10));
+      return { title, rt_score: '90%', imdb_rating: '8.0', imdb_fetch_attempted: true };
+    });
+
+    await Promise.all([
+      streamMetadataService({
+        theater_id: 'amc-1',
+        date_str: '2026-10-15',
+        mdblist_api_key: 'valid_key',
+        stream_id: 'tab-1',
+      }),
+      streamMetadataService({
+        theater_id: 'amc-2',
+        date_str: '2026-10-15',
+        mdblist_api_key: 'valid_key',
+        stream_id: 'tab-2',
+      }),
+    ]);
+
+    const payloads = (chrome.runtime.sendMessage as any).mock.calls.map((c: any[]) => c[0].payload);
+    const tab1Payloads = payloads.filter((p: any) => p.stream_id === 'tab-1');
+    const tab2Payloads = payloads.filter((p: any) => p.stream_id === 'tab-2');
+
+    expect(tab1Payloads.some((p: any) => p.type === 'movie_updated' && p.title === 'Movie One')).toBe(true);
+    expect(tab1Payloads.some((p: any) => p.type === 'complete' && p.total === 1)).toBe(true);
+    expect(tab2Payloads.some((p: any) => p.type === 'movie_updated' && p.title === 'Movie Two')).toBe(true);
+    expect(tab2Payloads.some((p: any) => p.type === 'complete' && p.total === 1)).toBe(true);
   });
 });
