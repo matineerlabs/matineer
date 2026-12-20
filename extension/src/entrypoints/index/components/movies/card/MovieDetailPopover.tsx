@@ -299,7 +299,7 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
         </div>
 
         {plot && (
-          <p className="text-xs text-ts-text/90 leading-relaxed line-clamp-4 pt-2.5 border-t border-ts-border/70">
+          <p className="text-xs text-ts-text/90 leading-relaxed pt-2.5 border-t border-ts-border/70">
             {plot}
           </p>
         )}

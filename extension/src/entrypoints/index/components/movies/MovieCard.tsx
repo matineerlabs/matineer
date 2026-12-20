@@ -331,8 +331,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               movie={movie}
               placement={detailPlacement}
               isOpen={isDetailHovered}
-              anchorRef={detailTriggerRef}
-              verticalAnchorRef={titleRef}
+              anchorRef={titleRef}
               onMouseEnter={handleDetailMouseEnter}
               onMouseLeave={handleDetailMouseLeave}
             />
