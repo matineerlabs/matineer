@@ -145,6 +145,10 @@ export const MovieDetailPopover: React.FC<MovieDetailPopoverProps> = ({
             {plot}
           </p>
         )}
+
+        <p className="text-[9.5px] italic text-ts-outline leading-tight pt-0.5">
+          Auto-matched; ratings and details may occasionally be inaccurate.
+        </p>
       </div>
     </div>
   );
