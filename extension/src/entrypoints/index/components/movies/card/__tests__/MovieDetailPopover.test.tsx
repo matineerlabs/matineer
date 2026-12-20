@@ -46,22 +46,24 @@ describe("MovieDetailPopover", () => {
     root = null;
   });
 
-  it("renders genres and synopsis without redundant row metadata", () => {
+  it("renders title, runtime, MPAA rating, review ratings, genres, and synopsis", () => {
     const movie = createMockMovie();
     act(() => {
       root?.render(<MovieDetailPopover movie={movie} />);
     });
 
+    expect(container?.textContent).toContain("Dune: Part Two");
+    expect(container?.textContent).toContain("2h 46m");
+    expect(container?.textContent).toContain("PG-13");
+    expect(container?.textContent).toContain("92%");
+    expect(container?.textContent).toContain("95%");
+    expect(container?.textContent).toContain("8.5");
     expect(container?.textContent).toContain("Action");
     expect(container?.textContent).toContain("Adventure");
     expect(container?.textContent).toContain("Sci-Fi");
     expect(container?.textContent).toContain(
       "Paul Atreides unites with Chani and the Fremen while seeking revenge."
     );
-    expect(container?.textContent).not.toContain("Dune: Part Two");
-    expect(container?.textContent).not.toContain("2h 46m");
-    expect(container?.textContent).not.toContain("PG-13");
-    expect(container?.textContent).not.toContain("92%");
     expect(container?.textContent).not.toContain("Fan Faves");
     expect(container?.textContent).not.toContain("Dolby Cinema at AMC");
   });

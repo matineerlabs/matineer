@@ -70,6 +70,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const detailTriggerRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (isDetailHovered) {
@@ -213,6 +214,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             {/* Row 1: Title + Specs (Runtime, MPAA) + Ratings Capsule + Badges */}
             <div className="flex items-center flex-wrap gap-1.5">
               <h3
+                ref={titleRef}
                 tabIndex={hasRichDetails ? 0 : undefined}
                 aria-expanded={hasRichDetails ? isDetailHovered : undefined}
                 className={`font-headline font-semibold text-ts-text text-[15px] leading-snug mr-1 break-words ${
@@ -329,6 +331,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               movie={movie}
               placement={detailPlacement}
               isOpen={isDetailHovered}
+              anchorRef={detailTriggerRef}
+              verticalAnchorRef={titleRef}
               onMouseEnter={handleDetailMouseEnter}
               onMouseLeave={handleDetailMouseLeave}
             />
