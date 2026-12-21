@@ -14,6 +14,7 @@ export interface SchedulesTabProps {
   pinnedShowing?: PinnedShowing | null;
   isScheduleSaved?: (schedule: Schedule) => boolean;
   onToggleSaveSchedule?: (schedule: Schedule) => void;
+  isActive?: boolean;
 }
 
 interface EmptyScheduleNoticeProps {
@@ -150,6 +151,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   pinnedShowing = null,
   isScheduleSaved,
   onToggleSaveSchedule,
+  isActive = true,
 }) => {
   const marathonConfig = useOptionalMarathonConfig();
   const numMovies = propNumMovies ?? marathonConfig?.numMovies ?? 3;
@@ -171,22 +173,55 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   const incomingWithKeys = getWithKeys(safeSchedules);
   const incomingSig = getSig(incomingWithKeys);
 
-  // Swap-out / fade-in transition state so old cards exit cleanly before new ones enter
+  // Swap-out / waterfall entrance transition state so old cards exit cleanly before new ones cascade in
   const listRef = useRef<HTMLDivElement>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cascadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<Animation | null>(null);
   const pendingEnterRef = useRef(false);
+  const prevIsActiveRef = useRef(isActive);
   const latestRef = useRef({ schedules: safeSchedules, sig: incomingSig });
   latestRef.current = { schedules: safeSchedules, sig: incomingSig };
+
+  const [shouldCascade, setShouldCascade] = useState(false);
 
   const [displayed, setDisplayed] = useState(() => ({
     schedules: safeSchedules,
     sig: incomingSig,
   }));
 
-  useEffect(() => {
+  const triggerWaterfall = () => {
+    if (cascadeTimerRef.current) {
+      clearTimeout(cascadeTimerRef.current);
+    }
+    setShouldCascade(true);
+    cascadeTimerRef.current = setTimeout(() => {
+      cascadeTimerRef.current = null;
+      setShouldCascade(false);
+    }, 560);
+  };
+
+  useLayoutEffect(() => {
+    const wasActive = prevIsActiveRef.current;
+    prevIsActiveRef.current = isActive;
+
+    const justActivated = !wasActive && isActive;
     const listEl = listRef.current;
-    const isVisible = !!listEl && listEl.offsetParent !== null;
+    const isVisible = isActive && !!listEl && listEl.offsetParent !== null;
+
+    if (!isActive || justActivated) {
+      if (swapTimerRef.current) {
+        clearTimeout(swapTimerRef.current);
+        swapTimerRef.current = null;
+      }
+      activeAnimRef.current?.cancel();
+      activeAnimRef.current = null;
+      pendingEnterRef.current = false;
+      if (incomingSig !== displayed.sig) {
+        setDisplayed({ schedules: safeSchedules, sig: incomingSig });
+      }
+      return;
+    }
 
     if (incomingSig === displayed.sig) {
       if (swapTimerRef.current) {
@@ -208,7 +243,6 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
 
     const shouldEnterOnly =
       isVisible &&
-      typeof listEl?.animate === "function" &&
       displayed.schedules.length === 0 &&
       safeSchedules.length > 0;
 
@@ -246,33 +280,29 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
         sig: latestRef.current.sig,
       });
     }, 90);
-  }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules]);
+  }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules, isActive]);
 
   useLayoutEffect(() => {
     if (!pendingEnterRef.current) return;
     pendingEnterRef.current = false;
 
-    const listEl = listRef.current;
     activeAnimRef.current?.cancel();
     activeAnimRef.current = null;
 
-    if (!listEl || typeof listEl.animate !== "function") return;
-    const enterAnim = listEl.animate(
-      [
-        { opacity: 0, transform: "translateY(5px)" },
-        { opacity: 1, transform: "translateY(0)" },
-      ],
-      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-    );
-    enterAnim?.finished?.catch(() => {});
-    activeAnimRef.current = enterAnim;
-  }, [displayed.sig]);
+    if (displayed.schedules.length > 0) {
+      triggerWaterfall();
+    }
+  }, [displayed.sig, displayed.schedules.length]);
 
   useEffect(() => {
     return () => {
       if (swapTimerRef.current) {
         clearTimeout(swapTimerRef.current);
         swapTimerRef.current = null;
+      }
+      if (cascadeTimerRef.current) {
+        clearTimeout(cascadeTimerRef.current);
+        cascadeTimerRef.current = null;
       }
       activeAnimRef.current?.cancel();
       activeAnimRef.current = null;
@@ -339,7 +369,19 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
         ) : (
           <>
             {strictSchedules.map(({ schedule, key }, idx) => (
-              <div key={key} data-schedule-id={key}>
+              <div
+                key={key}
+                data-schedule-id={key}
+                className={shouldCascade ? "animate-card-cascade" : undefined}
+                style={
+                  shouldCascade
+                    ? {
+                        animationDelay: `${Math.min(idx * 35, 245)}ms`,
+                        animationFillMode: "both",
+                      }
+                    : undefined
+                }
+              >
                 <ScheduleCard
                   schedule={schedule}
                   rank={idx + 1}
@@ -369,7 +411,19 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
             )}
 
             {relaxedSchedules.map(({ schedule, key }, idx) => (
-              <div key={key} data-schedule-id={key}>
+              <div
+                key={key}
+                data-schedule-id={key}
+                className={shouldCascade ? "animate-card-cascade" : undefined}
+                style={
+                  shouldCascade
+                    ? {
+                        animationDelay: `${Math.min((strictSchedules.length + idx) * 35, 245)}ms`,
+                        animationFillMode: "both",
+                      }
+                    : undefined
+                }
+              >
                 <ScheduleCard
                   schedule={schedule}
                   rank={strictSchedules.length + idx + 1}

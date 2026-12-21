@@ -281,7 +281,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     cascadeTimerRef.current = setTimeout(() => {
       cascadeTimerRef.current = null;
       setShouldCascade(false);
-    }, 480);
+    }, 560);
   };
 
   useLayoutEffect(() => {
@@ -794,7 +794,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               style={
                 !isHighlighted && applyCascade
                   ? {
-                      animationDelay: `${Math.min(cascadeIndex * 25, 200)}ms`,
+                      animationDelay: `${Math.min(cascadeIndex * 35, 245)}ms`,
                       animationFillMode: "both",
                     }
                   : undefined

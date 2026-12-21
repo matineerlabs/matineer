@@ -915,6 +915,7 @@ const AppContent: React.FC = () => {
                     pinnedShowing={effectivePinnedShowing}
                     isScheduleSaved={handleIsScheduleSaved}
                     onToggleSaveSchedule={handleToggleSaveCurrentSchedule}
+                    isActive={activeTab === "schedules"}
                   />
                 </div>
               </div>
