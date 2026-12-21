@@ -216,7 +216,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("Clearing AMC waiting room...");
+    expect(container?.textContent).toContain("Waiting for AMC...");
     expect(container?.querySelector('[data-testid="queue-animation"]')).toBeTruthy();
     const viewBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("View AMC Tab")

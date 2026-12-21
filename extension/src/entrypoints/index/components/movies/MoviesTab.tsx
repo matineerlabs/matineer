@@ -534,10 +534,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
               <QueueAnimation size="sm" />
               <div className="leading-tight min-w-0">
                 <span className="text-xs sm:text-sm font-semibold text-ts-text block truncate">
-                  Clearing AMC waiting room...
+                  Waiting for AMC...
                 </span>
                 <span className="text-[11px] text-ts-muted block mt-0.5 truncate">
-                  Opened an AMC tab in the background — showtimes will load automatically in a moment.
+                  You&apos;re in AMC&apos;s queue — opened a background tab and showtimes will load automatically in a moment.
                 </span>
               </div>
             </div>
@@ -591,7 +591,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 AMC&apos;s waiting room needs a quick check
               </h3>
               <p className="text-xs text-ts-muted leading-relaxed text-pretty">
-                AMC is taking a moment longer than usual or showing a quick verification check. Switch to the tab to complete it and Matineer will automatically close it and load your showtimes.
+                The waiting room is taking longer than usual or showing a quick verification check. Switch to the tab to complete it and Matineer will automatically close it and load your showtimes.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -622,11 +622,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
     const manualDescription =
       queueState.reason === "closed"
-        ? "The AMC waiting-room tab was closed before it finished loading. Reopen it to clear the check and Matineer will close it automatically once you're through."
+        ? "The AMC waiting-room tab was closed before it finished loading. Reopen it to complete the check and Matineer will close it automatically once you're through."
         : queueState.reason === "abandoned"
         ? "Matineer stopped watching the AMC tab after it navigated away. Open the waiting room again to finish loading showtimes."
         : queueState.reason === "bot_challenge"
-        ? "AMC asked for a quick browser verification check before returning showtimes. Open AMC to clear it and Matineer will automatically close the tab and resume."
+        ? "AMC asked for a quick browser verification check before returning showtimes. Open AMC to complete it and Matineer will automatically close the tab and resume."
         : "AMC's waiting room is still active. Open the waiting room tab to complete the check and Matineer will automatically close it and load your showtimes.";
 
     return (
