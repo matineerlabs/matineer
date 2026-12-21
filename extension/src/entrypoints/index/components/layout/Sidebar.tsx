@@ -24,6 +24,7 @@ export interface SidebarProps {
   todayStr?: string;
   onSelectDate: (d: string) => void;
   isScraping: boolean;
+  highlightDatePicker?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -42,6 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   todayStr,
   onSelectDate,
   isScraping,
+  highlightDatePicker = false,
 }) => {
   return (
     <aside className="w-[268px] bg-ts-dim border-r border-ts-border flex flex-col h-full overflow-y-auto p-3.5 space-y-3 text-sm flex-shrink-0 relative z-20">
@@ -84,6 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         selectedTheaterId={selectedTheaterId}
         onSelectDate={onSelectDate}
         isScraping={isScraping}
+        highlightDatePicker={highlightDatePicker}
       />
 
       {/* 2. Scheduling Rules */}
