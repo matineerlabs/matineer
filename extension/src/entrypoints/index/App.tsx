@@ -228,6 +228,7 @@ const AppContent: React.FC = () => {
     movies,
     setMovies,
     showtimesUrl,
+    lastFetchedAt,
     settledKey,
     isScraping,
     isCheckingCache,
@@ -870,6 +871,7 @@ const AppContent: React.FC = () => {
                     selectedTheaterId={effectiveMoviesTheaterId}
                     theaterName={currentTheater?.name || ""}
                     showtimesUrl={effectiveShowtimesUrl}
+                    lastFetchedAt={lastFetchedAt}
                     metadataProgress={effectiveMetadataProgress}
                     metadataError={effectiveMetadataError}
                     onDismissMetadataError={dismissMetadataError}

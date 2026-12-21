@@ -96,6 +96,7 @@ export interface ShowtimesResponse {
   movies: MovieResponse[];
   total_showings: number;
   showtimes_url?: string;
+  fetched_at?: number;
 }
 
 export interface RemoteStatusResponse {

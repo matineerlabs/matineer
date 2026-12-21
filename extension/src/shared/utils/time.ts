@@ -58,6 +58,16 @@ export function minutesToTimeStr(minutes: number, includePeriod: boolean = true)
 export const minutesToTimeString = minutesToTimeStr;
 
 /**
+ * Formats an epoch timestamp (ms) into compact 12-hour time like "9:05am" or "12:30pm".
+ */
+export function formatTimestampTime(timestamp: number): string {
+  if (!Number.isFinite(timestamp)) return '';
+  const dt = new Date(timestamp);
+  if (Number.isNaN(dt.getTime())) return '';
+  return minutesToTimeStr(dt.getHours() * 60 + dt.getMinutes());
+}
+
+/**
  * Formats a duration in minutes as compact hours and minutes (e.g. "45m", "1h", "1h 15m").
  */
 export function formatDurationMinutes(totalMinutes: number): string {

@@ -238,6 +238,7 @@ export async function getCachedShowtimesService(
     movies: enriched.movies,
     total_showings: enriched.total_showings,
     showtimes_url: cleanCachedBase ? `${cleanCachedBase}?date=${date_str}` : undefined,
+    fetched_at: typeof cachedShowtimes.fetched_at === 'number' ? cachedShowtimes.fetched_at : undefined,
   };
 }
 
@@ -260,6 +261,8 @@ export async function ingestShowtimesService(
   const theaterObj = theaters.find((t: any) => t.id === theater_id);
   const theater_name = params.theater_name || theaterObj?.name || 'AMC Theatre';
 
+  const fetched_at = Date.now();
+
   // Only persist non-empty schedules into IndexedDB so unposted future dates never
   // overwrite a full-day cache.
   if (theater_id && date_str && rawMovies.length > 0) {
@@ -268,7 +271,8 @@ export async function ingestShowtimesService(
       theater_name,
       date: date_str,
       movies: rawMovies,
-    });
+      fetched_at,
+    }, fetched_at);
   }
 
   const enriched = await enrichMoviesWithPreferences(rawMovies, date_str);
@@ -280,5 +284,6 @@ export async function ingestShowtimesService(
     movies: enriched.movies,
     total_showings: enriched.total_showings,
     showtimes_url,
+    fetched_at,
   };
 }

@@ -3,7 +3,7 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Info, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
 import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, QueueWaitingState, ShowingItem } from "../../types/api";
-import { formatFriendlyDate } from "../../../../shared/utils/time";
+import { formatFriendlyDate, formatTimestampTime } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
 import { QueueAnimation } from "./QueueAnimation";
 import { useInactiveMoviesTransition } from "./useInactiveMoviesTransition";
@@ -22,6 +22,7 @@ interface MoviesTabProps {
   selectedTheaterId?: string;
   theaterName?: string;
   showtimesUrl?: string;
+  lastFetchedAt?: number | null;
   metadataProgress?: MetadataProgressState;
   metadataError?: MetadataErrorState | null;
   onDismissMetadataError?: () => void;
@@ -141,6 +142,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   selectedTheaterId = "",
   theaterName = "",
   showtimesUrl = "",
+  lastFetchedAt = null,
   metadataProgress,
   metadataError = null,
   onDismissMetadataError,
@@ -201,6 +203,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     key: string;
   } | null>(null);
   const safeShowtimesUrl = useMemo(() => safeHttpUrl(showtimesUrl), [showtimesUrl]);
+  const lastFetchedLabel = useMemo(
+    () => (typeof lastFetchedAt === "number" ? formatTimestampTime(lastFetchedAt) : ""),
+    [lastFetchedAt]
+  );
 
   // Close header overflow menu on outside click or Escape
   useClickOutside({
@@ -237,11 +243,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   }, [contextKey, isLoading, loadError]);
   const moviesListRef = useRef<HTMLDivElement>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cascadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<Animation | null>(null);
   const pendingEnterRef = useRef(false);
+  const hasInitialAnimatedRef = useRef(false);
   const prevLoadingRef = useRef(isLoading);
   const latestMoviesRef = useRef({ movies, key: contextKey });
   latestMoviesRef.current = { movies, key: contextKey };
+
+  const [shouldCascade, setShouldCascade] = useState(false);
 
   const [displayedMoviesState, setDisplayedMoviesState] = useState(() => ({
     movies,
@@ -254,13 +264,29 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
         clearTimeout(swapTimerRef.current);
         swapTimerRef.current = null;
       }
+      if (cascadeTimerRef.current) {
+        clearTimeout(cascadeTimerRef.current);
+        cascadeTimerRef.current = null;
+      }
       activeAnimRef.current?.cancel();
       activeAnimRef.current = null;
     };
   }, []);
 
+  const triggerWaterfall = () => {
+    if (cascadeTimerRef.current) {
+      clearTimeout(cascadeTimerRef.current);
+    }
+    setShouldCascade(true);
+    cascadeTimerRef.current = setTimeout(() => {
+      cascadeTimerRef.current = null;
+      setShouldCascade(false);
+    }, 480);
+  };
+
   useLayoutEffect(() => {
     const justFinishedLoading = prevLoadingRef.current && !isLoading;
+    const initialLoad = !hasInitialAnimatedRef.current && !isLoading && movies.length > 0;
     prevLoadingRef.current = isLoading;
 
     const listEl = moviesListRef.current;
@@ -277,17 +303,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       if (movies !== displayedMoviesState.movies) {
         setDisplayedMoviesState({ movies, key: contextKey });
       }
-      if (justFinishedLoading && isVisible && movies.length > 0 && typeof listEl?.animate === "function") {
-        (activeAnimRef.current as Animation | null)?.cancel();
-        const anim = listEl.animate(
-          [
-            { opacity: 0, transform: "translateY(5px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-        );
-        anim?.finished?.catch(() => {});
-        activeAnimRef.current = anim;
+      if ((justFinishedLoading || initialLoad) && isVisible && movies.length > 0) {
+        hasInitialAnimatedRef.current = true;
+        activeAnimRef.current?.cancel();
+        activeAnimRef.current = null;
+        triggerWaterfall();
       }
       return;
     }
@@ -338,21 +358,14 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     if (!pendingEnterRef.current) return;
     pendingEnterRef.current = false;
 
-    const listEl = moviesListRef.current;
     activeAnimRef.current?.cancel();
     activeAnimRef.current = null;
 
-    if (!listEl || typeof listEl.animate !== "function") return;
-    const enterAnim = listEl.animate(
-      [
-        { opacity: 0, transform: "translateY(5px)" },
-        { opacity: 1, transform: "translateY(0)" },
-      ],
-      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-    );
-    enterAnim?.finished?.catch(() => {});
-    activeAnimRef.current = enterAnim;
-  }, [displayedMoviesState.key]);
+    if (displayedMoviesState.movies.length > 0) {
+      hasInitialAnimatedRef.current = true;
+      triggerWaterfall();
+    }
+  }, [displayedMoviesState.key, displayedMoviesState.movies.length]);
 
   const effectiveMoviesList =
     displayedMoviesState.key === contextKey ? movies : displayedMoviesState.movies;
@@ -748,10 +761,12 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
   const renderMovieItem = (
     { movie: m, departing, collapsing }: { movie: Movie; departing: boolean; collapsing: boolean },
-    hideStatusBadge = false
+    hideStatusBadge = false,
+    cascadeIndex?: number
   ) => {
     const isCollapsing = departing && collapsing;
     const isHighlighted = !departing && restoredTitle === m.title;
+    const applyCascade = shouldCascade && !departing && !hideStatusBadge && cascadeIndex !== undefined;
     return (
       <div
         key={m.title}
@@ -768,7 +783,23 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
       >
         <div className={departing ? "overflow-hidden" : "min-h-0"}>
           <div className={`pb-2.5 ${!hideStatusBadge && isHighlighted ? "rounded-md" : ""}`}>
-            <div className={isHighlighted ? "animate-card-restored" : ""}>
+            <div
+              className={
+                isHighlighted
+                  ? "animate-card-restored"
+                  : applyCascade
+                  ? "animate-card-cascade"
+                  : ""
+              }
+              style={
+                !isHighlighted && applyCascade
+                  ? {
+                      animationDelay: `${Math.min(cascadeIndex * 25, 200)}ms`,
+                      animationFillMode: "both",
+                    }
+                  : undefined
+              }
+            >
               <MovieCard
                 movie={m}
                 hideStatusBadge={hideStatusBadge}
@@ -1040,10 +1071,17 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                         setHeaderMenuOpen(false);
                         onRefreshShowtimes();
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-center space-x-2.5 transition-colors"
+                      className="w-full px-3 py-2 text-left text-xs text-ts-text hover:bg-ts-card flex items-start space-x-2.5 transition-colors"
                     >
-                      <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0" />
-                      <span>Refresh Showtimes</span>
+                      <RotateCw className="w-3.5 h-3.5 text-[#ADC6FF] flex-shrink-0 mt-0.5" />
+                      <div className="flex flex-col min-w-0">
+                        <span>Refresh Showtimes</span>
+                        {lastFetchedLabel && (
+                          <span className="text-[11px] font-normal text-ts-muted leading-tight mt-0.5 tabular-nums">
+                            Last fetched {lastFetchedLabel}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   )}
                   {safeShowtimesUrl && (
@@ -1126,8 +1164,8 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
             </div>
           </div>
         ) : (
-          mergeWithDeparting(sortedActive || [], "active").map((entry) =>
-            renderMovieItem(entry)
+          mergeWithDeparting(sortedActive || [], "active").map((entry, idx) =>
+            renderMovieItem(entry, false, idx)
           )
         )}
       </div>

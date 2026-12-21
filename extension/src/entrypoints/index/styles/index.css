@@ -153,7 +153,7 @@
 }
 
 .animate-card-cascade {
-  animation: cardCascadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cardCascadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Snappy Break Card Ease-in */
