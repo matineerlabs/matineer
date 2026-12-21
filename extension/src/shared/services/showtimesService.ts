@@ -6,6 +6,72 @@ import theaters from '../data/amc_theaters.json';
 import { cacheRepo } from '../db/repositories/cacheRepo';
 import { preferencesRepo } from '../db/repositories/preferencesRepo';
 import type { MovieResponse, ShowtimesResponse } from '../types/schemas';
+import {
+  AMC_ORIGIN,
+  hasAmcShowtimesHtml,
+  isAmcBotChallengeHtml,
+  isAmcQueueHtml,
+  isAmcQueueUrl,
+  isAmcShowtimesUrl,
+} from '../utils/amcQueue';
+
+export type FetchAmcHtmlResult =
+  | { status: 'ok'; html: string; showtimes_url: string }
+  | { status: 'queue_required'; reason: 'queue' | 'bot_challenge'; showtimes_url: string };
+
+function isExternalRedirect(responseUrl: string | undefined): boolean {
+  if (!responseUrl) return false;
+  try {
+    return new URL(responseUrl).origin !== AMC_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchAmcShowtimesHtml(url: string): Promise<FetchAmcHtmlResult> {
+  if (!isAmcShowtimesUrl(url)) {
+    throw new Error('Invalid AMC showtimes URL.');
+  }
+
+  const res = await fetch(url, {
+    credentials: 'include',
+    referrerPolicy: 'no-referrer',
+    headers: {
+      Accept:
+        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+  });
+
+  if (isAmcQueueUrl(res.url) || isExternalRedirect(res.url)) {
+    return { status: 'queue_required', reason: 'queue', showtimes_url: url };
+  }
+
+  const html = await res.text();
+
+  if (res.ok && hasAmcShowtimesHtml(html)) {
+    return { status: 'ok', html, showtimes_url: res.url || url };
+  }
+
+  if (isAmcQueueHtml(html)) {
+    return { status: 'queue_required', reason: 'queue', showtimes_url: url };
+  }
+
+  if (
+    isAmcBotChallengeHtml(html) ||
+    res.status === 403 ||
+    res.status === 202 ||
+    res.status === 429
+  ) {
+    return { status: 'queue_required', reason: 'bot_challenge', showtimes_url: url };
+  }
+
+  if (!res.ok) {
+    throw new Error(`AMC returned HTTP ${res.status}`);
+  }
+
+  return { status: 'ok', html, showtimes_url: res.url || url };
+}
 
 export function buildInitialMovieMetadataFromAmc(m: MovieResponse): Record<string, any> | null {
   if (!(m.rt_score || m.audience_score || m.rated || m.genre || m.plot)) {
@@ -164,7 +230,6 @@ export interface IngestShowtimesParams {
   date_str: string;
   showtimes_url: string;
   movies: MovieResponse[];
-  amc_filters_active?: boolean;
 }
 
 export async function ingestShowtimesService(
@@ -172,15 +237,15 @@ export async function ingestShowtimesService(
 ): Promise<ShowtimesResponse> {
   const providerId = 'amc';
   const theater_id = resolveTheaterId(params.theater_id);
-  const { date_str, showtimes_url, amc_filters_active } = params;
+  const { date_str, showtimes_url } = params;
   const rawMovies: MovieResponse[] = params.movies || [];
 
   const theaterObj = theaters.find((t: any) => t.id === theater_id);
   const theater_name = params.theater_name || theaterObj?.name || 'AMC Theatre';
 
-  // Only persist non-empty, unfiltered schedules into IndexedDB so filtered AMC views
-  // or unposted future dates never overwrite a full-day cache.
-  if (theater_id && date_str && rawMovies.length > 0 && !amc_filters_active) {
+  // Only persist non-empty schedules into IndexedDB so unposted future dates never
+  // overwrite a full-day cache.
+  if (theater_id && date_str && rawMovies.length > 0) {
     await cacheRepo.saveShowtimes(providerId, theater_id, date_str, {
       theater_id,
       theater_name,

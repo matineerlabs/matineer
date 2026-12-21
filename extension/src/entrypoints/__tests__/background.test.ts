@@ -1,9 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const pruneExpiredMock = vi.fn().mockResolvedValue({ showtimesPruned: 0, metadataPruned: 0 });
+const fetchAmcShowtimesHtmlMock = vi.fn().mockResolvedValue({
+  status: 'ok',
+  html: '<div id="showtime-results"></div>',
+  showtimes_url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes',
+});
 const ingestShowtimesMock = vi.fn().mockResolvedValue({ theater_id: 'amc-1', movies: [] });
-const setTabOverlayMock = vi.fn().mockResolvedValue({ success: true, open: true });
-const getTabOverlayMock = vi.fn().mockResolvedValue({ open: true });
+const startAmcQueueTabMock = vi.fn().mockResolvedValue({ success: true, tab_id: 42, reused: false });
+const focusAmcQueueTabMock = vi.fn().mockResolvedValue({ success: true });
+const cancelAmcQueueTabMock = vi.fn().mockResolvedValue({ success: true });
+const handleQueueTabUpdatedMock = vi.fn().mockResolvedValue(undefined);
+const handleQueueTabActivatedMock = vi.fn().mockResolvedValue(undefined);
+const handleQueueTabRemovedMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../../shared/db/repositories/cacheRepo', () => ({
   cacheRepo: {
@@ -13,15 +22,18 @@ vi.mock('../../shared/db/repositories/cacheRepo', () => ({
 }));
 
 vi.mock('../../shared/services/showtimesService', () => ({
+  fetchAmcShowtimesHtml: fetchAmcShowtimesHtmlMock,
   getCachedShowtimesService: vi.fn().mockResolvedValue(null),
   ingestShowtimesService: ingestShowtimesMock,
 }));
 
-vi.mock('../../shared/services/tabOverlayService', () => ({
-  getOpenOverlayTabIds: vi.fn().mockResolvedValue([]),
-  getTabOverlayState: getTabOverlayMock,
-  removeTabOverlayState: vi.fn().mockResolvedValue(undefined),
-  setTabOverlayStateForTab: setTabOverlayMock,
+vi.mock('../../shared/services/queueTabService', () => ({
+  startAmcQueueTab: startAmcQueueTabMock,
+  focusAmcQueueTab: focusAmcQueueTabMock,
+  cancelAmcQueueTab: cancelAmcQueueTabMock,
+  handleQueueTabUpdated: handleQueueTabUpdatedMock,
+  handleQueueTabActivated: handleQueueTabActivatedMock,
+  handleQueueTabRemoved: handleQueueTabRemovedMock,
 }));
 
 vi.mock('../../shared/services/solverService', () => ({
@@ -39,11 +51,17 @@ vi.mock('../../shared/config/remoteStatus', () => ({
 
 describe('background entrypoint', () => {
   let messageListener: ((message: any, sender: any, sendResponse: any) => boolean) | undefined;
+  let updatedListener: ((tabId: number, changeInfo: any, tab: any) => void) | undefined;
+  let activatedListener: ((activeInfo: any) => void) | undefined;
+  let removedListener: ((tabId: number) => void) | undefined;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.resetModules();
     messageListener = undefined;
+    updatedListener = undefined;
+    activatedListener = undefined;
+    removedListener = undefined;
 
     (globalThis as any).defineBackground = (fn: () => void) => {
       fn();
@@ -62,7 +80,21 @@ describe('background entrypoint', () => {
         onInstalled: { addListener: vi.fn() },
       },
       tabs: {
-        onRemoved: { addListener: vi.fn() },
+        onUpdated: {
+          addListener: vi.fn((cb) => {
+            updatedListener = cb;
+          }),
+        },
+        onActivated: {
+          addListener: vi.fn((cb) => {
+            activatedListener = cb;
+          }),
+        },
+        onRemoved: {
+          addListener: vi.fn((cb) => {
+            removedListener = cb;
+          }),
+        },
       },
       action: {
         onClicked: { addListener: vi.fn() },
@@ -76,69 +108,112 @@ describe('background entrypoint', () => {
     expect(pruneExpiredMock).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects extension-only actions from non-extension origins', () => {
-    const sendResponse = vi.fn();
-    const handled = messageListener!(
-      { action: 'CLEAR_CACHE', payload: { target: 'all' } },
-      { url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes' },
-      sendResponse
-    );
-    expect(handled).toBe(false);
-    expect(sendResponse).not.toHaveBeenCalled();
-  });
-
-  it('rejects INGEST_AMC_SHOWTIMES from untrusted origins and queue origin', () => {
+  it('rejects all background actions from non-extension origins', () => {
     const sendResponse = vi.fn();
     expect(
       messageListener!(
-        { action: 'INGEST_AMC_SHOWTIMES', payload: {} },
-        { url: 'https://evil.example.com/page' },
+        { action: 'CLEAR_CACHE', payload: { target: 'all' } },
+        { url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes' },
         sendResponse
       )
     ).toBe(false);
     expect(
       messageListener!(
         { action: 'INGEST_AMC_SHOWTIMES', payload: {} },
+        { url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes' },
+        sendResponse
+      )
+    ).toBe(false);
+    expect(
+      messageListener!(
+        { action: 'START_AMC_QUEUE_TAB', payload: {} },
         { url: 'https://queue.amctheatres.com/wait' },
         sendResponse
       )
     ).toBe(false);
     expect(ingestShowtimesMock).not.toHaveBeenCalled();
+    expect(startAmcQueueTabMock).not.toHaveBeenCalled();
+    expect(sendResponse).not.toHaveBeenCalled();
   });
 
-  it('allows INGEST_AMC_SHOWTIMES from www.amctheatres.com', async () => {
+  it('routes INGEST_AMC_SHOWTIMES and queue tab actions from extension pages', async () => {
     const sendResponse = vi.fn();
-    const handled = messageListener!(
-      { action: 'INGEST_AMC_SHOWTIMES', payload: { theater_id: 'amc-1' } },
-      { url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes' },
-      sendResponse
-    );
-    expect(handled).toBe(true);
-    await vi.waitFor(() => {
-      expect(ingestShowtimesMock).toHaveBeenCalledWith({ theater_id: 'amc-1' });
-      expect(sendResponse).toHaveBeenCalled();
-    });
-  });
+    const extSender = {
+      url: 'chrome-extension://test-ext-id/index.html',
+      tab: { id: 12, index: 3 },
+    };
 
-  it('allows GET_TAB_OVERLAY_STATE from AMC and queue origins, but rejects other origins', async () => {
-    const sendResponse = vi.fn();
     expect(
       messageListener!(
-        { action: 'GET_TAB_OVERLAY_STATE' },
-        { url: 'https://evil.example.com/', tab: { id: 7 } },
+        { action: 'FETCH_AMC_HTML', payload: { url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes' } },
+        extSender,
         sendResponse
       )
-    ).toBe(false);
+    ).toBe(true);
+    await vi.waitFor(() => {
+      expect(fetchAmcShowtimesHtmlMock).toHaveBeenCalledWith(
+        'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes'
+      );
+    });
 
-    const handled = messageListener!(
-      { action: 'GET_TAB_OVERLAY_STATE' },
-      { url: 'https://queue.amctheatres.com/?c=amc', tab: { id: 7 } },
+    expect(
+      messageListener!(
+        { action: 'INGEST_AMC_SHOWTIMES', payload: { theater_id: 'amc-1' } },
+        extSender,
+        sendResponse
+      )
+    ).toBe(true);
+    await vi.waitFor(() => {
+      expect(ingestShowtimesMock).toHaveBeenCalledWith({ theater_id: 'amc-1' });
+    });
+
+    expect(
+      messageListener!(
+        {
+          action: 'START_AMC_QUEUE_TAB',
+          payload: {
+            url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes',
+            theater_id: 'amc-1',
+            date_str: '2026-12-20',
+            active: false,
+          },
+        },
+        extSender,
+        sendResponse
+      )
+    ).toBe(true);
+    await vi.waitFor(() => {
+      expect(startAmcQueueTabMock).toHaveBeenCalledWith({
+        url: 'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes',
+        theaterId: 'amc-1',
+        dateStr: '2026-12-20',
+        openerTabId: 12,
+        openerTabIndex: 3,
+        active: false,
+      });
+    });
+
+    messageListener!({ action: 'FOCUS_AMC_QUEUE_TAB', payload: { tab_id: 42 } }, extSender, sendResponse);
+    await vi.waitFor(() => {
+      expect(focusAmcQueueTabMock).toHaveBeenCalledWith(42);
+    });
+
+    messageListener!(
+      { action: 'CANCEL_AMC_QUEUE_TAB', payload: { tab_id: 42, close_tab: true } },
+      extSender,
       sendResponse
     );
-    expect(handled).toBe(true);
     await vi.waitFor(() => {
-      expect(getTabOverlayMock).toHaveBeenCalledWith(7);
-      expect(sendResponse).toHaveBeenCalledWith({ open: true });
+      expect(cancelAmcQueueTabMock).toHaveBeenCalledWith({ tabId: 42, closeTab: true });
     });
+  });
+
+  it('wires chrome.tabs.onUpdated, onActivated, and onRemoved to queueTabService', () => {
+    updatedListener?.(42, { status: 'complete' }, { id: 42 });
+    activatedListener?.({ tabId: 12, windowId: 1 });
+    removedListener?.(42);
+    expect(handleQueueTabUpdatedMock).toHaveBeenCalledWith(42, { status: 'complete' }, { id: 42 });
+    expect(handleQueueTabActivatedMock).toHaveBeenCalledWith({ tabId: 12, windowId: 1 });
+    expect(handleQueueTabRemovedMock).toHaveBeenCalledWith(42);
   });
 });

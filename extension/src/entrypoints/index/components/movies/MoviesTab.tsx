@@ -2,9 +2,10 @@ import { MovieDayStatus, UserMovieStatus } from '../../../../shared/types/movie'
 import { useClickOutside } from "../../hooks/useClickOutside";
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { AlertTriangle, Ban, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, ExternalLink, Eye, EyeOff, Film, Info, Loader2, MapPin, RotateCw, Sparkles, X } from "lucide-react";
-import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, ShowingItem } from "../../types/api";
+import { MetadataErrorState, MetadataProgressState, Movie, PinnedShowing, QueueWaitingState, ShowingItem } from "../../types/api";
 import { formatFriendlyDate } from "../../../../shared/utils/time";
 import { MovieCard } from "./MovieCard";
+import { QueueAnimation } from "./QueueAnimation";
 import { useInactiveMoviesTransition } from "./useInactiveMoviesTransition";
 import { QuickStartCard } from "../common/QuickStartGuide";
 import { useOptionalSettings } from "../../context/SettingsContext";
@@ -14,7 +15,9 @@ import { safeHttpUrl } from "../../../../shared/utils/url";
 interface MoviesTabProps {
   movies: Movie[];
   isLoading?: boolean;
+  isCheckingCache?: boolean;
   loadError?: string | null;
+  queueState?: QueueWaitingState | null;
   selectedDate?: string;
   selectedTheaterId?: string;
   theaterName?: string;
@@ -24,6 +27,9 @@ interface MoviesTabProps {
   onDismissMetadataError?: () => void;
   onRetryMetadata?: () => void;
   onCancelLoading?: () => void;
+  onCancelQueue?: () => void;
+  onFocusQueueTab?: () => void;
+  onRetryQueueTab?: () => void;
   onCancelMetadata?: () => void;
   pinnedShowing?: PinnedShowing | null;
   onOpenTheaterModal?: () => void;
@@ -38,8 +44,6 @@ interface MoviesTabProps {
   onRefreshShowtimes?: () => void;
   showQuickStart?: boolean;
   isInitializing?: boolean;
-  isOverlayMode?: boolean;
-  amcFiltersActive?: boolean;
 }
 
 const MovieCardSkeleton: React.FC<{ delayMs?: number }> = ({ delayMs = 0 }) => (
@@ -131,7 +135,9 @@ const MoviesTabSkeleton: React.FC<{
 export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   movies,
   isLoading = false,
+  isCheckingCache = false,
   loadError = null,
+  queueState = null,
   selectedDate = "",
   selectedTheaterId = "",
   theaterName = "",
@@ -141,6 +147,9 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   onDismissMetadataError,
   onRetryMetadata,
   onCancelLoading,
+  onCancelQueue,
+  onFocusQueueTab,
+  onRetryQueueTab,
   onCancelMetadata,
   pinnedShowing = null,
   onOpenTheaterModal,
@@ -155,8 +164,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   onRefreshShowtimes,
   showQuickStart = false,
   isInitializing = false,
-  isOverlayMode = false,
-  amcFiltersActive = false,
 }) => {
   const settingsContext = useOptionalSettings();
   const rankNonAListLast = settingsContext?.settings?.rankNonAListLast ?? false;
@@ -460,11 +467,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     onClearActiveMenu: () => setActiveMenuTitle(null),
   });
 
-  if (!isOverlayMode && isInitializing && !selectedTheaterId) {
+  if (isInitializing && !selectedTheaterId) {
     return null;
   }
 
-  if (!isOverlayMode && showQuickStart && (!selectedTheaterId || !selectedDate)) {
+  if (showQuickStart && (!selectedTheaterId || !selectedDate)) {
     return (
       <QuickStartCard
         selectedTheaterId={selectedTheaterId}
@@ -472,7 +479,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     );
   }
 
-  if (!isOverlayMode && !selectedTheaterId) {
+  if (!selectedTheaterId) {
     return (
       <div className="flex items-center justify-center py-20 px-6">
         <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
@@ -498,7 +505,7 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     );
   }
 
-  if (!isOverlayMode && !selectedDate) {
+  if (!selectedDate) {
     return (
       <div className="flex items-center justify-center py-20 px-6">
         <div className="max-w-md w-full flex flex-col items-center text-center gap-3">
@@ -516,7 +523,164 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
     );
   }
 
-  if (!loadError && (isLoading || (isOverlayMode && (!selectedTheaterId || !selectedDate)))) {
+  if (queueState) {
+    if (queueState.phase === "clearing" && !queueState.escalated) {
+      return (
+        <div className="space-y-4 animate-fade-in">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 bg-ts-low border border-ts-border rounded-md p-3 px-4"
+          >
+            <div className="flex items-center space-x-3 min-w-0 flex-1">
+              <QueueAnimation size="sm" />
+              <div className="leading-tight min-w-0">
+                <span className="text-xs sm:text-sm font-semibold text-ts-text block truncate">
+                  Clearing AMC waiting room...
+                </span>
+                <span className="text-[11px] text-ts-muted block mt-0.5 truncate">
+                  Opened an AMC tab in the background — showtimes will load automatically in a moment.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {onFocusQueueTab && (
+                <button
+                  type="button"
+                  onClick={onFocusQueueTab}
+                  className="px-2.5 py-1 rounded bg-ts-card hover:bg-ts-high border border-ts-border text-xs text-ts-text font-medium inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <span>View AMC Tab</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+              )}
+              {(onCancelQueue || onCancelLoading) && (
+                <button
+                  type="button"
+                  onClick={onCancelQueue || onCancelLoading}
+                  className="px-2.5 py-1 rounded bg-ts-card hover:bg-ts-high border border-ts-border text-xs text-ts-muted hover:text-ts-text font-medium inline-flex items-center gap-1.5 transition-colors"
+                  title="Cancel waiting room check"
+                >
+                  <X className="w-3.5 h-3.5 text-ts-error" />
+                  <span>Cancel</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <MovieCardSkeleton key={i} delayMs={i * 140} />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (queueState.phase === "clearing" && queueState.escalated) {
+      return (
+        <div className="flex items-center justify-center py-20 px-6">
+          <div
+            role="status"
+            aria-live="polite"
+            className="max-w-md w-full flex flex-col items-center text-center gap-3"
+          >
+            <div className="px-2 py-1.5 rounded-md bg-ts-warning/15 border border-ts-warning/40 flex items-center justify-center">
+              <QueueAnimation size="md" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+                AMC&apos;s waiting room needs a quick check
+              </h3>
+              <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+                AMC is taking a moment longer than usual or showing a quick verification check. Switch to the tab to complete it and Matineer will automatically close it and load your showtimes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {onFocusQueueTab && (
+                <button
+                  type="button"
+                  onClick={onFocusQueueTab}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <span>Switch to AMC Waiting Room</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {(onCancelQueue || onCancelLoading) && (
+                <button
+                  type="button"
+                  onClick={onCancelQueue || onCancelLoading}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+                >
+                  <span>Cancel</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const manualDescription =
+      queueState.reason === "closed"
+        ? "The AMC waiting-room tab was closed before it finished loading. Reopen it to clear the check and Matineer will close it automatically once you're through."
+        : queueState.reason === "abandoned"
+        ? "Matineer stopped watching the AMC tab after it navigated away. Open the waiting room again to finish loading showtimes."
+        : queueState.reason === "bot_challenge"
+        ? "AMC asked for a quick browser verification check before returning showtimes. Open AMC to clear it and Matineer will automatically close the tab and resume."
+        : "AMC's waiting room is still active. Open the waiting room tab to complete the check and Matineer will automatically close it and load your showtimes.";
+
+    return (
+      <div className="flex items-center justify-center py-20 px-6">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="max-w-md w-full flex flex-col items-center text-center gap-3"
+        >
+          <div className="w-12 h-12 rounded-full bg-ts-warning/15 border border-ts-warning/40 flex items-center justify-center text-ts-warning">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-lg font-semibold text-ts-text text-balance">
+              AMC waiting room check required
+            </h3>
+            <p className="text-xs text-ts-muted leading-relaxed text-pretty">
+              {manualDescription}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {onRetryQueueTab && (
+              <button
+                type="button"
+                onClick={onRetryQueueTab}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-ts-gold hover:bg-ts-goldContainer text-ts-onGold font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <span>Open AMC Waiting Room</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onRefreshShowtimes && (
+              <button
+                type="button"
+                onClick={onRefreshShowtimes}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high text-ts-text font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Try Again</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!loadError && !queueState && !isLoading && isCheckingCache && movies.length === 0) {
+    return null;
+  }
+
+  if (!loadError && isLoading) {
     return (
       <MoviesTabSkeleton
         selectedDate={selectedDate}
@@ -650,22 +814,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
 
   return (
     <div className="space-y-4">
-      {isOverlayMode && amcFiltersActive && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2 text-xs border border-ts-warning/40 bg-ts-card text-ts-text"
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <Info className="w-4 h-4 text-ts-warning shrink-0" />
-            <p className="leading-snug">
-              <strong className="font-semibold text-ts-text">AMC page filters active</strong>
-              <span className="text-ts-muted">
-                {" — "}Movie or Format filters set on the AMC page may limit the showtimes shown here.
-              </span>
-            </p>
-          </div>
-        </div>
-      )}
       {metadataError && (
         <div
           role="alert"

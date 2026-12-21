@@ -62,9 +62,9 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ isOpen, onClose })
         <div className="p-5 space-y-4 text-xs text-ts-muted leading-relaxed">
           <ul className="space-y-3">
             <li>
-              <span className="font-semibold text-ts-text">Smoother showtime loading:</span>{" "}
-              When loading fresh showtimes, Matineer opens AMC&apos;s page in the same tab so
-              waiting rooms work normally instead of interrupting the planner.
+              <span className="font-semibold text-ts-text">Faster, smoother showtime loading:</span>{" "}
+              Showtimes cache locally for an hour for instant date switching, and AMC waiting rooms
+              are handled automatically in a temporary background tab.
             </li>
             <li>
               <span className="font-semibold text-ts-text">New theme:</span> Updated colors,

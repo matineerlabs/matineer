@@ -187,15 +187,25 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(container?.textContent).toContain("Pick a theater on the left to get started");
   });
 
-  it("suppresses standalone empty theater/date prompts in overlay mode and shows loading skeleton", async () => {
+  it("renders background queue clearing banner with View AMC Tab and Cancel actions", async () => {
+    const onFocusQueueTab = vi.fn();
+    const onCancelQueue = vi.fn();
+
     await act(async () => {
       root!.render(
         <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
           <MoviesTab
             movies={[]}
-            isOverlayMode={true}
-            selectedTheaterId=""
-            selectedDate=""
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            queueState={{
+              phase: "clearing",
+              escalated: false,
+              tabId: 55,
+              showtimesUrl: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+            }}
+            onFocusQueueTab={onFocusQueueTab}
+            onCancelQueue={onCancelQueue}
             onMovieStatusChange={vi.fn()}
             onFormatToggle={vi.fn()}
             onUserStatusChange={vi.fn()}
@@ -206,21 +216,39 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).not.toContain("Select your theater");
-    expect(container?.textContent).not.toContain("Choose a date");
-    expect(container?.textContent).toContain("Loading showtimes & formats...");
+    expect(container?.textContent).toContain("Clearing AMC waiting room...");
+    expect(container?.querySelector('[data-testid="queue-animation"]')).toBeTruthy();
+    const viewBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("View AMC Tab")
+    );
+    const cancelBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Cancel")
+    );
+    act(() => {
+      viewBtn?.click();
+      cancelBtn?.click();
+    });
+    expect(onFocusQueueTab).toHaveBeenCalledTimes(1);
+    expect(onCancelQueue).toHaveBeenCalledTimes(1);
   });
 
-  it("shows loadError in overlay mode without dangling 'for' when date is empty", async () => {
+  it("renders escalated queue card with Switch to AMC Waiting Room button", async () => {
+    const onFocusQueueTab = vi.fn();
+
     await act(async () => {
       root!.render(
         <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
           <MoviesTab
             movies={[]}
-            isOverlayMode={true}
-            selectedTheaterId=""
-            selectedDate=""
-            loadError="Failed to fetch"
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            queueState={{
+              phase: "clearing",
+              escalated: true,
+              tabId: 55,
+              showtimesUrl: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+            }}
+            onFocusQueueTab={onFocusQueueTab}
             onMovieStatusChange={vi.fn()}
             onFormatToggle={vi.fn()}
             onUserStatusChange={vi.fn()}
@@ -231,19 +259,71 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("We couldn't reach AMCTheatres.com.");
-    expect(container?.textContent).not.toContain(" for .");
-    expect(container?.textContent).not.toContain("showtimes for ");
+    expect(container?.textContent).toContain("AMC's waiting room needs a quick check");
+    expect(container?.querySelector('[data-testid="queue-animation"]')).toBeTruthy();
+    const switchBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Switch to AMC Waiting Room")
+    );
+    act(() => {
+      switchBtn?.click();
+    });
+    expect(onFocusQueueTab).toHaveBeenCalledTimes(1);
   });
 
-  it("shows AMC page filters notice when isOverlayMode and amcFiltersActive are true", async () => {
+  it("renders manual_required queue card with Open AMC Waiting Room button", async () => {
+    const onRetryQueueTab = vi.fn();
+    const onRefreshShowtimes = vi.fn();
+
     await act(async () => {
       root!.render(
         <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
           <MoviesTab
-            movies={[sampleMovie as any]}
-            isOverlayMode={true}
-            amcFiltersActive={true}
+            movies={[]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            queueState={{
+              phase: "manual_required",
+              escalated: false,
+              tabId: null,
+              showtimesUrl: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
+              reason: "closed",
+            }}
+            onRetryQueueTab={onRetryQueueTab}
+            onRefreshShowtimes={onRefreshShowtimes}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    expect(container?.textContent).toContain("AMC waiting room check required");
+    expect(container?.textContent).toContain("closed before it finished loading");
+    const openBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Open AMC Waiting Room")
+    );
+    const retryBtn = Array.from(container!.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Try Again")
+    );
+    act(() => {
+      openBtn?.click();
+      retryBtn?.click();
+    });
+    expect(onRetryQueueTab).toHaveBeenCalledTimes(1);
+    expect(onRefreshShowtimes).toHaveBeenCalledTimes(1);
+  });
+
+  it("suppresses skeleton and empty-state flash while checking cache with no movies yet", async () => {
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[]}
+            isCheckingCache={true}
+            isLoading={false}
             selectedTheaterId="amc-1"
             selectedDate="2026-12-17"
             onMovieStatusChange={vi.fn()}
@@ -256,7 +336,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       );
     });
 
-    expect(container?.textContent).toContain("AMC page filters active");
+    expect(container?.textContent).toBe("");
   });
 
   it("renders summary header overflow menu with Refresh Showtimes and Open on AMC link plus Include/Exclude actions", async () => {

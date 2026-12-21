@@ -11,16 +11,6 @@ export default defineConfig({
       'https://*.amctheatres.com/*',
       'https://*.mdblist.com/*'
     ],
-    web_accessible_resources: [
-      {
-        resources: ['index.html', 'chunks/*', 'assets/*', 'icon/*'],
-        matches: ['https://www.amctheatres.com/*']
-      },
-      {
-        resources: ['icon/32.png'],
-        matches: ['https://queue.amctheatres.com/*']
-      }
-    ],
     action: {
       default_title: 'Open Matineer'
     }

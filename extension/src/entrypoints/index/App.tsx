@@ -15,7 +15,6 @@ import { SchedulesTab } from "./components/schedules/SchedulesTab";
 import { Schedule, Theater } from "./types/api";
 import { useShowtimes, useMoviePreferences, useScheduleSolver, useCurrentDate, useSavedSchedules } from "./hooks";
 import { ENABLE_DEBUG_PANE, useDebugOverrides } from "./hooks/useDebugOverrides";
-import { useOverlayBridge } from "./hooks/useOverlayBridge";
 import { MarathonConfigProvider } from "./context/MarathonConfigContext";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { UserMovieStatus, MovieDayStatus } from "../../shared/types/movie";
@@ -25,6 +24,8 @@ import {
   STORAGE_KEYS,
 } from "../../shared/utils/storage";
 import { resolveTheaterId } from "../../shared/utils/theaterAliases";
+
+const AMC_HOST_ORIGIN = "https://www.amctheatres.com";
 
 interface ScheduleCountPillProps {
   count: number;
@@ -127,10 +128,6 @@ const ScheduleCountPill: React.FC<ScheduleCountPillProps> = ({
 
 const AppContent: React.FC = () => {
   const { settings } = useSettings();
-  const isOverlayMode = useMemo(
-    () => new URLSearchParams(window.location.search).get("mode") === "overlay",
-    []
-  );
   // Navigation
   const [activeTab, setActiveTab] = useState<"movies" | "schedules">("movies");
   const hasSwitchedTabRef = useRef(false);
@@ -143,7 +140,7 @@ const AppContent: React.FC = () => {
   // Theaters & Dates
   const [theaters, setTheaters] = useState<Theater[]>([]);
   const [theaterId, setTheaterId] = useState<string>("");
-  const [isInitializing, setIsInitializing] = useState<boolean>(!isOverlayMode);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [isTheaterModalOpen, setIsTheaterModalOpen] = useState<boolean>(false);
   const [favoriteTheaterIds, setFavoriteTheaterIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -205,47 +202,54 @@ const AppContent: React.FC = () => {
     return theaters.find((t) => t.id === theaterId);
   }, [theaters, theaterId]);
 
-  const unpinRef = useRef<() => void>(() => {});
-  const onUnpinForBridge = useCallback(() => unpinRef.current(), []);
+  const buildAmcShowtimesUrl = useCallback(
+    (targetTheaterId: string, targetDateStr?: string): string => {
+      const resolvedId = resolveTheaterId(targetTheaterId);
+      const targetTheater = theaters.find((t) => t.id === resolvedId);
+      const baseUrl =
+        targetTheater?.showtimes_url ||
+        (targetTheater?.city_slug
+          ? `${AMC_HOST_ORIGIN}/movie-theatres/${targetTheater.city_slug}/${targetTheater.id}/showtimes`
+          : "");
+      if (!baseUrl) return "";
+      const cleanBase = baseUrl.split("?")[0] ?? baseUrl;
+      return targetDateStr ? `${cleanBase}?date=${targetDateStr}` : cleanBase;
+    },
+    [theaters]
+  );
 
-  const {
-    overlayState,
-    setOverlayState,
-    postToHost,
-    buildAmcShowtimesUrl,
-    navigateOrLoadCachedOverlay,
-    invalidateCacheLookup,
-    externalSync,
-  } = useOverlayBridge({
-    isOverlayMode,
-    theaters,
-    theaterId,
-    selectedDate,
-    currentTheater,
-    setTheaterId,
-    setSelectedDate,
-    onUnpinShowing: onUnpinForBridge,
-  });
+  const targetShowtimesUrl = useMemo(() => {
+    if (!theaterId || !selectedDate) return "";
+    return buildAmcShowtimesUrl(theaterId, selectedDate);
+  }, [theaterId, selectedDate, buildAmcShowtimesUrl]);
 
-  // 1. Hook: Showtime fetching, caching, and RT/IMDb live streaming
+  // 1. Hook: Showtime fetching, caching, queue tab handling, and RT/IMDb live streaming
   const {
     movies,
     setMovies,
     showtimesUrl,
+    settledKey,
     isScraping,
+    isCheckingCache,
     scrapeStatus,
     setScrapeStatus,
     loadError,
+    queueState,
     metadataProgress,
     metadataError,
     dismissMetadataError,
     retryMetadataStream,
     loadShowtimes,
     handleCancelShowtimesLoading,
+    handleCancelQueue,
+    handleFocusQueueTab,
+    handleRetryQueueTab,
     handleCancelMetadata,
   } = useShowtimes(
     theaterId,
+    currentTheater?.name || "",
     selectedDate,
+    targetShowtimesUrl,
     settings.mdblistApiKey,
     settings.showRatings,
     mdblistKeyInvalid,
@@ -253,8 +257,7 @@ const AppContent: React.FC = () => {
       if (reason === "invalid_key") {
         setKeyInvalidState(true);
       }
-    },
-    externalSync
+    }
   );
 
   // 2. Hook: Movie preferences, format toggling, seen / won't watch, optimistic sync & pinning
@@ -270,7 +273,6 @@ const AppContent: React.FC = () => {
     handleExcludeAll,
     handleIncludeAll,
   } = useMoviePreferences(selectedDate, movies, setMovies);
-  unpinRef.current = handleUnpinShowing;
 
   // 3. Hook: Schedule solver parameters, breaks, and solver execution
   const {
@@ -342,13 +344,6 @@ const AppContent: React.FC = () => {
       setTheaters(th);
       setFavoriteTheaterIds(resolvedFavorites);
 
-      if (isOverlayMode) {
-        if (effectiveTheaterId && catalogIds.has(effectiveTheaterId)) {
-          setTheaterId((prev) => prev || effectiveTheaterId);
-        }
-        return;
-      }
-
       if (effectiveTheaterId && catalogIds.has(effectiveTheaterId)) {
         setTheaterId(effectiveTheaterId);
         setIsTheaterModalOpen(false);
@@ -362,9 +357,7 @@ const AppContent: React.FC = () => {
     }).finally(() => {
       setIsInitializing(false);
     });
-  }, [isOverlayMode]);
-
-  const lastRolloverTargetRef = useRef<string>("");
+  }, []);
 
   // Check remote status on startup, when theater/date changes, and when the tab regains focus
   useEffect(() => {
@@ -400,32 +393,63 @@ const AppContent: React.FC = () => {
     };
   }, [theaterId, selectedDate]);
 
+  // Remember the last successfully loaded theater + date so Cancel restores it
+  // (or returns to "Choose a date" when nothing was loaded yet).
+  const lastLoadedContextRef = useRef<{ theaterId: string; dateStr: string } | null>(null);
+  const currentContextKey = theaterId && selectedDate ? `${theaterId}|${selectedDate}` : "";
+  useEffect(() => {
+    if (
+      theaterId &&
+      selectedDate &&
+      settledKey === currentContextKey &&
+      movies.length > 0 &&
+      !isScraping &&
+      !isCheckingCache &&
+      !queueState &&
+      !loadError
+    ) {
+      lastLoadedContextRef.current = { theaterId, dateStr: selectedDate };
+    }
+  }, [
+    theaterId,
+    selectedDate,
+    currentContextKey,
+    settledKey,
+    movies.length,
+    isScraping,
+    isCheckingCache,
+    queueState,
+    loadError,
+  ]);
+
+  const handleCancelLoadOrQueue = useCallback(() => {
+    handleCancelShowtimesLoading();
+    const prev = lastLoadedContextRef.current;
+    if (!prev || prev.dateStr < todayStr) {
+      setSelectedDate("");
+      return;
+    }
+    if (prev.theaterId !== theaterId) {
+      setStorageItem(STORAGE_KEYS.THEATER_ID, prev.theaterId).catch(() => {});
+      setTheaterId(prev.theaterId);
+    }
+    if (prev.dateStr !== selectedDate) {
+      setSelectedDate(prev.dateStr);
+    }
+  }, [handleCancelShowtimesLoading, theaterId, selectedDate, todayStr]);
+
   // If the calendar day rolls over past the currently selected date, advance to today
   useEffect(() => {
     if (selectedDate && selectedDate < todayStr) {
-      if (isOverlayMode) {
-        const rolloverKey = `${theaterId}|${todayStr}`;
-        if (lastRolloverTargetRef.current === rolloverKey) return;
-        handleUnpinShowing();
-        setSchedules([]);
-        invalidateCacheLookup();
-        const url = buildAmcShowtimesUrl(theaterId, todayStr);
-        if (url) {
-          lastRolloverTargetRef.current = rolloverKey;
-          setOverlayState((prev) => ({ ...prev, isLoading: true, error: null }));
-          postToHost({
-            type: "MATINEER_NAVIGATE_AMC",
-            payload: { theaterId, dateStr: todayStr, url },
-          });
-        }
-        return;
+      if (lastLoadedContextRef.current && lastLoadedContextRef.current.dateStr < todayStr) {
+        lastLoadedContextRef.current = null;
       }
       handleUnpinShowing();
       setSchedules([]);
       setSelectedDate(todayStr);
       setMovies([]);
     }
-  }, [todayStr, selectedDate, isOverlayMode, theaterId, theaters, overlayState.showtimes?.showtimes_url, handleUnpinShowing, setMovies, setSchedules]);
+  }, [todayStr, selectedDate, handleUnpinShowing, setMovies, setSchedules]);
 
   const handleTriggerUpdate = async () => {
     setIsUpdatingExtension(true);
@@ -458,12 +482,19 @@ const AppContent: React.FC = () => {
 
   const effectiveShowtimesUrl = useMemo(() => {
     if (showtimesUrl) return showtimesUrl;
-    if (!theaterId || !selectedDate) return "";
-    return buildAmcShowtimesUrl(theaterId, selectedDate);
-  }, [showtimesUrl, theaterId, selectedDate, theaters, overlayState.showtimes?.showtimes_url]);
+    return targetShowtimesUrl;
+  }, [showtimesUrl, targetShowtimesUrl]);
+
+  const isBusyLoading = isScraping || queueState?.phase === "clearing";
+
+  useEffect(() => {
+    if (isBusyLoading && isTheaterModalOpen) {
+      setIsTheaterModalOpen(false);
+    }
+  }, [isBusyLoading, isTheaterModalOpen]);
 
   const handleSelectTheater = (newTheaterId: string) => {
-    if (isScraping) return;
+    if (isBusyLoading) return;
     const resolvedId = resolveTheaterId(newTheaterId);
     const effectiveId = theaters.some((t) => t.id === resolvedId) ? resolvedId : newTheaterId;
     setActiveTab("movies");
@@ -475,35 +506,12 @@ const AppContent: React.FC = () => {
     setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId).catch(() => {});
     setIsTheaterModalOpen(false);
     setScrapeStatus("");
-
-    if (isOverlayMode) {
-      navigateOrLoadCachedOverlay(effectiveId, selectedDate);
-      return;
-    }
-
     setTheaterId(effectiveId);
-    setMovies([]);
   };
 
   const handleOpenSavedInPlanner = (targetTheaterId: string, targetDateStr: string) => {
+    if (isBusyLoading) return;
     const resolvedTargetId = targetTheaterId ? resolveTheaterId(targetTheaterId) : theaterId;
-    if (isOverlayMode) {
-      const effectiveDate =
-        targetDateStr && targetDateStr >= todayStr ? targetDateStr : selectedDate;
-      const needsNavigation =
-        (resolvedTargetId && resolvedTargetId !== theaterId) ||
-        (effectiveDate && effectiveDate !== selectedDate);
-      if (needsNavigation) {
-        if (resolvedTargetId && resolvedTargetId !== theaterId) {
-          setStorageItem(STORAGE_KEYS.THEATER_ID, resolvedTargetId).catch(() => {});
-        }
-        navigateOrLoadCachedOverlay(resolvedTargetId, effectiveDate);
-      }
-      setIsSavedModalOpen(false);
-      return;
-    }
-
-    if (isScraping) return;
     if (targetDateStr && targetDateStr >= todayStr && targetDateStr !== selectedDate) {
       handleSelectDate(targetDateStr);
     }
@@ -551,20 +559,13 @@ const AppContent: React.FC = () => {
   };
 
   const handleSelectDate = (dateStr: string) => {
-    if (isScraping) return;
+    if (isBusyLoading) return;
     handleUnpinShowing();
-
-    if (isOverlayMode) {
-      if (!dateStr || dateStr === selectedDate) return;
-      setActiveTab("movies");
-      setScrapeStatus("");
-      navigateOrLoadCachedOverlay(theaterId, dateStr);
-      return;
-    }
-
     setSelectedDate(dateStr);
-    if (dateStr !== selectedDate) {
+    if (!dateStr) {
       setMovies([]);
+      setScrapeStatus("");
+    } else if (dateStr !== selectedDate) {
       setScrapeStatus("");
     }
     if (dateStr) {
@@ -576,6 +577,7 @@ const AppContent: React.FC = () => {
   };
 
   const handleCacheCleared = (target: "showtimes" | "metadata" | "all") => {
+    if (isBusyLoading) return;
     if (target === "showtimes" || target === "all") {
       if (theaterId && selectedDate) {
         loadShowtimes(true);
@@ -614,16 +616,15 @@ const AppContent: React.FC = () => {
     isDebugPaneVisible,
     effectiveRemoteStatus,
     showSettingsKeyDot,
-    effectiveMoviesIsOverlayMode,
     effectiveMoviesShowQuickStart,
     effectiveMoviesTheaterId,
     effectiveMoviesSelectedDate,
     effectiveMoviesIsLoading,
     effectiveMoviesLoadError,
+    effectiveQueueState,
     effectiveMovies,
     effectiveMetadataError,
     effectiveMetadataProgress,
-    effectiveAmcFiltersActive,
     effectiveSchedules,
     effectiveIsSolving,
     effectiveSelectedMoviesCount,
@@ -633,16 +634,16 @@ const AppContent: React.FC = () => {
     remoteStatus,
     mdblistKeyInvalid,
     mdblistApiKey: settings.mdblistApiKey,
-    isOverlayMode,
     showQuickStart,
     theaterId,
     selectedDate,
     isScraping,
     loadError,
+    queueState,
+    targetShowtimesUrl,
     movies,
     metadataError,
     metadataProgress,
-    amcFiltersActive: overlayState.amcFiltersActive,
     schedules,
     isSolving,
     selectedMoviesCount,
@@ -658,7 +659,7 @@ const AppContent: React.FC = () => {
           <Sidebar
             theaters={theaters}
             selectedTheaterId={theaterId}
-            selectedTheaterName={currentTheater?.name || overlayState.theaterName}
+            selectedTheaterName={currentTheater?.name || ""}
             onSelectTheater={handleSelectTheater}
             favoriteTheaterIds={favoriteTheaterIds}
             onToggleFavorite={handleToggleFavoriteTheater}
@@ -669,7 +670,7 @@ const AppContent: React.FC = () => {
             selectedDate={selectedDate}
             todayStr={todayStr}
             onSelectDate={handleSelectDate}
-            isScraping={isScraping}
+            isScraping={isBusyLoading}
           />
 
           {/* 2. Main Content Area */}
@@ -865,16 +866,25 @@ const AppContent: React.FC = () => {
                   <MoviesTab
                     movies={effectiveMovies}
                     isLoading={effectiveMoviesIsLoading}
+                    isCheckingCache={
+                      ENABLE_DEBUG_PANE && debugStates?.movies !== "normal"
+                        ? false
+                        : isCheckingCache
+                    }
                     loadError={effectiveMoviesLoadError}
+                    queueState={effectiveQueueState}
                     selectedDate={effectiveMoviesSelectedDate}
                     selectedTheaterId={effectiveMoviesTheaterId}
-                    theaterName={currentTheater?.name || overlayState.theaterName}
+                    theaterName={currentTheater?.name || ""}
                     showtimesUrl={effectiveShowtimesUrl}
                     metadataProgress={effectiveMetadataProgress}
                     metadataError={effectiveMetadataError}
                     onDismissMetadataError={dismissMetadataError}
                     onRetryMetadata={handleRetryMetadata}
-                    onCancelLoading={handleCancelShowtimesLoading}
+                    onCancelLoading={handleCancelLoadOrQueue}
+                    onCancelQueue={handleCancelLoadOrQueue}
+                    onFocusQueueTab={handleFocusQueueTab}
+                    onRetryQueueTab={handleRetryQueueTab}
                     onCancelMetadata={handleCancelMetadata}
                     pinnedShowing={pinnedShowing}
                     onOpenTheaterModal={handleOpenTheaterModal}
@@ -889,8 +899,6 @@ const AppContent: React.FC = () => {
                     onRefreshShowtimes={handleRefreshShowtimes}
                     showQuickStart={effectiveMoviesShowQuickStart}
                     isInitializing={isInitializing}
-                    isOverlayMode={effectiveMoviesIsOverlayMode}
-                    amcFiltersActive={effectiveAmcFiltersActive}
                   />
                 </div>
 

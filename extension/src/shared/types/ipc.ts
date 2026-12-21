@@ -30,6 +30,16 @@ export type GetCachedShowtimesMessage = {
 };
 export type GetCachedShowtimesResponse = ShowtimesResponse | null;
 
+export type FetchAmcHtmlMessage = {
+  action: 'FETCH_AMC_HTML';
+  payload: {
+    url: string;
+  };
+};
+export type FetchAmcHtmlResponse =
+  | { status: 'ok'; html: string; showtimes_url: string }
+  | { status: 'queue_required'; reason: 'queue' | 'bot_challenge'; showtimes_url: string };
+
 export type IngestAmcShowtimesMessage = {
   action: 'INGEST_AMC_SHOWTIMES';
   payload: {
@@ -38,7 +48,6 @@ export type IngestAmcShowtimesMessage = {
     date_str: string;
     showtimes_url: string;
     movies: MovieResponse[];
-    amc_filters_active?: boolean;
   };
 };
 export type IngestAmcShowtimesResponse = ShowtimesResponse;
@@ -152,22 +161,53 @@ export type ClearPastSavedSchedulesMessage = {
 };
 export type ClearPastSavedSchedulesResponse = { status: string; deleted_count: number };
 
-// 8. Tab-Scoped Overlay State
-export type SetTabOverlayStateMessage = {
-  action: 'SET_TAB_OVERLAY_STATE';
-  payload: { open: boolean };
+// 8. AMC Waiting Room Queue Tab
+export type StartAmcQueueTabMessage = {
+  action: 'START_AMC_QUEUE_TAB';
+  payload: {
+    url: string;
+    theater_id: string;
+    date_str: string;
+    active?: boolean;
+  };
 };
-export type SetTabOverlayStateResponse = { success: boolean; open: boolean };
+export type StartAmcQueueTabResponse = {
+  success: boolean;
+  tab_id?: number;
+  reused?: boolean;
+};
 
-export type GetTabOverlayStateMessage = {
-  action: 'GET_TAB_OVERLAY_STATE';
+export type FocusAmcQueueTabMessage = {
+  action: 'FOCUS_AMC_QUEUE_TAB';
+  payload: {
+    tab_id?: number;
+  };
 };
-export type GetTabOverlayStateResponse = { open: boolean };
+export type FocusAmcQueueTabResponse = { success: boolean };
+
+export type CancelAmcQueueTabMessage = {
+  action: 'CANCEL_AMC_QUEUE_TAB';
+  payload: {
+    tab_id?: number;
+    close_tab?: boolean;
+  };
+};
+export type CancelAmcQueueTabResponse = { success: boolean };
+
+export type AmcQueueStatusEvent = {
+  status: 'cleared' | 'closed' | 'abandoned';
+  theater_id: string;
+  date_str: string;
+  tab_id: number;
+  html?: string;
+  showtimes_url?: string;
+};
 
 // Union of all possible IPC Messages requested by the frontend
 export type IpcMessage =
   | GetTheatersMessage
   | GetCachedShowtimesMessage
+  | FetchAmcHtmlMessage
   | IngestAmcShowtimesMessage
   | SubscribeMetadataMessage
   | CancelMetadataStreamMessage
@@ -183,13 +223,15 @@ export type IpcMessage =
   | SaveScheduleMessage
   | DeleteSavedScheduleMessage
   | ClearPastSavedSchedulesMessage
-  | SetTabOverlayStateMessage
-  | GetTabOverlayStateMessage;
+  | StartAmcQueueTabMessage
+  | FocusAmcQueueTabMessage
+  | CancelAmcQueueTabMessage;
 
 // Helper Type for Return mapping
 export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'GET_THEATERS' ? GetTheatersResponse :
   T extends 'GET_CACHED_SHOWTIMES' ? GetCachedShowtimesResponse :
+  T extends 'FETCH_AMC_HTML' ? FetchAmcHtmlResponse :
   T extends 'INGEST_AMC_SHOWTIMES' ? IngestAmcShowtimesResponse :
   T extends 'SUBSCRIBE_METADATA' ? SubscribeMetadataResponse :
   T extends 'CANCEL_METADATA_STREAM' ? CancelMetadataStreamResponse :
@@ -205,6 +247,7 @@ export type IpcResponse<T extends IpcMessage['action']> =
   T extends 'SAVE_SCHEDULE' ? SaveScheduleResponsePayload :
   T extends 'DELETE_SAVED_SCHEDULE' ? DeleteSavedScheduleResponse :
   T extends 'CLEAR_PAST_SAVED_SCHEDULES' ? ClearPastSavedSchedulesResponse :
-  T extends 'SET_TAB_OVERLAY_STATE' ? SetTabOverlayStateResponse :
-  T extends 'GET_TAB_OVERLAY_STATE' ? GetTabOverlayStateResponse :
+  T extends 'START_AMC_QUEUE_TAB' ? StartAmcQueueTabResponse :
+  T extends 'FOCUS_AMC_QUEUE_TAB' ? FocusAmcQueueTabResponse :
+  T extends 'CANCEL_AMC_QUEUE_TAB' ? CancelAmcQueueTabResponse :
   never;
