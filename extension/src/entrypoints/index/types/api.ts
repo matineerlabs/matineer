@@ -39,6 +39,14 @@ export interface MetadataErrorState {
   message: string;
 }
 
+export interface QueueWaitingState {
+  phase: 'clearing' | 'manual_required';
+  escalated: boolean;
+  tabId: number | null;
+  showtimesUrl: string;
+  reason?: 'closed' | 'abandoned' | 'still_queued' | 'bot_challenge';
+}
+
 export type {
   ShowtimesResponse,
   ScheduleResponse,

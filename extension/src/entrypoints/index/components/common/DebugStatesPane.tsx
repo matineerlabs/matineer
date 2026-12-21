@@ -9,6 +9,9 @@ export type DebugMoviesState =
   | "no_theater"
   | "no_date"
   | "loading"
+  | "queue_clearing"
+  | "queue_escalated"
+  | "queue_manual"
   | "network_error"
   | "generic_error"
   | "empty_showtimes"
@@ -31,7 +34,6 @@ export interface DebugStatesConfig {
   settingsKeyInvalidBadge: boolean;
   showWhatsNewModal: boolean;
   movies: DebugMoviesState;
-  amcFiltersActive: boolean;
   metadataError: DebugMetadataErrorState;
   metadataProgress: DebugMetadataProgressState;
   schedules: DebugSchedulesState;
@@ -42,7 +44,6 @@ export const DEFAULT_DEBUG_STATES: DebugStatesConfig = {
   settingsKeyInvalidBadge: false,
   showWhatsNewModal: false,
   movies: "normal",
-  amcFiltersActive: false,
   metadataError: "none",
   metadataProgress: "none",
   schedules: "normal",
@@ -54,7 +55,6 @@ export function hasActiveDebugOverride(cfg: DebugStatesConfig): boolean {
     cfg.settingsKeyInvalidBadge ||
     cfg.showWhatsNewModal ||
     cfg.movies !== "normal" ||
-    cfg.amcFiltersActive ||
     cfg.metadataError !== "none" ||
     cfg.metadataProgress !== "none" ||
     cfg.schedules !== "normal"
@@ -221,6 +221,24 @@ export const DebugStatesPane: React.FC<DebugStatesPaneProps> = ({
               Loading Skeleton
             </OptionButton>
             <OptionButton
+              active={value.movies === "queue_clearing"}
+              onClick={() => set("movies", "queue_clearing", "movies")}
+            >
+              Queue Clearing
+            </OptionButton>
+            <OptionButton
+              active={value.movies === "queue_escalated"}
+              onClick={() => set("movies", "queue_escalated", "movies")}
+            >
+              Queue Escalated
+            </OptionButton>
+            <OptionButton
+              active={value.movies === "queue_manual"}
+              onClick={() => set("movies", "queue_manual", "movies")}
+            >
+              Queue Manual
+            </OptionButton>
+            <OptionButton
               active={value.movies === "quick_start"}
               onClick={() => set("movies", "quick_start", "movies")}
             >
@@ -271,14 +289,6 @@ export const DebugStatesPane: React.FC<DebugStatesPaneProps> = ({
             Movies Alerts &amp; Ratings
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            <OptionButton
-              active={value.amcFiltersActive}
-              onClick={() =>
-                set("amcFiltersActive", !value.amcFiltersActive, "movies")
-              }
-            >
-              AMC Filters Active
-            </OptionButton>
             <OptionButton
               active={value.metadataError === "invalid_key"}
               onClick={() =>

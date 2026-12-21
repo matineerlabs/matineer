@@ -1,5 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { verifyMdblistKey } from '../client';
+import { AmcQueueRequiredError } from '../../../../shared/utils/amcQueue';
+
+const sendCommandMock = vi.fn();
+const parseMock = vi.fn();
+
+vi.mock('../../../../shared/api/ipcClient', () => ({
+  sendCommand: (...args: any[]) => sendCommandMock(...args),
+}));
+
+vi.mock('../../../../shared/utils/parser', () => ({
+  AmcHtmlParser: class {
+    parse(html: string) {
+      return parseMock(html);
+    }
+  },
+}));
+
+import { fetchShowtimes, parseAndIngestAmcHtml, verifyMdblistKey } from '../client';
 
 describe('verifyMdblistKey', () => {
   const originalFetch = globalThis.fetch;
@@ -114,5 +131,121 @@ describe('verifyMdblistKey', () => {
     const res = await verifyMdblistKey('any-key');
     expect(res.valid).toBe(false);
     expect(res.message).toContain('Network offline');
+  });
+});
+
+describe('fetchShowtimes & parseAndIngestAmcHtml', () => {
+  const SAMPLE_URL =
+    'https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes?date=2026-12-20';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('throws AmcQueueRequiredError when FETCH_AMC_HTML returns queue_required', async () => {
+    sendCommandMock.mockResolvedValueOnce({
+      status: 'queue_required',
+      reason: 'queue',
+      showtimes_url: SAMPLE_URL,
+    });
+
+    await expect(
+      fetchShowtimes({
+        theaterId: 'amc-1',
+        theaterName: 'AMC 1',
+        dateStr: '2026-12-20',
+        showtimesUrl: SAMPLE_URL,
+      })
+    ).rejects.toBeInstanceOf(AmcQueueRequiredError);
+  });
+
+  it('parses HTML via AmcHtmlParser and ingests via INGEST_AMC_SHOWTIMES on ok', async () => {
+    const parsedMovies = [{ title: 'Dune', runtime_min: 155, showings_by_format: {} }];
+    const ingested = {
+      theater_id: 'amc-1',
+      theater_name: 'AMC 1',
+      date: '2026-12-20',
+      total_showings: 0,
+      showtimes_url: SAMPLE_URL,
+      movies: parsedMovies,
+    };
+    sendCommandMock
+      .mockResolvedValueOnce({
+        status: 'ok',
+        html: '<html>showtimes</html>',
+        showtimes_url: SAMPLE_URL,
+      })
+      .mockResolvedValueOnce(ingested);
+    parseMock.mockReturnValueOnce(parsedMovies);
+
+    const res = await fetchShowtimes({
+      theaterId: 'amc-1',
+      theaterName: 'AMC 1',
+      dateStr: '2026-12-20',
+      showtimesUrl: SAMPLE_URL,
+    });
+
+    expect(parseMock).toHaveBeenCalledWith('<html>showtimes</html>');
+    expect(sendCommandMock).toHaveBeenNthCalledWith(
+      1,
+      'FETCH_AMC_HTML',
+      { url: SAMPLE_URL },
+      undefined
+    );
+    expect(sendCommandMock).toHaveBeenNthCalledWith(
+      2,
+      'INGEST_AMC_SHOWTIMES',
+      {
+        theater_id: 'amc-1',
+        theater_name: 'AMC 1',
+        date_str: '2026-12-20',
+        showtimes_url: SAMPLE_URL,
+        movies: parsedMovies,
+      },
+      undefined
+    );
+    expect(res).toEqual(ingested);
+  });
+
+  it('throws AbortError when signal aborts after FETCH_AMC_HTML resolves', async () => {
+    const controller = new AbortController();
+    sendCommandMock.mockImplementationOnce(async () => {
+      controller.abort();
+      return { status: 'ok', html: '<html>showtimes</html>', showtimes_url: SAMPLE_URL };
+    });
+
+    await expect(
+      fetchShowtimes(
+        {
+          theaterId: 'amc-1',
+          theaterName: 'AMC 1',
+          dateStr: '2026-12-20',
+          showtimesUrl: SAMPLE_URL,
+        },
+        controller.signal
+      )
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(parseMock).not.toHaveBeenCalled();
+  });
+
+  it('parseAndIngestAmcHtml forwards parsed movies to INGEST_AMC_SHOWTIMES', async () => {
+    const parsedMovies = [{ title: 'Arrival', runtime_min: 116, showings_by_format: {} }];
+    parseMock.mockReturnValueOnce(parsedMovies);
+    sendCommandMock.mockResolvedValueOnce({ theater_id: 'amc-1', movies: parsedMovies });
+
+    await parseAndIngestAmcHtml({
+      theaterId: 'amc-1',
+      theaterName: 'AMC 1',
+      dateStr: '2026-12-20',
+      showtimesUrl: SAMPLE_URL,
+      html: '<html>arrival</html>',
+    });
+
+    expect(parseMock).toHaveBeenCalledWith('<html>arrival</html>');
+    expect(sendCommandMock).toHaveBeenCalledWith(
+      'INGEST_AMC_SHOWTIMES',
+      expect.objectContaining({ movies: parsedMovies, showtimes_url: SAMPLE_URL }),
+      undefined
+    );
   });
 });

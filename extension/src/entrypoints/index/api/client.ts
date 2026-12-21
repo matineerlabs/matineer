@@ -1,5 +1,8 @@
 import { MovieDayStatus, UserMovieStatus } from '../../../shared/types/movie';
 import { sendCommand } from "../../../shared/api/ipcClient";
+import { AmcHtmlParser } from "../../../shared/utils/parser";
+import { AmcQueueRequiredError } from "../../../shared/utils/amcQueue";
+import type { AmcQueueStatusEvent } from "../../../shared/types/ipc";
 import type {
   TheaterResponse,
   ShowtimesResponse,
@@ -16,12 +19,6 @@ export async function fetchTheaters(): Promise<TheaterResponse[]> {
   return sendCommand("GET_THEATERS");
 }
 
-export async function setTabOverlayState(
-  open: boolean
-): Promise<{ success: boolean; open: boolean }> {
-  return sendCommand("SET_TAB_OVERLAY_STATE", { open });
-}
-
 export async function fetchCachedShowtimes(
   theaterId: string,
   date: string
@@ -30,6 +27,134 @@ export async function fetchCachedShowtimes(
     theater_id: theaterId,
     date_str: date,
   });
+}
+
+export async function ingestAmcShowtimes(
+  payload: {
+    theater_id: string;
+    theater_name: string;
+    date_str: string;
+    showtimes_url: string;
+    movies: MovieResponse[];
+  },
+  signal?: AbortSignal
+): Promise<ShowtimesResponse> {
+  return sendCommand("INGEST_AMC_SHOWTIMES", payload, signal);
+}
+
+export async function parseAndIngestAmcHtml(
+  params: {
+    theaterId: string;
+    theaterName: string;
+    dateStr: string;
+    showtimesUrl: string;
+    html: string;
+  },
+  signal?: AbortSignal
+): Promise<ShowtimesResponse> {
+  const parser = new AmcHtmlParser();
+  const movies = parser.parse(params.html);
+  return ingestAmcShowtimes(
+    {
+      theater_id: params.theaterId,
+      theater_name: params.theaterName,
+      date_str: params.dateStr,
+      showtimes_url: params.showtimesUrl,
+      movies,
+    },
+    signal
+  );
+}
+
+export interface FetchShowtimesParams {
+  theaterId: string;
+  theaterName: string;
+  dateStr: string;
+  showtimesUrl: string;
+}
+
+export async function fetchShowtimes(
+  params: FetchShowtimesParams,
+  signal?: AbortSignal
+): Promise<ShowtimesResponse> {
+  const { theaterId, theaterName, dateStr, showtimesUrl } = params;
+
+  if (!showtimesUrl) {
+    throw new Error(
+      `Unable to locate showtimes URL for theater "${theaterName || theaterId}".`
+    );
+  }
+
+  const result = await sendCommand("FETCH_AMC_HTML", { url: showtimesUrl }, signal);
+  if (signal?.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+
+  if (result.status === "queue_required") {
+    throw new AmcQueueRequiredError(result.showtimes_url || showtimesUrl, result.reason);
+  }
+
+  return parseAndIngestAmcHtml(
+    {
+      theaterId,
+      theaterName,
+      dateStr,
+      showtimesUrl: result.showtimes_url || showtimesUrl,
+      html: result.html,
+    },
+    signal
+  );
+}
+
+export async function startAmcQueueTab(
+  url: string,
+  theaterId: string,
+  dateStr: string,
+  active: boolean = false
+): Promise<{ success: boolean; tab_id?: number; reused?: boolean }> {
+  return sendCommand("START_AMC_QUEUE_TAB", {
+    url,
+    theater_id: theaterId,
+    date_str: dateStr,
+    active,
+  });
+}
+
+export async function focusAmcQueueTab(
+  tabId?: number
+): Promise<{ success: boolean }> {
+  return sendCommand(
+    "FOCUS_AMC_QUEUE_TAB",
+    tabId !== undefined ? { tab_id: tabId } : {}
+  );
+}
+
+export async function cancelAmcQueueTab(
+  tabId?: number,
+  closeTab: boolean = true,
+  onlyIfInactive: boolean = false
+): Promise<{ success: boolean }> {
+  return sendCommand("CANCEL_AMC_QUEUE_TAB", {
+    ...(tabId !== undefined ? { tab_id: tabId } : {}),
+    close_tab: closeTab,
+    only_if_inactive: onlyIfInactive,
+  });
+}
+
+export function subscribeAmcQueueStatus(
+  onEvent: (event: AmcQueueStatusEvent) => void
+): () => void {
+  if (typeof chrome === "undefined" || !chrome.runtime?.onMessage) {
+    return () => {};
+  }
+  const listener = (message: any) => {
+    if (message?.action !== "AMC_QUEUE_STATUS" || !message?.payload) return;
+    onEvent(message.payload as AmcQueueStatusEvent);
+  };
+  chrome.runtime.onMessage.addListener(listener);
+  return () => {
+    chrome.runtime.onMessage.removeListener(listener);
+  };
 }
 
 export async function verifyMdblistKey(

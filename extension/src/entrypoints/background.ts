@@ -5,32 +5,26 @@ import { preferencesRepo } from '../shared/db/repositories/preferencesRepo';
 import { cacheRepo } from '../shared/db/repositories/cacheRepo';
 import { savedSchedulesRepo } from '../shared/db/repositories/savedSchedulesRepo';
 import {
+  fetchAmcShowtimesHtml,
   getCachedShowtimesService,
   ingestShowtimesService,
 } from '../shared/services/showtimesService';
 import {
-  getOpenOverlayTabIds,
-  getTabOverlayState,
-  removeTabOverlayState,
-  setTabOverlayStateForTab,
-} from '../shared/services/tabOverlayService';
+  cancelAmcQueueTab,
+  focusAmcQueueTab,
+  handleQueueTabActivated,
+  handleQueueTabRemoved,
+  handleQueueTabUpdated,
+  startAmcQueueTab,
+} from '../shared/services/queueTabService';
 import { solveSchedulesService } from '../shared/services/solverService';
 import { streamMetadataService, cancelMetadataStream } from '../shared/services/metadataService';
 import { getRemoteStatus } from '../shared/config/remoteStatus';
-import { isAmcShowtimesPath } from '../shared/utils/amcOverlayContext';
-
-const CONTENT_SCRIPT_ACTIONS = new Set<string>([
-  'SET_TAB_OVERLAY_STATE',
-  'GET_TAB_OVERLAY_STATE',
-  'INGEST_AMC_SHOWTIMES',
-]);
-
-const AMC_ORIGIN = 'https://www.amctheatres.com/';
-const AMC_QUEUE_ORIGIN = 'https://queue.amctheatres.com/';
 
 const BACKGROUND_ACTIONS = new Set<string>([
   'GET_THEATERS',
   'GET_CACHED_SHOWTIMES',
+  'FETCH_AMC_HTML',
   'INGEST_AMC_SHOWTIMES',
   'SOLVE_SCHEDULES',
   'SUBSCRIBE_METADATA',
@@ -46,8 +40,9 @@ const BACKGROUND_ACTIONS = new Set<string>([
   'SAVE_SCHEDULE',
   'DELETE_SAVED_SCHEDULE',
   'CLEAR_PAST_SAVED_SCHEDULES',
-  'SET_TAB_OVERLAY_STATE',
-  'GET_TAB_OVERLAY_STATE',
+  'START_AMC_QUEUE_TAB',
+  'FOCUS_AMC_QUEUE_TAB',
+  'CANCEL_AMC_QUEUE_TAB',
 ]);
 
 export default defineBackground(() => {
@@ -80,15 +75,25 @@ export default defineBackground(() => {
       }
     });
   }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onUpdated) {
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+      handleQueueTabUpdated(tabId, changeInfo, tab).catch(() => {});
+    });
+  }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onActivated) {
+    chrome.tabs.onActivated.addListener((activeInfo) => {
+      handleQueueTabActivated(activeInfo).catch(() => {});
+    });
+  }
   if (typeof chrome !== 'undefined' && chrome.tabs?.onRemoved) {
     chrome.tabs.onRemoved.addListener((tabId) => {
-      removeTabOverlayState(tabId).catch(() => {});
+      handleQueueTabRemoved(tabId).catch(() => {});
     });
   }
 
   // IPC Message Router
   chrome.runtime.onMessage.addListener((message: any, sender, sendResponse) => {
-    // If explicitly directed to another target (e.g. 'offscreen'), ignore
+    // If explicitly directed to another target, ignore
     if (message?.target && message.target !== 'background') {
       return false;
     }
@@ -98,25 +103,13 @@ export default defineBackground(() => {
       return false;
     }
 
-    // Enforce sender origin boundaries between extension pages and content scripts
+    // Enforce strict extension-page-only origin boundary
     const extensionBaseUrl =
       typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('') : '';
     const senderUrl = sender?.url || '';
     const isExtensionPage = Boolean(extensionBaseUrl && senderUrl.startsWith(extensionBaseUrl));
     if (!isExtensionPage) {
-      if (!CONTENT_SCRIPT_ACTIONS.has(message.action)) {
-        return false;
-      }
-      if (message.action === 'INGEST_AMC_SHOWTIMES' && !senderUrl.startsWith(AMC_ORIGIN)) {
-        return false;
-      }
-      if (
-        (message.action === 'SET_TAB_OVERLAY_STATE' || message.action === 'GET_TAB_OVERLAY_STATE') &&
-        !senderUrl.startsWith(AMC_ORIGIN) &&
-        !senderUrl.startsWith(AMC_QUEUE_ORIGIN)
-      ) {
-        return false;
-      }
+      return false;
     }
 
     (async () => {
@@ -128,6 +121,12 @@ export default defineBackground(() => {
 
           case 'GET_CACHED_SHOWTIMES': {
             const data = await getCachedShowtimesService(message.payload);
+            sendResponse(data);
+            break;
+          }
+
+          case 'FETCH_AMC_HTML': {
+            const data = await fetchAmcShowtimesHtml(message.payload?.url);
             sendResponse(data);
             break;
           }
@@ -266,17 +265,32 @@ export default defineBackground(() => {
             break;
           }
 
-          case 'SET_TAB_OVERLAY_STATE': {
-            const res = await setTabOverlayStateForTab(
-              sender.tab?.id,
-              Boolean(message.payload?.open)
-            );
+          case 'START_AMC_QUEUE_TAB': {
+            const res = await startAmcQueueTab({
+              url: message.payload?.url,
+              theaterId: message.payload?.theater_id,
+              dateStr: message.payload?.date_str,
+              openerTabId: sender?.tab?.id,
+              openerTabIndex: sender?.tab?.index,
+              openerWindowId: sender?.tab?.windowId,
+              active: Boolean(message.payload?.active),
+            });
             sendResponse(res);
             break;
           }
 
-          case 'GET_TAB_OVERLAY_STATE': {
-            const res = await getTabOverlayState(sender.tab?.id);
+          case 'FOCUS_AMC_QUEUE_TAB': {
+            const res = await focusAmcQueueTab(message.payload?.tab_id);
+            sendResponse(res);
+            break;
+          }
+
+          case 'CANCEL_AMC_QUEUE_TAB': {
+            const res = await cancelAmcQueueTab({
+              tabId: message.payload?.tab_id,
+              closeTab: message.payload?.close_tab,
+              onlyIfInactive: Boolean(message.payload?.only_if_inactive),
+            });
             sendResponse(res);
             break;
           }
@@ -291,42 +305,10 @@ export default defineBackground(() => {
     return true;
   });
 
-  // Open or focus an active Matineer tab (standalone index.html or AMC overlay tab)
+  // Open or focus the standalone index.html app when the extension icon is clicked
   chrome.action.onClicked.addListener(async () => {
     const appUrl = chrome.runtime.getURL('index.html');
-    const standaloneTabs = await chrome.tabs.query({ url: `${appUrl}*` });
-
-    const candidateTabs: chrome.tabs.Tab[] = [...standaloneTabs];
-
-    if (candidateTabs.length === 0) {
-      const overlayTabIds = await getOpenOverlayTabIds();
-      for (const tabId of overlayTabIds) {
-        try {
-          const tab = await chrome.tabs.get(tabId);
-          const url = tab?.url || '';
-          let isOverlayHostUrl = false;
-          if (url) {
-            try {
-              const parsed = new URL(url);
-              isOverlayHostUrl =
-                (parsed.origin === 'https://www.amctheatres.com' &&
-                  isAmcShowtimesPath(parsed.pathname)) ||
-                parsed.origin === 'https://queue.amctheatres.com';
-            } catch {
-              isOverlayHostUrl = false;
-            }
-          }
-          if (tab?.id !== undefined && isOverlayHostUrl) {
-            candidateTabs.push(tab);
-          } else {
-            await removeTabOverlayState(tabId);
-          }
-        } catch {
-          // Tab no longer exists; prune stale entry
-          await removeTabOverlayState(tabId);
-        }
-      }
-    }
+    const candidateTabs = await chrome.tabs.query({ url: `${appUrl}*` });
 
     if (candidateTabs.length > 0) {
       let targetTab = candidateTabs[0];

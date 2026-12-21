@@ -10,6 +10,7 @@ import type {
   MetadataProgressState,
   Movie,
   PinnedShowing,
+  QueueWaitingState,
   Schedule,
 } from "../types/api";
 
@@ -20,16 +21,16 @@ interface UseDebugOverridesParams {
   remoteStatus: RemoteStatusResponse | null;
   mdblistKeyInvalid: boolean;
   mdblistApiKey: string;
-  isOverlayMode: boolean;
   showQuickStart: boolean;
   theaterId: string;
   selectedDate: string;
   isScraping: boolean;
   loadError: string | null;
+  queueState: QueueWaitingState | null;
+  targetShowtimesUrl: string;
   movies: Movie[];
   metadataError: MetadataErrorState | null;
   metadataProgress: MetadataProgressState;
-  amcFiltersActive: boolean;
   schedules: Schedule[];
   isSolving: boolean;
   selectedMoviesCount: number;
@@ -93,16 +94,6 @@ export function useDebugOverrides(params: UseDebugOverridesParams) {
     (ENABLE_DEBUG_PANE && Boolean(debugStates?.settingsKeyInvalidBadge)) ||
     (params.mdblistKeyInvalid && Boolean(params.mdblistApiKey.trim()));
 
-  const effectiveMoviesIsOverlayMode =
-    ENABLE_DEBUG_PANE &&
-    (debugStates?.movies === "quick_start" ||
-      debugStates?.movies === "no_theater" ||
-      debugStates?.movies === "no_date")
-      ? false
-      : ENABLE_DEBUG_PANE && debugStates?.amcFiltersActive
-      ? true
-      : params.isOverlayMode;
-
   const effectiveMoviesShowQuickStart =
     ENABLE_DEBUG_PANE && debugStates?.movies === "quick_start"
       ? true
@@ -122,6 +113,27 @@ export function useDebugOverrides(params: UseDebugOverridesParams) {
 
   const effectiveMoviesIsLoading =
     ENABLE_DEBUG_PANE && debugStates?.movies === "loading" ? true : params.isScraping;
+
+  const effectiveQueueState: QueueWaitingState | null = useMemo(() => {
+    if (!ENABLE_DEBUG_PANE || !debugStates) return params.queueState;
+    const url = params.targetShowtimesUrl || "https://www.amctheatres.com/";
+    if (debugStates.movies === "queue_clearing") {
+      return { phase: "clearing", escalated: false, tabId: null, showtimesUrl: url };
+    }
+    if (debugStates.movies === "queue_escalated") {
+      return { phase: "clearing", escalated: true, tabId: null, showtimesUrl: url };
+    }
+    if (debugStates.movies === "queue_manual") {
+      return {
+        phase: "manual_required",
+        escalated: false,
+        tabId: null,
+        showtimesUrl: url,
+        reason: "still_queued",
+      };
+    }
+    return params.queueState;
+  }, [debugStates, params.queueState, params.targetShowtimesUrl]);
 
   const effectiveMoviesLoadError = !ENABLE_DEBUG_PANE
     ? params.loadError
@@ -192,10 +204,6 @@ export function useDebugOverrides(params: UseDebugOverridesParams) {
     return params.metadataProgress;
   }, [debugStates, params.metadataProgress]);
 
-  const effectiveAmcFiltersActive =
-    (ENABLE_DEBUG_PANE && Boolean(debugStates?.amcFiltersActive)) ||
-    params.amcFiltersActive;
-
   const effectiveSchedules =
     !ENABLE_DEBUG_PANE || debugStates?.schedules === "normal" ? params.schedules : [];
 
@@ -236,16 +244,15 @@ export function useDebugOverrides(params: UseDebugOverridesParams) {
     isDebugPaneVisible,
     effectiveRemoteStatus,
     showSettingsKeyDot,
-    effectiveMoviesIsOverlayMode,
     effectiveMoviesShowQuickStart,
     effectiveMoviesTheaterId,
     effectiveMoviesSelectedDate,
     effectiveMoviesIsLoading,
     effectiveMoviesLoadError,
+    effectiveQueueState,
     effectiveMovies,
     effectiveMetadataError,
     effectiveMetadataProgress,
-    effectiveAmcFiltersActive,
     effectiveSchedules,
     effectiveIsSolving,
     effectiveSelectedMoviesCount,

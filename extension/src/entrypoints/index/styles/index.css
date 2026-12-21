@@ -399,3 +399,46 @@
     rgb(var(--color-dark-card) / 0.6) 6px
   );
 }
+
+/* Cinema Queue Waiting-Room Animation */
+@keyframes queueItemSlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  16% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+}
+
+@keyframes queueDoorPulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.queue-item {
+  animation: queueItemSlide 1.8s linear infinite;
+  will-change: transform, opacity;
+}
+
+.queue-door-pulse {
+  animation: queueDoorPulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queue-item,
+  .queue-door-pulse {
+    animation-play-state: paused;
+  }
+}

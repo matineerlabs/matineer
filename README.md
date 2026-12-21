@@ -105,15 +105,6 @@ Try widening your Time Window, adjusting **Time Between Movies**, adding or remo
 </details>
 
 <details>
-<summary><strong>Why did loading showtimes fail or get blocked?</strong></summary>
-
-Theater websites sometimes show a temporary security check when pages are requested in the background. If loading fails:
-1. Open the theater's showtimes page in a regular browser tab and wait for it to load.
-2. Return to Matineer and try loading the date again.
-
-</details>
-
-<details>
 <summary><strong>A movie's rating is missing or shows the wrong film.</strong></summary>
 
 Ratings are matched automatically using movie title and year clues, so special event titles or re-releases can occasionally miss or mismatch. You can clear cached metadata in Settings if you want Matineer to look it up again.
