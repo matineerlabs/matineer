@@ -77,7 +77,6 @@ export function useShowtimes(
   const [showtimesUrl, setShowtimesUrl] = useState<string>("");
   const [isScraping, setIsScraping] = useState<boolean>(false);
   const [isCheckingCache, setIsCheckingCache] = useState<boolean>(false);
-  const [scrapeStatus, setScrapeStatus] = useState<string>("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [queueState, setQueueState] = useState<QueueWaitingState | null>(null);
 
@@ -98,6 +97,24 @@ export function useShowtimes(
   const escalationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueStateRef = useRef<QueueWaitingState | null>(null);
   queueStateRef.current = queueState;
+  const moviesRef = useRef<Movie[]>(movies);
+  moviesRef.current = movies;
+  const showtimesUrlRef = useRef<string>(showtimesUrl);
+  showtimesUrlRef.current = showtimesUrl;
+  const updateQueueState = useCallback(
+    (
+      updater:
+        | QueueWaitingState
+        | null
+        | ((prev: QueueWaitingState | null) => QueueWaitingState | null)
+    ) => {
+      const next =
+        typeof updater === "function" ? updater(queueStateRef.current) : updater;
+      queueStateRef.current = next;
+      setQueueState(next);
+    },
+    []
+  );
   const lastAutoQueueAtRef = useRef<number>(0);
   const autoQueueKeyRef = useRef<string>("");
   const lastAppliedKeyRef = useRef<string>("");
@@ -271,18 +288,17 @@ export function useShowtimes(
       setMovies((prev) => (isSameKey ? mergePreservingRatings(prev, sanitized) : sanitized));
       setShowtimesUrl(nextShowtimesUrl);
       setLoadError(null);
-      setScrapeStatus("");
       setIsCheckingCache(false);
       setIsScraping(false);
       setSettledKey(key);
-      setQueueState(null);
+      updateQueueState(null);
       clearEscalationTimer();
 
       if (showRatingsRef.current && theaterIdRef.current && selectedDateRef.current && sanitized.length > 0) {
         startMetadataStream(keyOverride);
       }
     },
-    [clearEscalationTimer, startMetadataStream]
+    [clearEscalationTimer, startMetadataStream, updateQueueState]
   );
 
   const cancelActiveQueueTab = useCallback(() => {
@@ -291,11 +307,13 @@ export function useShowtimes(
     if (queueStateRef.current) {
       cancelAmcQueueTab(activeTabId, true).catch(() => {});
     }
-    setQueueState(null);
-  }, [clearEscalationTimer]);
+    updateQueueState(null);
+  }, [clearEscalationTimer, updateQueueState]);
 
-  const handleCancelQueue = useCallback(() => {
+  const handleCancelShowtimesLoading = useCallback(() => {
     loadSeqRef.current += 1;
+    lastAutoQueueAtRef.current = 0;
+    autoQueueKeyRef.current = "";
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -305,7 +323,6 @@ export function useShowtimes(
     setIsCheckingCache(false);
     setIsScraping(false);
     setLoadError(null);
-    setScrapeStatus("");
     setSettledKey(currentKey);
     const snapshot = lastLoadedSnapshotRef.current;
     if (snapshot && snapshot.key === currentKeyRef.current) {
@@ -313,8 +330,6 @@ export function useShowtimes(
       setShowtimesUrl(snapshot.showtimesUrl);
     }
   }, [cancelActiveQueueTab, stopMetadataStream, currentKey]);
-
-  const handleCancelShowtimesLoading = handleCancelQueue;
 
   const handleCancelMetadata = useCallback(() => {
     clearDismissTimer();
@@ -331,10 +346,11 @@ export function useShowtimes(
     const dStr = selectedDateRef.current;
     if (!url || !tId || !dStr) return;
 
+    const seq = ++loadSeqRef.current;
     clearEscalationTimer();
     setLoadError(null);
     setIsScraping(false);
-    setQueueState({
+    updateQueueState({
       phase: "clearing",
       escalated: true,
       tabId: null,
@@ -343,8 +359,14 @@ export function useShowtimes(
 
     startAmcQueueTab(url, tId, dStr, true)
       .then((res) => {
+        if (seq !== loadSeqRef.current) {
+          if (res?.tab_id !== undefined) {
+            cancelAmcQueueTab(res.tab_id, true, false).catch(() => {});
+          }
+          return;
+        }
         if (!res?.success) {
-          setQueueState({
+          updateQueueState({
             phase: "manual_required",
             escalated: false,
             tabId: null,
@@ -353,14 +375,15 @@ export function useShowtimes(
           });
           return;
         }
-        setQueueState((prev) =>
+        updateQueueState((prev) =>
           prev && prev.phase === "clearing"
             ? { ...prev, tabId: res.tab_id ?? prev.tabId }
             : prev
         );
       })
       .catch(() => {
-        setQueueState({
+        if (seq !== loadSeqRef.current) return;
+        updateQueueState({
           phase: "manual_required",
           escalated: false,
           tabId: null,
@@ -368,18 +391,28 @@ export function useShowtimes(
           reason: "still_queued",
         });
       });
-  }, [clearEscalationTimer]);
+  }, [clearEscalationTimer, updateQueueState]);
 
   const handleFocusQueueTab = useCallback(() => {
+    const seq = loadSeqRef.current;
     const tabId = queueStateRef.current?.tabId ?? undefined;
     focusAmcQueueTab(tabId)
       .then((res) => {
-        if (!res?.success) {
+        if (
+          !res?.success &&
+          seq === loadSeqRef.current &&
+          queueStateRef.current?.phase === "clearing"
+        ) {
           handleRetryQueueTab();
         }
       })
       .catch(() => {
-        handleRetryQueueTab();
+        if (
+          seq === loadSeqRef.current &&
+          queueStateRef.current?.phase === "clearing"
+        ) {
+          handleRetryQueueTab();
+        }
       });
   }, [handleRetryQueueTab]);
 
@@ -388,7 +421,7 @@ export function useShowtimes(
       if (!theaterId || !selectedDate) {
         clearEscalationTimer();
         stopMetadataStream();
-        setQueueState(null);
+        updateQueueState(null);
         setIsCheckingCache(false);
         setIsScraping(false);
         setMovies([]);
@@ -422,7 +455,7 @@ export function useShowtimes(
       if (queueStateRef.current) {
         cancelAmcQueueTab(queueStateRef.current.tabId ?? undefined, true).catch(() => {});
       }
-      setQueueState(null);
+      updateQueueState(null);
       setLoadError(null);
 
       try {
@@ -443,8 +476,14 @@ export function useShowtimes(
         }
 
         setIsScraping(true);
-        setScrapeStatus(force ? "Refreshing live showtimes..." : "Loading showtimes...");
         if (!force) {
+          if (currentKey === lastAppliedKeyRef.current && moviesRef.current.length > 0) {
+            lastLoadedSnapshotRef.current = {
+              key: currentKey,
+              movies: moviesRef.current,
+              showtimesUrl: showtimesUrlRef.current || targetShowtimesUrl,
+            };
+          }
           setMovies([]);
         }
 
@@ -454,7 +493,6 @@ export function useShowtimes(
             theaterName,
             dateStr: selectedDate,
             showtimesUrl: targetShowtimesUrl,
-            forceRefresh: true,
           },
           abortController.signal
         );
@@ -476,13 +514,20 @@ export function useShowtimes(
             autoQueueKeyRef.current !== currentKey &&
             now - lastAutoQueueAtRef.current > QUEUE_AUTO_OPEN_COOLDOWN_MS;
 
+          if (currentKey === lastAppliedKeyRef.current && moviesRef.current.length > 0) {
+            lastLoadedSnapshotRef.current = {
+              key: currentKey,
+              movies: moviesRef.current,
+              showtimesUrl: showtimesUrlRef.current || targetShowtimesUrl,
+            };
+          }
           setMovies([]);
           setShowtimesUrl(e.showtimesUrl);
           setIsScraping(false);
           setSettledKey(currentKey);
 
           if (!canAutoOpen) {
-            setQueueState({
+            updateQueueState({
               phase: "manual_required",
               escalated: false,
               tabId: null,
@@ -495,7 +540,7 @@ export function useShowtimes(
           lastAutoQueueAtRef.current = now;
           autoQueueKeyRef.current = currentKey;
 
-          setQueueState({
+          updateQueueState({
             phase: "clearing",
             escalated: false,
             tabId: null,
@@ -505,7 +550,7 @@ export function useShowtimes(
 
           escalationTimerRef.current = setTimeout(() => {
             escalationTimerRef.current = null;
-            setQueueState((prev) =>
+            updateQueueState((prev) =>
               prev && prev.phase === "clearing" ? { ...prev, escalated: true } : prev
             );
           }, QUEUE_ESCALATION_MS);
@@ -520,7 +565,7 @@ export function useShowtimes(
               }
               if (!res?.success) {
                 clearEscalationTimer();
-                setQueueState({
+                updateQueueState({
                   phase: "manual_required",
                   escalated: false,
                   tabId: null,
@@ -529,7 +574,7 @@ export function useShowtimes(
                 });
                 return;
               }
-              setQueueState((prev) =>
+              updateQueueState((prev) =>
                 prev && prev.phase === "clearing"
                   ? { ...prev, tabId: res.tab_id ?? prev.tabId }
                   : prev
@@ -538,7 +583,7 @@ export function useShowtimes(
             .catch(() => {
               if (seq !== loadSeqRef.current) return;
               clearEscalationTimer();
-              setQueueState({
+              updateQueueState({
                 phase: "manual_required",
                 escalated: false,
                 tabId: null,
@@ -552,14 +597,12 @@ export function useShowtimes(
         const err = e as { name?: string; message?: string };
         if (err?.name === "AbortError") {
           setSettledKey(currentKey);
-          setScrapeStatus("");
           return;
         }
 
         const errorMsg = err?.message || "Unknown error";
         setMovies([]);
         setLoadError(errorMsg);
-        setScrapeStatus(`Error: ${errorMsg}`);
         setSettledKey(currentKey);
       } finally {
         if (abortControllerRef.current === abortController) {
@@ -579,12 +622,17 @@ export function useShowtimes(
       clearEscalationTimer,
       startMetadataStream,
       stopMetadataStream,
+      updateQueueState,
     ]
   );
 
   // Subscribe to background queue tab lifecycle events
   useEffect(() => {
     const unsubscribe = subscribeAmcQueueStatus((evt) => {
+      if (queueStateRef.current?.phase !== "clearing") {
+        return;
+      }
+
       if (
         evt.theater_id !== theaterIdRef.current ||
         evt.date_str !== selectedDateRef.current
@@ -599,9 +647,8 @@ export function useShowtimes(
 
       if (evt.status === "cleared") {
         clearEscalationTimer();
-        setQueueState(null);
+        updateQueueState(null);
         setIsScraping(true);
-        setScrapeStatus("Loading showtimes...");
 
         if (evt.html) {
           const seq = ++loadSeqRef.current;
@@ -631,7 +678,7 @@ export function useShowtimes(
 
       if (evt.status === "closed" || evt.status === "abandoned") {
         clearEscalationTimer();
-        setQueueState({
+        updateQueueState({
           phase: "manual_required",
           escalated: false,
           tabId: null,
@@ -642,7 +689,7 @@ export function useShowtimes(
     });
 
     return unsubscribe;
-  }, [applyShowtimesResponse, clearEscalationTimer, loadShowtimes]);
+  }, [applyShowtimesResponse, clearEscalationTimer, loadShowtimes, updateQueueState]);
 
   // If showRatings setting toggles dynamically, stop or restart the metadata stream
   useEffect(() => {
@@ -691,7 +738,7 @@ export function useShowtimes(
     if (theaterId && selectedDate && targetShowtimesUrl) {
       void loadShowtimes(false);
     } else if (!theaterId || !selectedDate) {
-      handleCancelQueue();
+      handleCancelShowtimesLoading();
       setMovies([]);
       setShowtimesUrl("");
       setLoadError(null);
@@ -720,7 +767,7 @@ export function useShowtimes(
         metadataUnsubRef.current();
       }
       if (queueStateRef.current?.tabId !== undefined && queueStateRef.current?.tabId !== null) {
-        cancelAmcQueueTab(queueStateRef.current.tabId, true).catch(() => {});
+        cancelAmcQueueTab(queueStateRef.current.tabId, true, true).catch(() => {});
       }
     };
   }, [clearDismissTimer, clearEscalationTimer]);
@@ -756,8 +803,6 @@ export function useShowtimes(
     settledKey,
     isScraping,
     isCheckingCache: isCheckingCache || isAwaitingInitialCheck,
-    scrapeStatus,
-    setScrapeStatus,
     loadError,
     queueState,
     metadataProgress,
@@ -766,7 +811,6 @@ export function useShowtimes(
     retryMetadataStream,
     loadShowtimes,
     handleCancelShowtimesLoading,
-    handleCancelQueue,
     handleFocusQueueTab,
     handleRetryQueueTab,
     handleCancelMetadata,

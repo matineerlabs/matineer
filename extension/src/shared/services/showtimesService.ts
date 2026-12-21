@@ -33,15 +33,32 @@ export async function fetchAmcShowtimesHtml(url: string): Promise<FetchAmcHtmlRe
     throw new Error('Invalid AMC showtimes URL.');
   }
 
-  const res = await fetch(url, {
-    credentials: 'include',
-    referrerPolicy: 'no-referrer',
-    headers: {
-      Accept:
-        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      credentials: 'include',
+      referrerPolicy: 'no-referrer',
+      headers: {
+        Accept:
+          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+  } catch (err) {
+    try {
+      const probeRes = await fetch(url, {
+        credentials: 'include',
+        referrerPolicy: 'no-referrer',
+        redirect: 'manual',
+      });
+      if (probeRes.type === 'opaqueredirect') {
+        return { status: 'queue_required', reason: 'queue', showtimes_url: url };
+      }
+    } catch {
+      // Probe also failed; rethrow the original fetch error below.
+    }
+    throw err;
+  }
 
   if (isAmcQueueUrl(res.url) || isExternalRedirect(res.url)) {
     return { status: 'queue_required', reason: 'queue', showtimes_url: url };

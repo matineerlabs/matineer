@@ -190,6 +190,7 @@ export type CancelAmcQueueTabMessage = {
   payload: {
     tab_id?: number;
     close_tab?: boolean;
+    only_if_inactive?: boolean;
   };
 };
 export type CancelAmcQueueTabResponse = { success: boolean };

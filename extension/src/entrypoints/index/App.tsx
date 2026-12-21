@@ -231,8 +231,6 @@ const AppContent: React.FC = () => {
     settledKey,
     isScraping,
     isCheckingCache,
-    scrapeStatus,
-    setScrapeStatus,
     loadError,
     queueState,
     metadataProgress,
@@ -241,7 +239,6 @@ const AppContent: React.FC = () => {
     retryMetadataStream,
     loadShowtimes,
     handleCancelShowtimesLoading,
-    handleCancelQueue,
     handleFocusQueueTab,
     handleRetryQueueTab,
     handleCancelMetadata,
@@ -505,7 +502,6 @@ const AppContent: React.FC = () => {
     }
     setStorageItem(STORAGE_KEYS.THEATER_ID, effectiveId).catch(() => {});
     setIsTheaterModalOpen(false);
-    setScrapeStatus("");
     setTheaterId(effectiveId);
   };
 
@@ -564,9 +560,6 @@ const AppContent: React.FC = () => {
     setSelectedDate(dateStr);
     if (!dateStr) {
       setMovies([]);
-      setScrapeStatus("");
-    } else if (dateStr !== selectedDate) {
-      setScrapeStatus("");
     }
     if (dateStr) {
       setActiveTab("movies");
@@ -882,7 +875,6 @@ const AppContent: React.FC = () => {
                     onDismissMetadataError={dismissMetadataError}
                     onRetryMetadata={handleRetryMetadata}
                     onCancelLoading={handleCancelLoadOrQueue}
-                    onCancelQueue={handleCancelLoadOrQueue}
                     onFocusQueueTab={handleFocusQueueTab}
                     onRetryQueueTab={handleRetryQueueTab}
                     onCancelMetadata={handleCancelMetadata}

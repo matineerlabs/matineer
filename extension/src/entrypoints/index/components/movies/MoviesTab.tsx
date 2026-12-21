@@ -27,7 +27,6 @@ interface MoviesTabProps {
   onDismissMetadataError?: () => void;
   onRetryMetadata?: () => void;
   onCancelLoading?: () => void;
-  onCancelQueue?: () => void;
   onFocusQueueTab?: () => void;
   onRetryQueueTab?: () => void;
   onCancelMetadata?: () => void;
@@ -147,7 +146,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
   onDismissMetadataError,
   onRetryMetadata,
   onCancelLoading,
-  onCancelQueue,
   onFocusQueueTab,
   onRetryQueueTab,
   onCancelMetadata,
@@ -554,10 +552,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                   <ExternalLink className="w-3 h-3" />
                 </button>
               )}
-              {(onCancelQueue || onCancelLoading) && (
+              {onCancelLoading && (
                 <button
                   type="button"
-                  onClick={onCancelQueue || onCancelLoading}
+                  onClick={onCancelLoading}
                   className="px-2.5 py-1 rounded bg-ts-card hover:bg-ts-high border border-ts-border text-xs text-ts-muted hover:text-ts-text font-medium inline-flex items-center gap-1.5 transition-colors"
                   title="Cancel waiting room check"
                 >
@@ -607,10 +605,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
               )}
-              {(onCancelQueue || onCancelLoading) && (
+              {onCancelLoading && (
                 <button
                   type="button"
-                  onClick={onCancelQueue || onCancelLoading}
+                  onClick={onCancelLoading}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-ts-border bg-ts-card hover:bg-ts-high text-ts-muted hover:text-ts-text font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ts-gold"
                 >
                   <span>Cancel</span>

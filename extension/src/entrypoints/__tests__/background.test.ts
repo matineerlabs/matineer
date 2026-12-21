@@ -140,7 +140,7 @@ describe('background entrypoint', () => {
     const sendResponse = vi.fn();
     const extSender = {
       url: 'chrome-extension://test-ext-id/index.html',
-      tab: { id: 12, index: 3 },
+      tab: { id: 12, index: 3, windowId: 9 },
     };
 
     expect(
@@ -189,6 +189,7 @@ describe('background entrypoint', () => {
         dateStr: '2026-12-20',
         openerTabId: 12,
         openerTabIndex: 3,
+        openerWindowId: 9,
         active: false,
       });
     });
@@ -199,12 +200,16 @@ describe('background entrypoint', () => {
     });
 
     messageListener!(
-      { action: 'CANCEL_AMC_QUEUE_TAB', payload: { tab_id: 42, close_tab: true } },
+      { action: 'CANCEL_AMC_QUEUE_TAB', payload: { tab_id: 42, close_tab: true, only_if_inactive: true } },
       extSender,
       sendResponse
     );
     await vi.waitFor(() => {
-      expect(cancelAmcQueueTabMock).toHaveBeenCalledWith({ tabId: 42, closeTab: true });
+      expect(cancelAmcQueueTabMock).toHaveBeenCalledWith({
+        tabId: 42,
+        closeTab: true,
+        onlyIfInactive: true,
+      });
     });
   });
 

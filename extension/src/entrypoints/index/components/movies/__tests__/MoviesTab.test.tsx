@@ -189,7 +189,7 @@ describe("MoviesTab MDBList prompt banner", () => {
 
   it("renders background queue clearing banner with View AMC Tab and Cancel actions", async () => {
     const onFocusQueueTab = vi.fn();
-    const onCancelQueue = vi.fn();
+    const onCancelLoading = vi.fn();
 
     await act(async () => {
       root!.render(
@@ -205,7 +205,7 @@ describe("MoviesTab MDBList prompt banner", () => {
               showtimesUrl: "https://www.amctheatres.com/movie-theatres/denver/amc-1/showtimes",
             }}
             onFocusQueueTab={onFocusQueueTab}
-            onCancelQueue={onCancelQueue}
+            onCancelLoading={onCancelLoading}
             onMovieStatusChange={vi.fn()}
             onFormatToggle={vi.fn()}
             onUserStatusChange={vi.fn()}
@@ -229,7 +229,7 @@ describe("MoviesTab MDBList prompt banner", () => {
       cancelBtn?.click();
     });
     expect(onFocusQueueTab).toHaveBeenCalledTimes(1);
-    expect(onCancelQueue).toHaveBeenCalledTimes(1);
+    expect(onCancelLoading).toHaveBeenCalledTimes(1);
   });
 
   it("renders escalated queue card with Switch to AMC Waiting Room button", async () => {

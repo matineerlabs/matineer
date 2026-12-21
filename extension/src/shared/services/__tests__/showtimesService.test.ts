@@ -127,6 +127,40 @@ describe('fetchAmcShowtimesHtml', () => {
 
     await expect(fetchAmcShowtimesHtml(SAMPLE_URL)).rejects.toThrow('AMC returned HTTP 500');
   });
+
+  it('probes with redirect: manual when primary fetch throws and classifies opaqueredirect as queue_required', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ type: 'opaqueredirect' });
+    globalThis.fetch = fetchMock as any;
+
+    const res = await fetchAmcShowtimesHtml(SAMPLE_URL);
+    expect(res).toEqual({
+      status: 'queue_required',
+      reason: 'queue',
+      showtimes_url: SAMPLE_URL,
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      SAMPLE_URL,
+      expect.objectContaining({
+        credentials: 'include',
+        referrerPolicy: 'no-referrer',
+        redirect: 'manual',
+      })
+    );
+  });
+
+  it('rethrows original error when redirect: manual probe also fails (offline)', async () => {
+    const originalErr = new TypeError('Network offline');
+    globalThis.fetch = vi
+      .fn()
+      .mockRejectedValueOnce(originalErr)
+      .mockRejectedValueOnce(new TypeError('Probe offline'));
+
+    await expect(fetchAmcShowtimesHtml(SAMPLE_URL)).rejects.toBe(originalErr);
+  });
 });
 
 describe('ingestShowtimesService', () => {

@@ -314,9 +314,131 @@ describe("useShowtimes", () => {
     });
 
     act(() => {
-      hookResult!.handleCancelQueue();
+      hookResult!.handleCancelShowtimesLoading();
     });
     expect(mockedCancelQueueTab).toHaveBeenCalled();
+    expect(hookResult!.queueState).toBeNull();
+  });
+
+  it("resets auto-open cooldown when cancelling a queue check so retry auto-opens again", async () => {
+    mockedFetchShowtimes.mockRejectedValueOnce(new AmcQueueRequiredError(SAMPLE_URL, "queue"));
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    expect(mockedStartQueueTab).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      hookResult!.handleCancelShowtimesLoading();
+    });
+
+    mockedFetchShowtimes.mockRejectedValueOnce(new AmcQueueRequiredError(SAMPLE_URL, "queue"));
+    await act(async () => {
+      await hookResult!.loadShowtimes(true);
+    });
+    expect(mockedStartQueueTab).toHaveBeenCalledTimes(2);
+    expect(hookResult!.queueState?.phase).toBe("clearing");
+  });
+
+  it("ignores AMC_QUEUE_STATUS events when not in clearing phase", async () => {
+    mockedFetchShowtimes.mockResolvedValueOnce({
+      theater_id: "amc-1",
+      theater_name: "AMC 1",
+      date: "2026-12-17",
+      total_showings: 1,
+      showtimes_url: SAMPLE_URL,
+      movies: [
+        {
+          title: "Loaded Movie",
+          runtime_min: 120,
+          runtime_str: "2h0m",
+          showings_by_format: { Digital: [{ time: "7:00pm" }] },
+        },
+      ],
+    });
+
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    expect(hookResult!.queueState).toBeNull();
+
+    await act(async () => {
+      queueStatusCb?.({
+        status: "cleared",
+        theater_id: "amc-1",
+        date_str: "2026-12-17",
+        tab_id: 55,
+        html: "<html>stale</html>",
+        showtimes_url: SAMPLE_URL,
+      });
+      queueStatusCb?.({
+        status: "closed",
+        theater_id: "amc-1",
+        date_str: "2026-12-17",
+        tab_id: 55,
+      });
+    });
+
+    expect(mockedParseAndIngest).not.toHaveBeenCalled();
+    expect(hookResult!.queueState).toBeNull();
+  });
+
+  it("closes orphaned tab when stale handleRetryQueueTab resolves after cancel", async () => {
+    mockedFetchShowtimes.mockRejectedValueOnce(new AmcQueueRequiredError(SAMPLE_URL, "queue"));
+    await act(async () => {
+      root.render(<Harness />);
+    });
+
+    let resolveRetry!: (val: any) => void;
+    mockedStartQueueTab.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        })
+    );
+
+    act(() => {
+      hookResult!.handleRetryQueueTab();
+    });
+    act(() => {
+      hookResult!.handleCancelShowtimesLoading();
+    });
+
+    mockedCancelQueueTab.mockClear();
+    await act(async () => {
+      resolveRetry({ success: true, tab_id: 99, reused: false });
+    });
+
+    expect(mockedCancelQueueTab).toHaveBeenCalledWith(99, true, false);
+    expect(hookResult!.queueState).toBeNull();
+  });
+
+  it("does not fall back to handleRetryQueueTab when stale focusAmcQueueTab fails after cancel", async () => {
+    mockedFetchShowtimes.mockRejectedValueOnce(new AmcQueueRequiredError(SAMPLE_URL, "queue"));
+    await act(async () => {
+      root.render(<Harness />);
+    });
+    expect(mockedStartQueueTab).toHaveBeenCalledTimes(1);
+
+    let resolveFocus!: (val: any) => void;
+    mockedFocusQueueTab.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFocus = resolve;
+        })
+    );
+
+    act(() => {
+      hookResult!.handleFocusQueueTab();
+    });
+    act(() => {
+      hookResult!.handleCancelShowtimesLoading();
+    });
+
+    await act(async () => {
+      resolveFocus({ success: false });
+    });
+
+    expect(mockedStartQueueTab).toHaveBeenCalledTimes(1);
     expect(hookResult!.queueState).toBeNull();
   });
 
@@ -351,7 +473,7 @@ describe("useShowtimes", () => {
     expect(hookResult!.movies).toHaveLength(0);
 
     act(() => {
-      hookResult!.handleCancelQueue();
+      hookResult!.handleCancelShowtimesLoading();
     });
     expect(hookResult!.queueState).toBeNull();
     expect(hookResult!.movies).toHaveLength(1);

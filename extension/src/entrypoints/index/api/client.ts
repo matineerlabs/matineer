@@ -71,24 +71,13 @@ export interface FetchShowtimesParams {
   theaterName: string;
   dateStr: string;
   showtimesUrl: string;
-  forceRefresh?: boolean;
 }
 
 export async function fetchShowtimes(
   params: FetchShowtimesParams,
   signal?: AbortSignal
 ): Promise<ShowtimesResponse> {
-  const { theaterId, theaterName, dateStr, showtimesUrl, forceRefresh } = params;
-
-  if (!forceRefresh) {
-    const cached = await fetchCachedShowtimes(theaterId, dateStr).catch(() => null);
-    if (signal?.aborted) {
-      throw new DOMException("Aborted", "AbortError");
-    }
-    if (cached && Array.isArray(cached.movies) && cached.movies.length > 0) {
-      return cached;
-    }
-  }
+  const { theaterId, theaterName, dateStr, showtimesUrl } = params;
 
   if (!showtimesUrl) {
     throw new Error(
@@ -142,11 +131,13 @@ export async function focusAmcQueueTab(
 
 export async function cancelAmcQueueTab(
   tabId?: number,
-  closeTab: boolean = true
+  closeTab: boolean = true,
+  onlyIfInactive: boolean = false
 ): Promise<{ success: boolean }> {
   return sendCommand("CANCEL_AMC_QUEUE_TAB", {
     ...(tabId !== undefined ? { tab_id: tabId } : {}),
     close_tab: closeTab,
+    only_if_inactive: onlyIfInactive,
   });
 }
 

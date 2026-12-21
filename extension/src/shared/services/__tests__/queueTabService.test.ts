@@ -93,6 +93,7 @@ describe('queueTabService', () => {
       dateStr: '2026-12-20',
       openerTabId: 10,
       openerTabIndex: 2,
+      openerWindowId: 7,
       active: false,
     });
 
@@ -100,13 +101,13 @@ describe('queueTabService', () => {
     expect(tabsCreateMock).toHaveBeenCalledWith({
       url: TARGET_URL,
       active: false,
+      windowId: 7,
       index: 3,
     });
     expect(sessionStore[QUEUE_SESSION_STORAGE_KEY]).toMatchObject({
       queueTabId: 42,
       openerTabId: 10,
       targetUrl: TARGET_URL,
-      seenAmcHost: false,
     });
 
     const second = await startAmcQueueTab({
@@ -462,5 +463,134 @@ describe('queueTabService', () => {
     expect(tabsRemoveMock).toHaveBeenCalledWith(99);
     await handleQueueTabRemoved(99);
     expect(sendMessageMock).not.toHaveBeenCalled();
+  });
+
+  it('invalidates in-flight verify when reused tab switches to a new target URL', async () => {
+    const newUrl =
+      'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-21';
+    let resolveFirstFetch!: (value: any) => void;
+    globalThis.fetch = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstFetch = resolve;
+        })
+    );
+
+    await startAmcQueueTab({
+      url: TARGET_URL,
+      theaterId: 'amc-1',
+      dateStr: '2026-12-20',
+    });
+
+    const verifyPromise = handleQueueTabUpdated(
+      42,
+      { status: 'complete' },
+      { id: 42, url: TARGET_URL, active: false } as any
+    );
+
+    await startAmcQueueTab({
+      url: newUrl,
+      theaterId: 'amc-1',
+      dateStr: '2026-12-21',
+    });
+
+    resolveFirstFetch({
+      ok: true,
+      status: 200,
+      url: TARGET_URL,
+      text: async () => '<div id="showtime-results">Old date</div>',
+    });
+    await verifyPromise;
+
+    expect(tabsRemoveMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
+    expect(sessionStore[QUEUE_SESSION_STORAGE_KEY]).toMatchObject({
+      queueTabId: 42,
+      targetUrl: newUrl,
+      dateStr: '2026-12-21',
+    });
+  });
+
+  it('leaves active tab open on cancelAmcQueueTab with onlyIfInactive and protects non-AMC active tabs', async () => {
+    await startAmcQueueTab({
+      url: TARGET_URL,
+      theaterId: 'amc-1',
+      dateStr: '2026-12-20',
+      active: true,
+    });
+
+    tabsGetMock.mockResolvedValueOnce({ id: 42, windowId: 1, active: true, url: TARGET_URL });
+    await cancelAmcQueueTab({ tabId: 42, closeTab: true, onlyIfInactive: true });
+    expect(tabsRemoveMock).not.toHaveBeenCalled();
+    expect(sessionStore[QUEUE_SESSION_STORAGE_KEY]).toBeUndefined();
+
+    tabsCreateMock.mockResolvedValueOnce({ id: 88, windowId: 1 });
+    await startAmcQueueTab({
+      url: TARGET_URL,
+      theaterId: 'amc-1',
+      dateStr: '2026-12-20',
+      active: true,
+    });
+    tabsGetMock.mockResolvedValueOnce({
+      id: 88,
+      windowId: 1,
+      active: true,
+      url: 'https://example.com/other',
+    });
+    await cancelAmcQueueTab({ tabId: 88, closeTab: true });
+    expect(tabsRemoveMock).not.toHaveBeenCalled();
+  });
+
+  it('queues a follow-up verify when attemptIndex 0 arrives during an in-flight verify', async () => {
+    let resolveFirst!: (val: any) => void;
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          })
+      )
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        url: TARGET_URL,
+        text: async () => '<div id="showtime-results">Cleared on follow-up</div>',
+      });
+    globalThis.fetch = fetchMock as any;
+
+    await startAmcQueueTab({
+      url: TARGET_URL,
+      theaterId: 'amc-1',
+      dateStr: '2026-12-20',
+    });
+
+    const firstVerify = handleQueueTabUpdated(
+      42,
+      { status: 'complete' },
+      { id: 42, url: TARGET_URL, active: false } as any
+    );
+    await handleQueueTabUpdated(
+      42,
+      { status: 'complete' },
+      { id: 42, url: TARGET_URL, active: false } as any
+    );
+
+    resolveFirst({
+      ok: false,
+      status: 403,
+      url: TARGET_URL,
+      text: async () => '<html><title>Just a moment...</title></html>',
+    });
+    await firstVerify;
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(tabsRemoveMock).toHaveBeenCalledWith(42);
+      expect(sendMessageMock).toHaveBeenCalledWith({
+        action: 'AMC_QUEUE_STATUS',
+        payload: expect.objectContaining({ status: 'cleared', tab_id: 42 }),
+      });
+    });
   });
 });

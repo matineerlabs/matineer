@@ -13,13 +13,13 @@ export interface QueueTabSession {
   theaterId: string;
   dateStr: string;
   startedAt: number;
-  seenAmcHost: boolean;
 }
 
 // Fallback for environments where chrome.storage.session is unavailable.
 let memoryQueueSession: QueueTabSession | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 const verifyingTabIds = new Set<number>();
+const pendingReverifyTabIds = new Set<number>();
 const retryVerifyTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 function enqueue<T>(fn: () => Promise<T>): Promise<T> {
@@ -49,6 +49,7 @@ async function readQueueSession(): Promise<QueueTabSession | null> {
   const session = { ...(raw as QueueTabSession) };
   if (Date.now() - session.startedAt > QUEUE_SESSION_TTL_MS) {
     clearRetryTimer(session.queueTabId);
+    pendingReverifyTabIds.delete(session.queueTabId);
     await writeQueueSession(null);
     return null;
   }
@@ -72,16 +73,6 @@ function clearRetryTimer(tabId: number): void {
   if (timer) {
     clearTimeout(timer);
     retryVerifyTimers.delete(tabId);
-  }
-}
-
-function isAmcHostname(rawUrl: string | undefined): boolean {
-  if (!rawUrl) return false;
-  try {
-    const host = new URL(rawUrl).hostname.toLowerCase();
-    return host === 'amctheatres.com' || host.endsWith('.amctheatres.com');
-  } catch {
-    return false;
   }
 }
 
@@ -117,6 +108,7 @@ export interface StartAmcQueueTabParams {
   dateStr: string;
   openerTabId?: number;
   openerTabIndex?: number;
+  openerWindowId?: number;
   active?: boolean;
 }
 
@@ -148,6 +140,8 @@ export async function startAmcQueueTab(
         const urlChanged = existing.targetUrl !== params.url;
         const updateProps: chrome.tabs.UpdateProperties = {};
         if (urlChanged) {
+          clearRetryTimer(existingTab.id);
+          pendingReverifyTabIds.delete(existingTab.id);
           updateProps.url = params.url;
         }
         if (params.active) {
@@ -168,6 +162,7 @@ export async function startAmcQueueTab(
       }
 
       clearRetryTimer(existing.queueTabId);
+      pendingReverifyTabIds.delete(existing.queueTabId);
       await writeQueueSession(null);
     }
 
@@ -175,6 +170,9 @@ export async function startAmcQueueTab(
       url: params.url,
       active: Boolean(params.active),
     };
+    if (params.openerWindowId !== undefined) {
+      createProps.windowId = params.openerWindowId;
+    }
     if (params.openerTabIndex !== undefined) {
       createProps.index = params.openerTabIndex + 1;
     }
@@ -191,7 +189,6 @@ export async function startAmcQueueTab(
       theaterId: params.theaterId,
       dateStr: params.dateStr,
       startedAt: Date.now(),
-      seenAmcHost: isAmcHostname(created.url),
     });
 
     checkFastCompleteTabId = created.id;
@@ -248,6 +245,7 @@ export async function focusAmcQueueTab(tabId?: number): Promise<{ success: boole
 export async function cancelAmcQueueTab(params?: {
   tabId?: number;
   closeTab?: boolean;
+  onlyIfInactive?: boolean;
 }): Promise<{ success: boolean }> {
   const closeTab = params?.closeTab !== false;
   let tabIdToClose: number | null = null;
@@ -258,12 +256,24 @@ export async function cancelAmcQueueTab(params?: {
       return;
     }
     clearRetryTimer(session.queueTabId);
+    pendingReverifyTabIds.delete(session.queueTabId);
     tabIdToClose = session.queueTabId;
     await writeQueueSession(null);
   });
 
   if (closeTab && tabIdToClose !== null) {
-    await chrome.tabs.remove(tabIdToClose).catch(() => {});
+    const tab = await chrome.tabs.get(tabIdToClose).catch(() => null);
+    if (!tab) {
+      return { success: true };
+    }
+    if (params?.onlyIfInactive && tab.active) {
+      return { success: true };
+    }
+    const safeToClose =
+      !tab.active || isAmcShowtimesUrl(tab.url) || isAmcQueueUrl(tab.url);
+    if (safeToClose) {
+      await chrome.tabs.remove(tabIdToClose).catch(() => {});
+    }
   }
 
   return { success: true };
@@ -285,7 +295,12 @@ function scheduleVerifyRetry(tabId: number, attemptIndex: number): void {
 }
 
 async function verifyAndCompleteQueueTab(tabId: number, attemptIndex: number): Promise<void> {
-  if (verifyingTabIds.has(tabId)) return;
+  if (verifyingTabIds.has(tabId)) {
+    if (attemptIndex === 0) {
+      pendingReverifyTabIds.add(tabId);
+    }
+    return;
+  }
 
   const session = await readQueueSession();
   if (!session || session.queueTabId !== tabId) return;
@@ -300,10 +315,17 @@ async function verifyAndCompleteQueueTab(tabId: number, attemptIndex: number): P
     if (result.status === 'ok') {
       const latestSession = await enqueue(async () => {
         const current = await readQueueSession();
-        if (!current || current.queueTabId !== tabId) {
+        if (
+          !current ||
+          current.queueTabId !== tabId ||
+          current.targetUrl !== session.targetUrl ||
+          current.theaterId !== session.theaterId ||
+          current.dateStr !== session.dateStr
+        ) {
           return null;
         }
         clearRetryTimer(tabId);
+        pendingReverifyTabIds.delete(tabId);
         await writeQueueSession(null);
         return current;
       });
@@ -350,6 +372,12 @@ async function verifyAndCompleteQueueTab(tabId: number, attemptIndex: number): P
     }
   } finally {
     verifyingTabIds.delete(tabId);
+    if (pendingReverifyTabIds.delete(tabId)) {
+      const stillActive = await readQueueSession();
+      if (stillActive?.queueTabId === tabId) {
+        void verifyAndCompleteQueueTab(tabId, 0);
+      }
+    }
   }
 }
 
@@ -362,15 +390,6 @@ export async function handleQueueTabUpdated(
   if (!session || session.queueTabId !== tabId) return;
 
   const url = changeInfo.url || tab.url;
-
-  if (isAmcHostname(url) && !session.seenAmcHost) {
-    await enqueue(async () => {
-      const current = await readQueueSession();
-      if (current && current.queueTabId === tabId && !current.seenAmcHost) {
-        await writeQueueSession({ ...current, seenAmcHost: true });
-      }
-    });
-  }
 
   if (changeInfo.status !== 'complete') {
     return;
@@ -387,6 +406,7 @@ export async function handleQueueTabUpdated(
       const current = await readQueueSession();
       if (!current || current.queueTabId !== tabId) return null;
       clearRetryTimer(tabId);
+      pendingReverifyTabIds.delete(tabId);
       await writeQueueSession(null);
       return current;
     });
@@ -429,12 +449,14 @@ export async function handleQueueTabRemoved(tabId: number): Promise<void> {
 
     if (current.queueTabId === tabId) {
       clearRetryTimer(tabId);
+      pendingReverifyTabIds.delete(tabId);
       await writeQueueSession(null);
       return current;
     }
 
     if (current.openerTabId !== null && current.openerTabId === tabId) {
       clearRetryTimer(current.queueTabId);
+      pendingReverifyTabIds.delete(current.queueTabId);
       await writeQueueSession(null);
       queueTabToClose = current.queueTabId;
     }
@@ -466,6 +488,7 @@ export async function handleQueueTabRemoved(tabId: number): Promise<void> {
 export function _resetQueueTabServiceForTests(): void {
   memoryQueueSession = null;
   verifyingTabIds.clear();
+  pendingReverifyTabIds.clear();
   for (const timer of retryVerifyTimers.values()) {
     clearTimeout(timer);
   }

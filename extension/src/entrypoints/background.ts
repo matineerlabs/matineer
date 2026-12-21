@@ -272,6 +272,7 @@ export default defineBackground(() => {
               dateStr: message.payload?.date_str,
               openerTabId: sender?.tab?.id,
               openerTabIndex: sender?.tab?.index,
+              openerWindowId: sender?.tab?.windowId,
               active: Boolean(message.payload?.active),
             });
             sendResponse(res);
@@ -288,6 +289,7 @@ export default defineBackground(() => {
             const res = await cancelAmcQueueTab({
               tabId: message.payload?.tab_id,
               closeTab: message.payload?.close_tab,
+              onlyIfInactive: Boolean(message.payload?.only_if_inactive),
             });
             sendResponse(res);
             break;
