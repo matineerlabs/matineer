@@ -140,20 +140,18 @@
   animation: toastFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Staggered Card Cascade Animation */
+/* Staggered Card Cascade Animation (opacity-only to avoid subpixel text blur) */
 @keyframes cardCascadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-card-cascade {
-  animation: cardCascadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cardCascadeIn 0.24s ease-out backwards;
 }
 
 /* Snappy Break Card Ease-in */

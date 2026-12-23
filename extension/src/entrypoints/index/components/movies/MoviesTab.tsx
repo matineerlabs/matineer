@@ -795,7 +795,6 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 !isHighlighted && applyCascade
                   ? {
                       animationDelay: `${Math.min(cascadeIndex * 35, 245)}ms`,
-                      animationFillMode: "both",
                     }
                   : undefined
               }
