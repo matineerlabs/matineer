@@ -265,21 +265,25 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-ts-text flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                        <div className="font-semibold text-ts-text flex items-center flex-wrap gap-x-3 gap-y-0.5">
                           <span className="truncate text-[13px]">{s.title}</span>
-                          <span
-                            className={`text-[11px] font-semibold whitespace-nowrap inline-flex items-center space-x-1 ${
-                              isPrem ? "text-[#E8CCFF]" : "text-[#ADC6FF]"
-                            }`}
-                          >
-                            {isPrem && <Sparkles className="w-3 h-3 text-[#E8CCFF] inline-block flex-shrink-0" />}
-                            <span>{fmtName}</span>
-                          </span>
-                          {s.is_format_fallback && (
-                            <span className="text-[11px] font-normal text-ts-warning">
-                              · unselected format
+                          <span className="inline-flex items-center gap-x-1.5 flex-shrink-0">
+                            <span
+                              className={`text-[10px] font-medium leading-tight px-1.5 py-0.5 rounded-sm whitespace-nowrap inline-flex items-center space-x-1 ${
+                                isPrem
+                                  ? "bg-ts-premium/15 text-[#E8CCFF]/85"
+                                  : "bg-ts-regular/10 text-[#ADC6FF]/80"
+                              }`}
+                            >
+                              {isPrem && <Sparkles className="w-2.5 h-2.5 flex-shrink-0" />}
+                              <span>{fmtName}</span>
                             </span>
-                          )}
+                            {s.is_format_fallback && (
+                              <span className="text-[11px] font-normal text-ts-warning whitespace-nowrap">
+                                · unselected format
+                              </span>
+                            )}
+                          </span>
                         </div>
                         <div className="text-[11px] text-ts-muted truncate mt-0.5 tabular-nums">
                           <span>Showtime <strong className="text-ts-text font-semibold">{s.start_time_str}</strong></span>
