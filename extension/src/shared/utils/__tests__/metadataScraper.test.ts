@@ -264,6 +264,19 @@ describe('scoreMdblistCandidate', () => {
     expect(score).toBeGreaterThanOrEqual(25);
   });
 
+  it('awards established entry bonus when IMDb id is nested under ids.imdbid', () => {
+    const parsed = parseAmcTitle('Dada', showingYear);
+    const cand = {
+      title: 'Dada',
+      year: 2023,
+      score: 81,
+      ids: { imdbid: 'tt25405130' },
+    };
+
+    // Exact title: 30, soft older penalty: -5, bonus: 5 => 30
+    expect(scoreMdblistCandidate(cand, 'Dada', parsed, showingYear)).toBe(30);
+  });
+
   it('rejects short-word false positives', () => {
     const parsed = parseAmcTitle('Heretic', showingYear);
     const cand = {
@@ -509,6 +522,112 @@ describe('fetchMetadataSingle', () => {
     expect(result.year).toBe('2026');
     expect(result.imdb_id).toBe('tt28228084');
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries with year and limit=50 when primary search only matches a stale-year movie with the same title (e.g. Dada)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Dada&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2026, score: 0, ids: { mdblist: '406aa', imdbid: 'tt39999999' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Dada&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2023, score: 81, ids: { mdblist: '2wa8z', imdbid: 'tt25405130' } },
+              { title: 'Dada', year: 2008, score: 0, ids: { mdblist: '1xtl8' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt39999999')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Dada',
+            year: 2026,
+            runtime: 157,
+            ids: { imdb: 'tt39999999' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Dada', 157, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('Dada');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt39999999');
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not cache stale-year match as attempted when the recent retry fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Dada&year=2026&limit=50')) {
+        return { ok: false, status: 503, statusText: 'Service Unavailable' } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Dada&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2023, score: 81, ids: { mdblist: '2wa8z', imdbid: 'tt25405130' } },
+            ],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Dada', 157, 2026, 'test_key');
+
+    expect(result.matched_title).toBeNull();
+    expect(result.imdb_fetch_attempted).toBe(false);
+    expect(result.rt_fetch_attempted).toBe(false);
+  });
+
+  it('does not run stale-year retry for flagged re-releases', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Coraline')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [{ title: 'Coraline', year: 2009, score: 80, ids: { imdbid: 'tt0327597' } }],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt0327597')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Coraline',
+            year: 2009,
+            runtime: 100,
+            ids: { imdb: 'tt0327597' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Coraline (Re-Release)', 100, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('Coraline');
+    expect(result.year).toBe('2009');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
   it('does not mark fetch as attempted when MDBList search fails with HTTP 503 error', async () => {

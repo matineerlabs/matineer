@@ -395,7 +395,7 @@ export function scoreMdblistCandidateDetailed(
 
   // Established entry bonus
   let bonusScore = 0;
-  const hasImdb = Boolean(candidate?.imdbid || candidate?.ids?.imdb);
+  const hasImdb = Boolean(candidate?.imdbid || candidate?.ids?.imdb || candidate?.ids?.imdbid);
   const hasScore = Number(candidate?.score) > 0 || Number(candidate?.score_average) > 0;
   if (hasImdb && hasScore) {
     bonusScore = 5;
@@ -514,6 +514,22 @@ export async function fetchMetadataSingle(
     `[Search] MDBList returned ${candidates.length} candidate(s) for primary query "${parsed.primaryQuery}"`
   );
 
+  const extractCandidateIds = (c: any) => ({
+    imdbId:
+      c.ids?.imdb ||
+      c.ids?.imdbid ||
+      c.imdbid ||
+      c.imdb_id ||
+      (typeof c.imdb === 'string' && c.imdb.startsWith('tt') ? c.imdb : null),
+    tmdbId: c.ids?.tmdb || c.ids?.tmdbid || c.tmdbid || c.tmdb_id || c.tmdb || null,
+    traktId: c.ids?.trakt || c.traktid || c.trakt_id || c.trakt || null,
+    mdblistId:
+      c.ids?.mdblist ||
+      c.mdblist_id ||
+      (c.id !== undefined && c.id !== null ? String(c.id) : null) ||
+      (typeof c.slug === 'string' ? c.slug.split('-')[0] : null),
+  });
+
   let bestCand: any = null;
   let bestScore = -999;
   let bestQuery = parsed.primaryQuery;
@@ -524,21 +540,9 @@ export async function fetchMetadataSingle(
       const breakdown = scoreMdblistCandidateDetailed(c, query, parsed, sYear);
       const cTitle = c.title || c.name || '';
       const cYear = c.year ?? 'N/A';
-      const cImdb =
-        c.ids?.imdb ||
-        c.imdbid ||
-        c.imdb_id ||
-        (typeof c.imdb === 'string' && c.imdb.startsWith('tt') ? c.imdb : null) ||
-        'none';
-      const cTmdb = c.ids?.tmdb || c.tmdbid || c.tmdb_id || c.tmdb || 'none';
-      const cMdblist =
-        c.ids?.mdblist ||
-        c.mdblist_id ||
-        (c.id !== undefined && c.id !== null ? String(c.id) : null) ||
-        (typeof c.slug === 'string' ? c.slug.split('-')[0] : null) ||
-        'none';
+      const ids = extractCandidateIds(c);
       metaLog(
-        `[${label}]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${cImdb}, TMDb: ${cTmdb}, MDB: ${cMdblist}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
+        `[${label}]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${ids.imdbId || 'none'}, TMDb: ${ids.tmdbId || 'none'}, MDB: ${ids.mdblistId || 'none'}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
       );
 
       if (breakdown.total > bestScore) {
@@ -565,48 +569,38 @@ export async function fetchMetadataSingle(
     evaluateCandidates(fallbackCandidates, parsed.fallbackQuery, 'Fallback');
   }
 
-  // If still below threshold (and outbound searches succeeded), retry with limit=50
-  // (plus year scope when known) so new/low-score short titles aren't crowded out of the top 10.
-  if (bestScore < 25 && !anySearchFailed) {
+  // If still below threshold OR only matched a stale-year entry for a current release,
+  // retry with limit=50 (plus year scope when known) so new/low-score releases aren't
+  // crowded out by older movies sharing the same title (e.g. "Dada" 2023 vs 2026).
+  // shortcut: unflagged older/delayed-indie films trigger one extra retry call and could
+  // match an unrelated same-title sYear entry; fine for typical AMC lineups.
+  const bestCandYear = Number(bestCand?.year) || null;
+  const needsRecentRetry =
+    !parsed.isReRelease &&
+    parsed.inferredYear === null &&
+    (bestCandYear === null || bestCandYear < sYear - 1);
+  let recentRetryFailed = false;
+  if ((bestScore < 25 || needsRecentRetry) && !anySearchFailed) {
     const retryQuery = parsed.fallbackQuery || parsed.primaryQuery;
     const retryYear = parsed.inferredYear ?? (!parsed.isReRelease ? sYear : undefined);
     metaLog(
-      `[Retry] Best candidate score was ${bestScore} (< 25). Retrying "${retryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
+      `[Retry] Best candidate score was ${bestScore} (year: ${bestCandYear ?? 'none'}). Retrying "${retryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
     );
     const retryRes = await searchMdblist(retryQuery, { year: retryYear, limit: 50 });
-    if (retryRes.failed) anySearchFailed = true;
+    if (retryRes.failed) {
+      anySearchFailed = true;
+      if (needsRecentRetry) recentRetryFailed = true;
+    }
     metaLog(
       `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${retryQuery}"`
     );
     evaluateCandidates(retryRes.candidates, retryQuery, 'Retry');
   }
 
-  if (bestScore >= 25 && bestCand) {
+  if (bestScore >= 25 && bestCand && !recentRetryFailed) {
     metaLog(`[Selection] Candidate raw payload:`, JSON.stringify(bestCand));
 
-    const imdbId =
-      bestCand.ids?.imdb ||
-      bestCand.imdbid ||
-      bestCand.imdb_id ||
-      (typeof bestCand.imdb === 'string' && bestCand.imdb.startsWith('tt') ? bestCand.imdb : null);
-
-    const tmdbId =
-      bestCand.ids?.tmdb ||
-      bestCand.tmdbid ||
-      bestCand.tmdb_id ||
-      bestCand.tmdb;
-
-    const traktId =
-      bestCand.ids?.trakt ||
-      bestCand.traktid ||
-      bestCand.trakt_id ||
-      bestCand.trakt;
-
-    const mdblistId =
-      bestCand.ids?.mdblist ||
-      bestCand.mdblist_id ||
-      (bestCand.id !== undefined && bestCand.id !== null ? String(bestCand.id) : null) ||
-      (typeof bestCand.slug === 'string' ? bestCand.slug.split('-')[0] : null);
+    const { imdbId, tmdbId, traktId, mdblistId } = extractCandidateIds(bestCand);
 
     let detailUrl = '';
     if (imdbId) {
