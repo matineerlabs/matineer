@@ -686,25 +686,64 @@ export class ScheduleOptimizer {
 
       // Auto Break (20m - 180m)
       if (!addedMeal && total_gap >= 20 && total_gap <= 180) {
-        const synthBreak = new ActivityBreak('Intermission', 0, 1800, total_gap, total_gap);
-        options.push({
-          is_valid: true,
-          matched_break: [synthBreak, gap_start, gap_end],
-          consumed_configured_break: null,
-          is_auto_break: true,
-          wasted_wait: 0,
-          net_wait: total_gap,
-          penalty: total_gap <= 60 ? 25 : 55,
-          relaxations: [
-            {
-              type: 'break_added',
-              description: `Added ${total_gap}m Break`,
-              target: 'Intermission',
-              note: 'auto-added',
-              start_min: gap_start,
-            },
-          ],
-        });
+        const existingIntermissions = available_breaks.filter((b) => b.name === 'Intermission');
+        if (existingIntermissions.length > 0) {
+          // Consume the closest configured Break as resized instead of omitting it and auto-adding a duplicate.
+          let bestBreak = existingIntermissions[0]!;
+          let bestDiff = Infinity;
+          for (const brk of existingIntermissions) {
+            const diff =
+              total_gap < brk.min_duration_min
+                ? brk.min_duration_min - total_gap
+                : brk.max_duration_min !== null && total_gap > brk.max_duration_min
+                ? total_gap - brk.max_duration_min
+                : 0;
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestBreak = brk;
+            }
+          }
+          const isShorter = total_gap < bestBreak.min_duration_min;
+          const brkDisplayName = getBreakDisplayName(bestBreak.name);
+          options.push({
+            is_valid: true,
+            matched_break: [bestBreak, gap_start, gap_end],
+            consumed_configured_break: bestBreak,
+            is_auto_break: false,
+            wasted_wait: 0,
+            net_wait: total_gap,
+            penalty: 8 + bestDiff * 0.5,
+            relaxations: [
+              {
+                type: 'break_resized',
+                description: `${brkDisplayName} ${isShorter ? 'shortened' : 'extended'} to ${total_gap}m`,
+                target: bestBreak.name,
+                note: isShorter ? 'shorter break' : 'longer break',
+                start_min: gap_start,
+              },
+            ],
+          });
+        } else {
+          const synthBreak = new ActivityBreak('Intermission', 0, 1800, total_gap, total_gap);
+          options.push({
+            is_valid: true,
+            matched_break: [synthBreak, gap_start, gap_end],
+            consumed_configured_break: null,
+            is_auto_break: true,
+            wasted_wait: 0,
+            net_wait: total_gap,
+            penalty: total_gap <= 60 ? 25 : 55,
+            relaxations: [
+              {
+                type: 'break_added',
+                description: `Added ${total_gap}m Break`,
+                target: 'Intermission',
+                note: 'auto-added',
+                start_min: gap_start,
+              },
+            ],
+          });
+        }
       }
     }
 

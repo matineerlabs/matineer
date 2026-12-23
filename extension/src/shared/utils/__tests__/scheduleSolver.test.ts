@@ -1160,4 +1160,54 @@ describe('ScheduleOptimizer', () => {
     expect(fallback[0]!.is_relaxed).toBe(true);
     expect(fallback[0]!.end_time_str).toBe('2:30am');
   });
+
+  it('consumes a configured Break as shorter break instead of emitting No Break + auto-added', () => {
+    // Movie A ends at 2:44pm; Movie B starts at 3:25pm (41m gap > 30m relaxed max wait).
+    // User asked for a 3h (180m) Break — it should be shortened to 41m, not omitted and re-added.
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '12:30pm',
+        start_min: parseMarathonTime('12:30pm'),
+        runtime_min: 114,
+        trailer_min: 20, // ends 2:44pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '3:25pm',
+        start_min: parseMarathonTime('3:25pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const longBreak = new ActivityBreak('Intermission', 0, 1800, 180, 180);
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [longBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks).toHaveLength(1);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_added')).toBe(false);
+    expect(sched.relaxations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'break_resized',
+          target: 'Intermission',
+          note: 'shorter break',
+          description: 'Break shortened to 41m',
+        }),
+      ])
+    );
+  });
 });
