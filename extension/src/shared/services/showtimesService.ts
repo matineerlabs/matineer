@@ -271,7 +271,6 @@ export async function ingestShowtimesService(
       theater_name,
       date: date_str,
       movies: rawMovies,
-      fetched_at,
     }, fetched_at);
   }
 
