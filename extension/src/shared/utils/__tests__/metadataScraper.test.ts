@@ -462,6 +462,55 @@ describe('fetchMetadataSingle', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 
+  it('retries with year and limit=50 when default top-10 search misses a new/low-score short title (e.g. King)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=King&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: "The King's Warden", year: 2026, score: 78 },
+              { title: 'King', year: 2026, score: 0, ids: { mdblist: '33r1h', imdb: 'tt28228084' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=King&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'King in the Wilderness', year: 2018, score: 87 },
+              { title: "The King's Speech", year: 2010, score: 85 },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt28228084')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'King',
+            year: 2026,
+            runtime: 198,
+            released: '2026-12-23',
+            ids: { imdb: 'tt28228084' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('King', 197, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('King');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt28228084');
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
   it('does not mark fetch as attempted when MDBList search fails with HTTP 503 error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,

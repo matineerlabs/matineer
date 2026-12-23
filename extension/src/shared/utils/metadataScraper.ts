@@ -471,10 +471,19 @@ export async function fetchMetadataSingle(
     };
   }
 
-  async function searchMdblist(q: string): Promise<{ candidates: any[]; failed: boolean }> {
+  async function searchMdblist(
+    q: string,
+    opts?: { year?: number; limit?: number }
+  ): Promise<{ candidates: any[]; failed: boolean }> {
     try {
-      metaLog(`[Search] Querying MDBList for "${q}"...`);
-      const url = `https://api.mdblist.com/search/movie?query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(key)}`;
+      const params = [`query=${encodeURIComponent(q)}`];
+      if (opts?.year !== undefined) params.push(`year=${encodeURIComponent(String(opts.year))}`);
+      if (opts?.limit !== undefined) params.push(`limit=${encodeURIComponent(String(opts.limit))}`);
+      params.push(`apikey=${encodeURIComponent(key)}`);
+      metaLog(
+        `[Search] Querying MDBList for "${q}"${opts?.year !== undefined ? ` (year=${opts.year})` : ''}${opts?.limit !== undefined ? ` (limit=${opts.limit})` : ''}...`
+      );
+      const url = `https://api.mdblist.com/search/movie?${params.join('&')}`;
       const res = await fetch(url);
       if (!res.ok) {
         await throwIfMdblistErrorResponse(res);
@@ -554,6 +563,21 @@ export async function fetchMetadataSingle(
       `[Fallback] MDBList returned ${fallbackCandidates.length} candidate(s) for fallback query "${parsed.fallbackQuery}"`
     );
     evaluateCandidates(fallbackCandidates, parsed.fallbackQuery, 'Fallback');
+  }
+
+  // If still below threshold (and outbound searches succeeded), retry with limit=50
+  // (plus year scope when known) so new/low-score short titles aren't crowded out of the top 10.
+  if (bestScore < 25 && !anySearchFailed) {
+    const retryYear = parsed.inferredYear ?? (!parsed.isReRelease ? sYear : undefined);
+    metaLog(
+      `[Retry] Best candidate score was ${bestScore} (< 25). Retrying "${parsed.primaryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
+    );
+    const retryRes = await searchMdblist(parsed.primaryQuery, { year: retryYear, limit: 50 });
+    if (retryRes.failed) anySearchFailed = true;
+    metaLog(
+      `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${parsed.primaryQuery}"`
+    );
+    evaluateCandidates(retryRes.candidates, parsed.primaryQuery, 'Retry');
   }
 
   if (bestScore >= 25 && bestCand) {
