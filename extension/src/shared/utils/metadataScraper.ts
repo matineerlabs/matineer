@@ -125,6 +125,10 @@ const TRAILING_TAG_REGEX =
 // Short alphanumeric theater/series codes in parens/brackets, e.g. (HFS26), (AMC25), [FATHOM26]
 const SERIES_CODE_PAREN_REGEX = /[\(\[]\s*[A-Za-z]{2,6}\d{2,4}\s*[\)\]]/g;
 
+// Bare trailing marketing/re-release words without separators or parens (used for fallbackQuery only)
+const BARE_TRAILING_SUFFIX_REGEX =
+  /\s+(?:encore|re-?release|remastered|restored|4k\s+restoration|director'?s\s+cut|extended(?:\s+(?:cut|edition))?|special\s+edition|bonus\s+content)\s*$/i;
+
 export function parseAmcTitle(
   rawTitle: string,
   showingYear?: number,
@@ -220,6 +224,15 @@ export function parseAmcTitle(
       } else {
         fallbackQuery = part1;
       }
+    }
+  }
+
+  if (!fallbackQuery) {
+    // Strip bare trailing re-release/edition suffix (e.g. "Drummer Boy Encore" -> "Drummer Boy")
+    // Runs before possessive prefix stripping so "Blade Runner Director's Cut" -> "Blade Runner" (not "Cut").
+    const stripped = primaryQuery.replace(BARE_TRAILING_SUFFIX_REGEX, '').trim();
+    if (stripped !== primaryQuery && stripped.length >= 3) {
+      fallbackQuery = stripped;
     }
   }
 

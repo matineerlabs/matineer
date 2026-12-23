@@ -149,6 +149,28 @@ describe('parseAmcTitle', () => {
     const res3 = parseAmcTitle("Disney's It", 2026);
     expect(res3.fallbackQuery).toBeNull();
   });
+
+  it('generates fallbackQuery for bare trailing re-release/edition suffixes', () => {
+    const res1 = parseAmcTitle('Drummer Boy Encore', 2026);
+    expect(res1.primaryQuery).toBe('Drummer Boy Encore');
+    expect(res1.fallbackQuery).toBe('Drummer Boy');
+    expect(res1.isReRelease).toBe(true);
+
+    const res2 = parseAmcTitle('Wicked Encore', 2026);
+    expect(res2.primaryQuery).toBe('Wicked Encore');
+    expect(res2.fallbackQuery).toBe('Wicked');
+
+    const res3 = parseAmcTitle('Avatar Extended Edition', 2026);
+    expect(res3.primaryQuery).toBe('Avatar Extended Edition');
+    expect(res3.fallbackQuery).toBe('Avatar');
+
+    const res4 = parseAmcTitle("Blade Runner Director's Cut", 2026);
+    expect(res4.primaryQuery).toBe("Blade Runner Director's Cut");
+    expect(res4.fallbackQuery).toBe('Blade Runner');
+
+    const res5 = parseAmcTitle('Up Encore', 2026);
+    expect(res5.fallbackQuery).toBeNull();
+  });
 });
 
 describe('scoreMdblistCandidate', () => {
