@@ -441,4 +441,35 @@ describe('metadataService caching, deduplication, cancellation and safe messagin
     expect(tab2Payloads.some((p: any) => p.type === 'movie_updated' && p.title === 'Movie Two')).toBe(true);
     expect(tab2Payloads.some((p: any) => p.type === 'complete' && p.total === 1)).toBe(true);
   });
+
+  it('prefers AMC scraped poster_url over MDBList poster_url and falls back when AMC is absent', async () => {
+    (cacheRepo.getShowtimes as any).mockResolvedValue({
+      movies: [
+        { title: 'With AMC Poster', runtime_min: 100, poster_url: 'https://amc.example/poster.jpg' },
+        { title: 'No AMC Poster', runtime_min: 100, poster_url: null },
+      ],
+    });
+    (cacheRepo.getMovieMetadata as any).mockResolvedValue(null);
+    (fetchMetadataSingle as any).mockImplementation(async (title: string) => ({
+      title,
+      poster_url: 'https://mdblist.example/poster.jpg',
+      rt_score: '80%',
+      imdb_fetch_attempted: true,
+    }));
+
+    await streamMetadataService({
+      theater_id: 'amc-1',
+      date_str: '2026-10-15',
+      mdblist_api_key: 'valid_key',
+    });
+
+    expect(cacheRepo.saveMovieMetadata).toHaveBeenCalledWith(
+      'With AMC Poster',
+      expect.objectContaining({ poster_url: 'https://amc.example/poster.jpg' })
+    );
+    expect(cacheRepo.saveMovieMetadata).toHaveBeenCalledWith(
+      'No AMC Poster',
+      expect.objectContaining({ poster_url: 'https://mdblist.example/poster.jpg' })
+    );
+  });
 });

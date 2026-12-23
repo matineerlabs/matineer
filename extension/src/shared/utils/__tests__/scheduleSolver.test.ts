@@ -1210,4 +1210,56 @@ describe('ScheduleOptimizer', () => {
       ])
     );
   });
+
+  it('reports break_window (not break_resized) when a windowed Intermission matches step 3 with in-range duration', () => {
+    // Windowed Intermission: 6:00pm-8:00pm, 30m-60m. Gap: 5:30pm-6:15pm (45m, in duration range, 30m early).
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '3:30pm',
+        start_min: parseMarathonTime('3:30pm'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 5:30pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '6:15pm',
+        start_min: parseMarathonTime('6:15pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const eveningBreak = new ActivityBreak(
+      'Intermission',
+      parseMarathonTime('6:00pm'),
+      parseMarathonTime('8:00pm'),
+      30,
+      60
+    );
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [eveningBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(false);
+    expect(sched.relaxations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'break_window',
+          target: 'Intermission',
+          note: 'outside usual window',
+        }),
+      ])
+    );
+  });
 });

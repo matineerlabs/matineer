@@ -495,6 +495,7 @@ export function useShowtimes(
             };
           }
           setMovies([]);
+          setLastFetchedAt(null);
         }
 
         const data = await fetchShowtimes(
@@ -533,6 +534,7 @@ export function useShowtimes(
             };
           }
           setMovies([]);
+          setLastFetchedAt(null);
           setShowtimesUrl(e.showtimesUrl);
           setIsScraping(false);
           setSettledKey(currentKey);

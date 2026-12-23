@@ -568,16 +568,17 @@ export async function fetchMetadataSingle(
   // If still below threshold (and outbound searches succeeded), retry with limit=50
   // (plus year scope when known) so new/low-score short titles aren't crowded out of the top 10.
   if (bestScore < 25 && !anySearchFailed) {
+    const retryQuery = parsed.fallbackQuery || parsed.primaryQuery;
     const retryYear = parsed.inferredYear ?? (!parsed.isReRelease ? sYear : undefined);
     metaLog(
-      `[Retry] Best candidate score was ${bestScore} (< 25). Retrying "${parsed.primaryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
+      `[Retry] Best candidate score was ${bestScore} (< 25). Retrying "${retryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
     );
-    const retryRes = await searchMdblist(parsed.primaryQuery, { year: retryYear, limit: 50 });
+    const retryRes = await searchMdblist(retryQuery, { year: retryYear, limit: 50 });
     if (retryRes.failed) anySearchFailed = true;
     metaLog(
-      `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${parsed.primaryQuery}"`
+      `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${retryQuery}"`
     );
-    evaluateCandidates(retryRes.candidates, parsed.primaryQuery, 'Retry');
+    evaluateCandidates(retryRes.candidates, retryQuery, 'Retry');
   }
 
   if (bestScore >= 25 && bestCand) {

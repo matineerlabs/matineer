@@ -239,4 +239,39 @@ describe('getCachedShowtimesService', () => {
     expect(res!.movies).toHaveLength(1);
     expect(res!.movies[0]!.title).toBe('Dune');
   });
+
+  it('prefers AMC poster_url over cached metadata poster_url and falls back when absent', async () => {
+    vi.spyOn(cacheRepo, 'getShowtimes').mockResolvedValue({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date: '2026-12-17',
+      movies: [
+        {
+          title: 'Has AMC Poster',
+          runtime_min: 120,
+          poster_url: 'https://amc.example/has-amc.jpg',
+          formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '1:00pm', url: 'https://example.com' }] },
+        } as any,
+        {
+          title: 'No AMC Poster',
+          runtime_min: 120,
+          poster_url: null,
+          formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '2:00pm', url: 'https://example.com' }] },
+        } as any,
+      ],
+    });
+    vi.spyOn(cacheRepo, 'getMovieMetadata').mockResolvedValue({
+      poster_url: 'https://mdblist.example/fallback.jpg',
+    });
+
+    const res = await getCachedShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      date_str: '2026-12-17',
+    });
+
+    expect(res!.movies[0]!.poster_url).toBe('https://amc.example/has-amc.jpg');
+    expect(res!.movies[1]!.poster_url).toBe('https://mdblist.example/fallback.jpg');
+  });
 });
