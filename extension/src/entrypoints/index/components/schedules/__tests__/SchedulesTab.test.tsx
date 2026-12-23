@@ -288,7 +288,7 @@ describe('SchedulesTab component', () => {
     expect(savedBtn!.textContent).toContain('Saved');
   });
 
-  it('cancels pending exit animation when switching A -> B -> A within 45ms', () => {
+  it('cancels pending exit animation when switching A -> B -> A within 60ms', () => {
     vi.useFakeTimers();
     try {
       const cancelSpy = vi.fn();

@@ -173,7 +173,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   const incomingWithKeys = getWithKeys(safeSchedules);
   const incomingSig = getSig(incomingWithKeys);
 
-  // Fast swap-out / fade-in transition (45ms exit, 140ms enter) on lineup updates while open
+  // Asymmetric soft-dim transition (60ms exit to 0.3, 200ms enter) on lineup updates while open
   const listRef = useRef<HTMLDivElement>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<Animation | null>(null);
@@ -248,9 +248,9 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     const exitAnim = listEl!.animate(
       [
         { opacity: 1, transform: "translateY(0)" },
-        { opacity: 0, transform: "translateY(-3px)" },
+        { opacity: 0.3, transform: "translateY(-2px)" },
       ],
-      { duration: 45, easing: "ease-in", fill: "forwards" }
+      { duration: 60, easing: "ease-in", fill: "forwards" }
     );
     exitAnim?.finished?.catch(() => {});
     activeAnimRef.current = exitAnim;
@@ -262,7 +262,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
         schedules: latestRef.current.schedules,
         sig: latestRef.current.sig,
       });
-    }, 45);
+    }, 60);
   }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules, isActive]);
 
   useLayoutEffect(() => {
@@ -276,10 +276,10 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     if (!listEl || typeof listEl.animate !== "function") return;
     const enterAnim = listEl.animate(
       [
-        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 0.2, transform: "translateY(6px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
-      { duration: 140, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
     enterAnim?.finished?.catch(() => {});
     activeAnimRef.current = enterAnim;
