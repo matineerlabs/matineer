@@ -190,7 +190,7 @@ export async function enrichMoviesWithPreferences(
       released: meta?.released ?? m.released,
       backdrop_url: meta?.backdrop_url ?? m.backdrop_url,
       plot: meta?.plot ?? m.plot,
-      poster_url: meta?.poster_url ?? m.poster_url,
+      poster_url: m.poster_url ?? meta?.poster_url,
     });
   }
 
