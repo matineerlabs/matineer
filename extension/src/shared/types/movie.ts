@@ -34,6 +34,10 @@ export const USER_MOVIE_STATUS_LABELS: Record<UserMovieStatus, string> = {
   [UserMovieStatus.WONT_WATCH]: "Won't Watch",
 };
 
+export function isActiveMovie(movie: { user_status?: UserMovieStatus }): boolean {
+  return !movie.user_status || movie.user_status === UserMovieStatus.ACTIVE;
+}
+
 // --- Timeline Itinerary Item Types ---
 export const TimelineItemType = {
   MOVIE: 'movie',

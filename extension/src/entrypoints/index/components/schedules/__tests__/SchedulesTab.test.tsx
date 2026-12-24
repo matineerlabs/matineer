@@ -449,4 +449,98 @@ describe('SchedulesTab component', () => {
       }
     }
   });
+
+  it('cancels an in-flight exit animation when switching tabs mid-exit', () => {
+    vi.useFakeTimers();
+    const origAnimate = HTMLElement.prototype.animate;
+    const origOffsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+    const cancelSpy = vi.fn();
+    const animateSpy = vi.fn(() => ({ cancel: cancelSpy }));
+    HTMLElement.prototype.animate = animateSpy as any;
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() {
+        return document.body;
+      },
+    });
+
+    try {
+      const makeSched = (id: string, title: string) => ({
+        schedule_id: id,
+        start_min: 600,
+        end_min: 720,
+        start_time_str: '10:00 AM',
+        end_time_str: '12:00 PM',
+        total_wasted_wait_min: 0,
+        has_premium: false,
+        premium_movie_count: 0,
+        screenings: [
+          {
+            title,
+            time: '10:00am',
+            format_name: 'Digital',
+            start_min: 600,
+            end_min: 720,
+            runtime_min: 120,
+            trailer_min: 20,
+            feature_start_min: 620,
+            is_premium: false,
+          },
+        ],
+        timeline_items: [
+          {
+            item_type: 'movie' as const,
+            label: title,
+            start_min: 600,
+            end_min: 720,
+            duration_min: 120,
+            showing: {
+              title,
+              time: '10:00am',
+              format_name: 'Digital',
+              start_min: 600,
+              end_min: 720,
+              runtime_min: 120,
+              trailer_min: 20,
+              feature_start_min: 620,
+              is_premium: false,
+            },
+          },
+        ],
+      });
+
+      const schedA = makeSched('a', 'Lineup A') as any;
+      const schedB = makeSched('b', 'Lineup B') as any;
+
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedA]} isSolving={false} isActive={true} />);
+      });
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedB]} isSolving={false} isActive={true} />);
+      });
+      // Exit animation started
+      expect(animateSpy).toHaveBeenCalledTimes(1);
+
+      // Hide tab mid-exit before 60ms timer fires
+      act(() => {
+        root!.render(<SchedulesTab schedules={[schedB]} isSolving={false} isActive={false} />);
+      });
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+      expect(container!.textContent).toContain('Lineup B');
+
+      act(() => {
+        vi.advanceTimersByTime(100);
+        root!.render(<SchedulesTab schedules={[schedB]} isSolving={false} isActive={true} />);
+      });
+      expect(animateSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      HTMLElement.prototype.animate = origAnimate;
+      if (origOffsetParent) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', origOffsetParent);
+      } else {
+        delete (HTMLElement.prototype as any).offsetParent;
+      }
+    }
+  });
 });

@@ -1,4 +1,4 @@
-import { MovieDayStatus, UserMovieStatus, MOVIE_DAY_STATUS_LABELS } from '../../../../shared/types/movie';
+import { MovieDayStatus, UserMovieStatus, MOVIE_DAY_STATUS_LABELS, isActiveMovie } from '../../../../shared/types/movie';
 import { normalizeMpaRating } from '../../../../shared/utils/movie';
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -309,7 +309,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               <FormatChipList
                 movie={movie}
                 onFormatToggle={onFormatToggle}
-                readOnly={Boolean(movie.user_status && movie.user_status !== UserMovieStatus.ACTIVE)}
+                readOnly={!isActiveMovie(movie)}
               />
 
               {/* Showtimes accordion button */}
@@ -345,7 +345,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         {/* Right: Preference segmented buttons + More menu TOGETHER, with tucked pinned badge underneath */}
         <div className="flex flex-col items-start gap-1 flex-shrink-0 self-start">
           <div className="flex items-center space-x-1.5">
-            {(!movie.user_status || movie.user_status === UserMovieStatus.ACTIVE) && (
+            {isActiveMovie(movie) && (
             <div
               role="group"
               aria-label={`Status for ${movie.title}`}
@@ -507,11 +507,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         movie={movie}
         isOpen={accordionOpen}
         pinnedShowing={pinnedShowing}
-        onPinShowing={
-          movie.user_status && movie.user_status !== UserMovieStatus.ACTIVE
-            ? undefined
-            : onPinShowing
-        }
+        onPinShowing={isActiveMovie(movie) ? onPinShowing : undefined}
         onUnpinShowing={onUnpinShowing}
         screeningDropdownKey={screeningDropdownKey}
         onToggleScreeningDropdown={toggleScreeningDropdown}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Calendar } from "lucide-react";
 import { DateOption } from "../../../types/api";
 import { DatePickerModal } from "../../common/DatePickerModal";
@@ -28,6 +28,12 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(dropdownRef, () => setIsDatePickerOpen(false), isDatePickerOpen);
+
+  useEffect(() => {
+    if (!selectedTheaterId || isScraping) {
+      setIsDatePickerOpen(false);
+    }
+  }, [selectedTheaterId, isScraping]);
 
   const activeTodayStr = todayStr || formatLocalDateStr();
   const availableDates = useMemo(() => {

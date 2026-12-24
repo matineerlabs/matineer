@@ -1,4 +1,4 @@
-﻿import { MovieDayStatus, UserMovieStatus } from '../../../shared/types/movie';
+﻿import { MovieDayStatus, isActiveMovie } from '../../../shared/types/movie';
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { BreakConfig, Movie, PinnedShowing, Schedule } from "../types/api";
 import { solveSchedules } from "../api/client";
@@ -103,15 +103,14 @@ export function useScheduleSolver({
 
   // Derive candidate movies count and must-see list stably based on solverMovieSignature
   const { derivedCandidateCount, derivedMustSeeTitles } = useMemo(() => {
-    const isActive = (m: Movie) => !m.user_status || m.user_status === UserMovieStatus.ACTIVE;
     const candidateCount = moviesRef.current.filter(
       (m) =>
-        isActive(m) &&
+        isActiveMovie(m) &&
         (m.status === MovieDayStatus.MUST_SEE || m.status === MovieDayStatus.INCLUDE) &&
         (!m.allowed_formats || m.allowed_formats.length > 0)
     ).length;
     const mustSees = moviesRef.current
-      .filter((m) => isActive(m) && m.status === MovieDayStatus.MUST_SEE)
+      .filter((m) => isActiveMovie(m) && m.status === MovieDayStatus.MUST_SEE)
       .map((m) => m.title);
     return {
       derivedCandidateCount: candidateCount,

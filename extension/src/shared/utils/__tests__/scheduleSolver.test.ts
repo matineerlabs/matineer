@@ -566,6 +566,47 @@ describe('ScheduleOptimizer', () => {
     expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(true);
   });
 
+  it('resizes a configured Break during lunch hours instead of omitting it for an auto-added Lunch break', () => {
+    // Movie A ends 12:00pm, Movie B starts 1:15pm (75m gap inside Lunch window 11:00am-2:30pm)
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '10:00am',
+        start_min: parseMarathonTime('10:00am'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '1:15pm',
+        start_min: parseMarathonTime('1:15pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const intermission = new ActivityBreak('Intermission', 0, 1800, 180, 180);
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      activity_breaks: [intermission],
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks).toHaveLength(1);
+    expect(sched.breaks[0]![0].name).toBe('Intermission');
+    expect(sched.relaxations.some((r) => r.type === 'break_added')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(true);
+  });
+
   it('auto-adds a canonical Intermission (Break) for non-meal 20m-60m gaps', () => {
     // Movie A ends 3:00pm, Movie B starts 3:40pm (40m gap outside meal windows)
     const showings = [

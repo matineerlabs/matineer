@@ -114,7 +114,7 @@ const PRESENTER_PREFIX_REGEX =
   /^(?:studio\s+ghibli\s+fest(?:\s+\d{4})?|fathom\s+events?|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|thrills\s*(?:&|and)\s*chills|amc\s+artisan\s+films?|a24\s*x\s*imax\s+present[s]?)\s*[:\-–]\s*/i;
 
 const RE_RELEASE_INDICATOR_REGEX =
-  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director'?s\s+cut|encore|throwback|classic\s+series)\b/i;
+  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director'?s\s+cut|extended(?:\s+(?:cut|edition))?|special\s+edition|bonus\s+content|encore|throwback|classic\s+series)\b/i;
 
 const PAREN_TAG_REGEX =
   /[\(\[][^)\]]*(?:early\s+access|screening|fan\s+event|anniv(?:ersary)?|preview|re-?release|imax|dolby|reald\s*3d|\b3d\b|laser|prime|\bxl\b|sensory\s+friendly|open\s+caption|\boc\b|spanish|en\s+español|subtitled|dubbed|edition|director'?s\s+cut|extended|remastered|4k\s+restoration|live\s+q&a|\bq&a\b|encore|bonus\s+content|\b\d{4}\b)[^)\]]*[\)\]]/gi;

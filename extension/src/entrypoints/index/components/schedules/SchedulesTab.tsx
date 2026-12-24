@@ -187,6 +187,18 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     sig: incomingSig,
   }));
 
+  const cancelPendingTransition = (resetPendingEnter = true) => {
+    if (swapTimerRef.current) {
+      clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = null;
+    }
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = null;
+    if (resetPendingEnter) {
+      pendingEnterRef.current = false;
+    }
+  };
+
   useLayoutEffect(() => {
     const wasActive = prevIsActiveRef.current;
     prevIsActiveRef.current = isActive;
@@ -196,13 +208,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     const isVisible = isActive && !!listEl && listEl.offsetParent !== null;
 
     if (!isActive || justActivated) {
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-      }
-      activeAnimRef.current?.cancel();
-      activeAnimRef.current = null;
-      pendingEnterRef.current = false;
+      cancelPendingTransition();
       if (incomingSig !== displayed.sig) {
         setDisplayed({ schedules: safeSchedules, sig: incomingSig });
       }
@@ -211,11 +217,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
 
     if (incomingSig === displayed.sig) {
       if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-        activeAnimRef.current?.cancel();
-        activeAnimRef.current = null;
-        pendingEnterRef.current = false;
+        cancelPendingTransition();
       }
       return;
     }
@@ -227,12 +229,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
       safeSchedules.length > 0;
 
     if (!canAnimateExit) {
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-      }
-      activeAnimRef.current?.cancel();
-      activeAnimRef.current = null;
+      cancelPendingTransition(false);
       pendingEnterRef.current =
         isVisible &&
         typeof listEl?.animate === "function" &&
@@ -286,14 +283,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   }, [displayed.sig]);
 
   useEffect(() => {
-    return () => {
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-      }
-      activeAnimRef.current?.cancel();
-      activeAnimRef.current = null;
-    };
+    return () => cancelPendingTransition(false);
   }, []);
 
   const withKeys = incomingSig === displayed.sig ? incomingWithKeys : getWithKeys(displayed.schedules);
