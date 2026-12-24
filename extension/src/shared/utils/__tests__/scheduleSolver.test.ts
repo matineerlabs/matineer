@@ -1303,4 +1303,58 @@ describe('ScheduleOptimizer', () => {
       ])
     );
   });
+
+  it('does not pull a far-away windowed Intermission into a lunchtime gap when an evening slot fits', () => {
+    // Movie A ends 12:00pm, Movie B starts 12:45pm (45m Lunch gap) and ends 6:00pm,
+    // Movie C starts 6:45pm (45m gap fitting the configured 6:00pm-8:00pm Break).
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '10:00am',
+        start_min: parseMarathonTime('10:00am'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 12:00pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '12:45pm',
+        start_min: parseMarathonTime('12:45pm'),
+        runtime_min: 295,
+        trailer_min: 20, // ends 6:00pm
+      }),
+      createMovieShowing({
+        title: 'Movie C',
+        format_name: 'Digital',
+        start_time_str: '6:45pm',
+        start_min: parseMarathonTime('6:45pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const eveningBreak = new ActivityBreak(
+      'Intermission',
+      parseMarathonTime('6:00pm'),
+      parseMarathonTime('8:00pm'),
+      30,
+      60
+    );
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 3,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [eveningBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks.map(([b]) => b.name)).toEqual(['Lunch', 'Intermission']);
+    expect(sched.relaxations.some((r) => r.type === 'break_window')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
+  });
 });

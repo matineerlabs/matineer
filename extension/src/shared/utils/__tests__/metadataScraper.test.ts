@@ -168,6 +168,11 @@ describe('parseAmcTitle', () => {
     expect(res4.primaryQuery).toBe("Blade Runner Director's Cut");
     expect(res4.fallbackQuery).toBe('Blade Runner');
 
+    const res4Curly = parseAmcTitle('Blade Runner Director\u2019s Cut', 2026);
+    expect(res4Curly.primaryQuery).toBe('Blade Runner Director\u2019s Cut');
+    expect(res4Curly.fallbackQuery).toBe('Blade Runner');
+    expect(res4Curly.isReRelease).toBe(true);
+
     const res5 = parseAmcTitle('Up Encore', 2026);
     expect(res5.fallbackQuery).toBeNull();
   });
@@ -569,6 +574,62 @@ describe('fetchMetadataSingle', () => {
     expect(result.year).toBe('2026');
     expect(result.imdb_id).toBe('tt39999999');
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('matches dash-subtitled movie on retry when fallback matched an older title in the series', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              {
+                title: 'Mission: Impossible - The Final Reckoning',
+                year: 2026,
+                score: 0,
+                ids: { imdb: 'tt9603208' },
+              },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible%20-%20The%20Final%20Reckoning')) {
+        return { ok: true, json: async () => ({ search: [] }) } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [{ title: 'Mission: Impossible', year: 1996, score: 80, ids: { imdb: 'tt0117060' } }],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt9603208')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Mission: Impossible - The Final Reckoning',
+            year: 2026,
+            runtime: 169,
+            ids: { imdb: 'tt9603208' },
+            ratings: [{ source: 'imdb', value: 7.4 }],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle(
+      'Mission: Impossible - The Final Reckoning',
+      169,
+      2026,
+      'test_key'
+    );
+
+    expect(result.matched_title).toBe('Mission: Impossible - The Final Reckoning');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt9603208');
   });
 
   it('does not cache stale-year match as attempted when the recent retry fails', async () => {

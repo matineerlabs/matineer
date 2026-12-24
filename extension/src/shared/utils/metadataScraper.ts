@@ -114,7 +114,7 @@ const PRESENTER_PREFIX_REGEX =
   /^(?:studio\s+ghibli\s+fest(?:\s+\d{4})?|fathom\s+events?|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|thrills\s*(?:&|and)\s*chills|amc\s+artisan\s+films?|a24\s*x\s*imax\s+present[s]?)\s*[:\-–]\s*/i;
 
 const RE_RELEASE_INDICATOR_REGEX =
-  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director'?s\s+cut|extended\s+(?:cut|edition)|encore|throwback|classic\s+series)\b/i;
+  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director['\u2019]?s\s+cut|extended\s+(?:cut|edition)|encore|throwback|classic\s+series)\b/i;
 
 const PAREN_TAG_REGEX =
   /[\(\[][^)\]]*(?:early\s+access|screening|fan\s+event|anniv(?:ersary)?|preview|re-?release|imax|dolby|reald\s*3d|\b3d\b|laser|prime|\bxl\b|sensory\s+friendly|open\s+caption|\boc\b|spanish|en\s+español|subtitled|dubbed|edition|director'?s\s+cut|extended|remastered|4k\s+restoration|live\s+q&a|\bq&a\b|encore|bonus\s+content|\b\d{4}\b)[^)\]]*[\)\]]/gi;
@@ -127,7 +127,7 @@ const SERIES_CODE_PAREN_REGEX = /[\(\[]\s*[A-Za-z]{2,6}\d{2,4}\s*[\)\]]/g;
 
 // Bare trailing marketing/re-release words without separators or parens (used for fallbackQuery only)
 const BARE_TRAILING_SUFFIX_REGEX =
-  /\s+(?:encore|re-?release|remastered|restored|4k\s+restoration|director'?s\s+cut|extended(?:\s+(?:cut|edition))?|special\s+edition|bonus\s+content)\s*$/i;
+  /\s+(?:encore|re-?release|remastered|restored|4k\s+restoration|director['\u2019]?s\s+cut|extended(?:\s+(?:cut|edition))?|special\s+edition|bonus\s+content)\s*$/i;
 
 export function parseAmcTitle(
   rawTitle: string,
@@ -581,7 +581,7 @@ export async function fetchMetadataSingle(
     (bestCandYear === null || bestCandYear < sYear - 1);
   let recentRetryFailed = false;
   if ((bestScore < 25 || needsRecentRetry) && !anySearchFailed) {
-    const retryQuery = parsed.fallbackQuery || parsed.primaryQuery;
+    const retryQuery = bestScore >= 25 ? bestQuery : parsed.fallbackQuery || parsed.primaryQuery;
     const retryYear = parsed.inferredYear ?? (!parsed.isReRelease ? sYear : undefined);
     metaLog(
       `[Retry] Best candidate score was ${bestScore} (year: ${bestCandYear ?? 'none'}). Retrying "${retryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
@@ -595,6 +595,9 @@ export async function fetchMetadataSingle(
       `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${retryQuery}"`
     );
     evaluateCandidates(retryRes.candidates, retryQuery, 'Retry');
+    if (retryQuery !== parsed.primaryQuery) {
+      evaluateCandidates(retryRes.candidates, parsed.primaryQuery, 'Retry');
+    }
   }
 
   if (bestScore >= 25 && bestCand && !recentRetryFailed) {

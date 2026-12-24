@@ -550,6 +550,7 @@ const AppContent: React.FC = () => {
             ...m,
             user_status: UserMovieStatus.ACTIVE,
             status: MovieDayStatus.INCLUDE,
+            allowed_formats: m.all_formats ?? m.allowed_formats,
           };
         }
         return m;

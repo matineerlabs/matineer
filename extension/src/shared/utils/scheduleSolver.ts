@@ -481,7 +481,7 @@ export class ScheduleOptimizer {
 
     const options: RelaxedGapEvaluation[] = [];
     const strictMatchedKeys = new Set<string>();
-    const relaxedMatchedKeys = new Set<string>();
+    let hasRelaxedIntermission = false;
 
     // 1. Strict configured break matches (0 penalty)
     if (total_gap > 0) {
@@ -541,45 +541,6 @@ export class ScheduleOptimizer {
       });
     }
 
-    const buildRelaxedBreakEvaluation = (brk: ActivityBreak) => {
-      const brkDisplayName = getBreakDisplayName(brk.name);
-      const diff =
-        total_gap < brk.min_duration_min
-          ? brk.min_duration_min - total_gap
-          : brk.max_duration_min !== null && total_gap > brk.max_duration_min
-          ? total_gap - brk.max_duration_min
-          : 0;
-      const shiftMin =
-        gap_start < brk.window_start_min || gap_end > brk.window_end_min
-          ? Math.max(0, brk.window_start_min - gap_start) +
-            Math.max(0, gap_end - brk.window_end_min)
-          : 0;
-      let penalty = 0;
-      const relaxations: ScheduleRelaxation[] = [];
-      if (diff > 0) {
-        const isShorter = total_gap < brk.min_duration_min;
-        penalty += 8 + diff * 0.5;
-        relaxations.push({
-          type: 'break_resized',
-          description: `${brkDisplayName} ${isShorter ? 'shortened' : 'extended'} to ${total_gap}m`,
-          target: brk.name,
-          note: isShorter ? 'shorter break' : 'longer break',
-          start_min: gap_start,
-        });
-      }
-      if (shiftMin > 0) {
-        penalty += 5 + shiftMin * 1.0;
-        relaxations.push({
-          type: 'break_window',
-          description: `${brkDisplayName} shifted (${minutesToTimeStr(gap_start)}–${minutesToTimeStr(gap_end)})`,
-          target: brk.name,
-          note: 'outside usual window',
-          start_min: gap_start,
-        });
-      }
-      return { penalty, relaxations };
-    };
-
     // 3. Relaxed configured break matches (resized duration, shifted window, or extra buffer)
     if (total_gap > 0) {
       const relaxedSeenKeys = new Set<string>(strictMatchedKeys);
@@ -607,9 +568,45 @@ export class ScheduleOptimizer {
 
           if (leftoverWait >= 0 && leftoverWait <= breakLeftoverCap) {
             relaxedSeenKeys.add(key);
-            relaxedMatchedKeys.add(key);
+            if (brk.name === 'Intermission') {
+              hasRelaxedIntermission = true;
+            }
             // Encompass the entire gap in the break so there is never a wait after a break.
-            const { penalty, relaxations } = buildRelaxedBreakEvaluation(brk);
+            const brkDisplayName = getBreakDisplayName(brk.name);
+            const diff =
+              total_gap < brk.min_duration_min
+                ? brk.min_duration_min - total_gap
+                : brk.max_duration_min !== null && total_gap > brk.max_duration_min
+                ? total_gap - brk.max_duration_min
+                : 0;
+            const shiftMin =
+              gap_start < brk.window_start_min || gap_end > brk.window_end_min
+                ? Math.max(0, brk.window_start_min - gap_start) +
+                  Math.max(0, gap_end - brk.window_end_min)
+                : 0;
+            let penalty = 0;
+            const relaxations: ScheduleRelaxation[] = [];
+            if (diff > 0) {
+              const isShorter = total_gap < brk.min_duration_min;
+              penalty += 8 + diff * 0.5;
+              relaxations.push({
+                type: 'break_resized',
+                description: `${brkDisplayName} ${isShorter ? 'shortened' : 'extended'} to ${total_gap}m`,
+                target: brk.name,
+                note: isShorter ? 'shorter break' : 'longer break',
+                start_min: gap_start,
+              });
+            }
+            if (shiftMin > 0) {
+              penalty += 5 + shiftMin * 1.0;
+              relaxations.push({
+                type: 'break_window',
+                description: `${brkDisplayName} shifted (${minutesToTimeStr(gap_start)}–${minutesToTimeStr(gap_end)})`,
+                target: brk.name,
+                note: 'outside usual window',
+                start_min: gap_start,
+              });
+            }
             options.push({
               is_valid: true,
               matched_break: [brk, gap_start, gap_end],
@@ -631,43 +628,9 @@ export class ScheduleOptimizer {
       total_gap > relaxedMaxWait &&
       auto_breaks_used < max_auto_breaks
     ) {
-      // Reuse an unmatched configured Break (Intermission) before auto-adding an unrequested Lunch/Dinner break.
-      const hasRelaxedIntermission = available_breaks.some(
-        (b) => b.name === 'Intermission' && relaxedMatchedKeys.has(breakConfigKey(b))
-      );
-      let consumedConfiguredIntermission = false;
-      if (!hasRelaxedIntermission && total_gap >= 20 && total_gap <= 180) {
-        const existingIntermissions = available_breaks.filter(
-          (b) => b.name === 'Intermission' && !relaxedMatchedKeys.has(breakConfigKey(b))
-        );
-        if (existingIntermissions.length > 0) {
-          let bestBreak = existingIntermissions[0]!;
-          let bestEval = buildRelaxedBreakEvaluation(bestBreak);
-          for (let i = 1; i < existingIntermissions.length; i++) {
-            const brk = existingIntermissions[i]!;
-            const ev = buildRelaxedBreakEvaluation(brk);
-            if (ev.penalty < bestEval.penalty) {
-              bestBreak = brk;
-              bestEval = ev;
-            }
-          }
-          options.push({
-            is_valid: true,
-            matched_break: [bestBreak, gap_start, gap_end],
-            consumed_configured_break: bestBreak,
-            is_auto_break: false,
-            wasted_wait: 0,
-            net_wait: total_gap,
-            penalty: bestEval.penalty,
-            relaxations: bestEval.relaxations,
-          });
-          consumedConfiguredIntermission = true;
-        }
-      }
-
       // Check Meal windows (Lunch: 11:00am-2:30pm, Dinner: 5:00pm-8:30pm)
       let addedMeal = false;
-      if (!consumedConfiguredIntermission && !hasRelaxedIntermission) {
+      if (!hasRelaxedIntermission) {
         const mealCandidates: Array<'Lunch' | 'Dinner'> = ['Lunch', 'Dinner'];
         for (const mealIntent of mealCandidates) {
           if (used_break_names.has(mealIntent)) continue;
@@ -721,7 +684,6 @@ export class ScheduleOptimizer {
 
       // Auto Break (20m - 180m) when no configured Intermission or meal break applies
       if (
-        !consumedConfiguredIntermission &&
         !addedMeal &&
         total_gap >= 20 &&
         total_gap <= 180 &&
