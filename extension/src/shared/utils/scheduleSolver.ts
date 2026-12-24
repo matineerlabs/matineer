@@ -632,13 +632,13 @@ export class ScheduleOptimizer {
       auto_breaks_used < max_auto_breaks
     ) {
       // Reuse an unmatched configured Break (Intermission) before auto-adding an unrequested Lunch/Dinner break.
+      const hasRelaxedIntermission = available_breaks.some(
+        (b) => b.name === 'Intermission' && relaxedMatchedKeys.has(breakConfigKey(b))
+      );
       let consumedConfiguredIntermission = false;
-      if (total_gap >= 20 && total_gap <= 180) {
+      if (!hasRelaxedIntermission && total_gap >= 20 && total_gap <= 180) {
         const existingIntermissions = available_breaks.filter(
-          (b) =>
-            b.name === 'Intermission' &&
-            !strictMatchedKeys.has(breakConfigKey(b)) &&
-            !relaxedMatchedKeys.has(breakConfigKey(b))
+          (b) => b.name === 'Intermission' && !relaxedMatchedKeys.has(breakConfigKey(b))
         );
         if (existingIntermissions.length > 0) {
           let bestBreak = existingIntermissions[0]!;
@@ -666,9 +666,6 @@ export class ScheduleOptimizer {
       }
 
       // Check Meal windows (Lunch: 11:00am-2:30pm, Dinner: 5:00pm-8:30pm)
-      const hasRelaxedIntermission = available_breaks.some(
-        (b) => b.name === 'Intermission' && relaxedMatchedKeys.has(breakConfigKey(b))
-      );
       let addedMeal = false;
       if (!consumedConfiguredIntermission && !hasRelaxedIntermission) {
         const mealCandidates: Array<'Lunch' | 'Dinner'> = ['Lunch', 'Dinner'];
