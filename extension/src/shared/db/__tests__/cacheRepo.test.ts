@@ -48,6 +48,16 @@ describe('CacheRepository', () => {
       const retrievedStrict = await cacheRepo.getShowtimes('amc', 'th-123', '2023-11-10', 15 * 60 * 1000);
       expect(retrievedStrict).toBeNull();
     });
+
+    it('should return object payload with fetched_at normalized from seconds to milliseconds', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const payload = { movies: [{ title: 'Movie A' }] };
+
+      await cacheRepo.saveShowtimes('amc', 'th-123', '2023-11-10', payload, nowSec);
+
+      const retrieved = await cacheRepo.getShowtimes('amc', 'th-123', '2023-11-10');
+      expect(retrieved).toEqual({ ...payload, fetched_at: nowSec * 1000 });
+    });
   });
 
   describe('Movie Metadata', () => {

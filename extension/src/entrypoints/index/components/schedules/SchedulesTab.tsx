@@ -14,6 +14,7 @@ export interface SchedulesTabProps {
   pinnedShowing?: PinnedShowing | null;
   isScheduleSaved?: (schedule: Schedule) => boolean;
   onToggleSaveSchedule?: (schedule: Schedule) => void;
+  isActive?: boolean;
 }
 
 interface EmptyScheduleNoticeProps {
@@ -150,6 +151,7 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   pinnedShowing = null,
   isScheduleSaved,
   onToggleSaveSchedule,
+  isActive = true,
 }) => {
   const marathonConfig = useOptionalMarathonConfig();
   const numMovies = propNumMovies ?? marathonConfig?.numMovies ?? 3;
@@ -171,11 +173,12 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
   const incomingWithKeys = getWithKeys(safeSchedules);
   const incomingSig = getSig(incomingWithKeys);
 
-  // Swap-out / fade-in transition state so old cards exit cleanly before new ones enter
+  // Asymmetric soft-dim transition (60ms exit to 0.3, 200ms enter) on lineup updates while open
   const listRef = useRef<HTMLDivElement>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<Animation | null>(null);
   const pendingEnterRef = useRef(false);
+  const prevIsActiveRef = useRef(isActive);
   const latestRef = useRef({ schedules: safeSchedules, sig: incomingSig });
   latestRef.current = { schedules: safeSchedules, sig: incomingSig };
 
@@ -184,19 +187,38 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     sig: incomingSig,
   }));
 
-  useEffect(() => {
+  const cancelPendingTransition = (resetPendingEnter = true) => {
+    if (swapTimerRef.current) {
+      clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = null;
+    }
+    activeAnimRef.current?.cancel();
+    activeAnimRef.current = null;
+    if (resetPendingEnter) {
+      pendingEnterRef.current = false;
+    }
+  };
+
+  useLayoutEffect(() => {
+    const wasActive = prevIsActiveRef.current;
+    prevIsActiveRef.current = isActive;
+
+    const justActivated = !wasActive && isActive;
     const listEl = listRef.current;
-    const isVisible = !!listEl && listEl.offsetParent !== null;
+    const isVisible = isActive && !!listEl && listEl.offsetParent !== null;
+
+    if (!isActive || justActivated) {
+      cancelPendingTransition();
+      if (incomingSig !== displayed.sig) {
+        setDisplayed({ schedules: safeSchedules, sig: incomingSig });
+      }
+      return;
+    }
 
     if (incomingSig === displayed.sig) {
       if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-        activeAnimRef.current?.cancel();
-        activeAnimRef.current = null;
-        pendingEnterRef.current = false;
+        cancelPendingTransition();
       }
-      // Same movie lineup (e.g. wait/break tweak): rendered directly from safeSchedules below without extra state churn
       return;
     }
 
@@ -206,34 +228,26 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
       displayed.schedules.length > 0 &&
       safeSchedules.length > 0;
 
-    const shouldEnterOnly =
-      isVisible &&
-      typeof listEl?.animate === "function" &&
-      displayed.schedules.length === 0 &&
-      safeSchedules.length > 0;
-
     if (!canAnimateExit) {
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-      }
-      activeAnimRef.current?.cancel();
-      activeAnimRef.current = null;
-      pendingEnterRef.current = shouldEnterOnly;
+      cancelPendingTransition(false);
+      pendingEnterRef.current =
+        isVisible &&
+        typeof listEl?.animate === "function" &&
+        displayed.schedules.length === 0 &&
+        safeSchedules.length > 0;
       setDisplayed({ schedules: safeSchedules, sig: incomingSig });
       return;
     }
 
-    // Already mid-exit: let the pending timer commit the newest schedule set
     if (swapTimerRef.current) return;
 
     activeAnimRef.current?.cancel();
     const exitAnim = listEl!.animate(
       [
         { opacity: 1, transform: "translateY(0)" },
-        { opacity: 0, transform: "translateY(-4px)" },
+        { opacity: 0.3, transform: "translateY(-2px)" },
       ],
-      { duration: 90, easing: "ease-in", fill: "forwards" }
+      { duration: 60, easing: "ease-in", fill: "forwards" }
     );
     exitAnim?.finished?.catch(() => {});
     activeAnimRef.current = exitAnim;
@@ -245,8 +259,8 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
         schedules: latestRef.current.schedules,
         sig: latestRef.current.sig,
       });
-    }, 90);
-  }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules]);
+    }, 60);
+  }, [incomingSig, safeSchedules, displayed.sig, displayed.schedules, isActive]);
 
   useLayoutEffect(() => {
     if (!pendingEnterRef.current) return;
@@ -259,24 +273,17 @@ export const SchedulesTab: React.FC<SchedulesTabProps> = React.memo(({
     if (!listEl || typeof listEl.animate !== "function") return;
     const enterAnim = listEl.animate(
       [
-        { opacity: 0, transform: "translateY(5px)" },
+        { opacity: 0.2, transform: "translateY(6px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
-      { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
     enterAnim?.finished?.catch(() => {});
     activeAnimRef.current = enterAnim;
   }, [displayed.sig]);
 
   useEffect(() => {
-    return () => {
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current);
-        swapTimerRef.current = null;
-      }
-      activeAnimRef.current?.cancel();
-      activeAnimRef.current = null;
-    };
+    return () => cancelPendingTransition(false);
   }, []);
 
   const withKeys = incomingSig === displayed.sig ? incomingWithKeys : getWithKeys(displayed.schedules);

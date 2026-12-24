@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { parseRuntimeStr, getAvailableDates, formatDurationMinutes } from '../time';
+import { parseRuntimeStr, getAvailableDates, formatDurationMinutes, formatTimestampTime } from '../time';
+
+describe('formatTimestampTime', () => {
+  it('formats a valid local timestamp and returns empty string for invalid numbers', () => {
+    const d = new Date(2026, 11, 24, 9, 5, 0);
+    expect(formatTimestampTime(d.getTime())).toBe('9:05am');
+    expect(formatTimestampTime(Number.NaN)).toBe('');
+  });
+});
 
 describe('formatDurationMinutes', () => {
   it('formats minutes compactly across hour boundaries', () => {

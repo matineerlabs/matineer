@@ -164,8 +164,9 @@ export async function enrichMoviesWithPreferences(
     let allowed_formats = formats;
     if (savedDay) {
       status =
-        savedDay.status ||
-        (user_status === UserMovieStatus.ACTIVE ? MovieDayStatus.INCLUDE : MovieDayStatus.EXCLUDE);
+        user_status !== UserMovieStatus.ACTIVE
+          ? MovieDayStatus.EXCLUDE
+          : savedDay.status || MovieDayStatus.INCLUDE;
       allowed_formats = resolveAllowedFormats(formats, savedDay.allowed_formats);
     } else if (user_status !== UserMovieStatus.ACTIVE) {
       status = MovieDayStatus.EXCLUDE;
@@ -190,7 +191,7 @@ export async function enrichMoviesWithPreferences(
       released: meta?.released ?? m.released,
       backdrop_url: meta?.backdrop_url ?? m.backdrop_url,
       plot: meta?.plot ?? m.plot,
-      poster_url: meta?.poster_url ?? m.poster_url,
+      poster_url: m.poster_url ?? meta?.poster_url,
     });
   }
 
@@ -238,6 +239,7 @@ export async function getCachedShowtimesService(
     movies: enriched.movies,
     total_showings: enriched.total_showings,
     showtimes_url: cleanCachedBase ? `${cleanCachedBase}?date=${date_str}` : undefined,
+    fetched_at: typeof cachedShowtimes.fetched_at === 'number' ? cachedShowtimes.fetched_at : undefined,
   };
 }
 
@@ -260,6 +262,8 @@ export async function ingestShowtimesService(
   const theaterObj = theaters.find((t: any) => t.id === theater_id);
   const theater_name = params.theater_name || theaterObj?.name || 'AMC Theatre';
 
+  const fetched_at = Date.now();
+
   // Only persist non-empty schedules into IndexedDB so unposted future dates never
   // overwrite a full-day cache.
   if (theater_id && date_str && rawMovies.length > 0) {
@@ -268,7 +272,7 @@ export async function ingestShowtimesService(
       theater_name,
       date: date_str,
       movies: rawMovies,
-    });
+    }, fetched_at);
   }
 
   const enriched = await enrichMoviesWithPreferences(rawMovies, date_str);
@@ -280,5 +284,6 @@ export async function ingestShowtimesService(
     movies: enriched.movies,
     total_showings: enriched.total_showings,
     showtimes_url,
+    fetched_at,
   };
 }

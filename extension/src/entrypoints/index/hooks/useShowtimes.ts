@@ -75,6 +75,7 @@ export function useShowtimes(
 ) {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [showtimesUrl, setShowtimesUrl] = useState<string>("");
+  const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [isScraping, setIsScraping] = useState<boolean>(false);
   const [isCheckingCache, setIsCheckingCache] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,6 +102,8 @@ export function useShowtimes(
   moviesRef.current = movies;
   const showtimesUrlRef = useRef<string>(showtimesUrl);
   showtimesUrlRef.current = showtimesUrl;
+  const lastFetchedAtRef = useRef<number | null>(lastFetchedAt);
+  lastFetchedAtRef.current = lastFetchedAt;
   const updateQueueState = useCallback(
     (
       updater:
@@ -122,6 +125,7 @@ export function useShowtimes(
     key: string;
     movies: Movie[];
     showtimesUrl: string;
+    lastFetchedAt: number | null;
   } | null>(null);
   const loadSeqRef = useRef<number>(0);
 
@@ -268,13 +272,14 @@ export function useShowtimes(
 
   const applyShowtimesResponse = useCallback(
     (
-      data: { movies?: Movie[]; showtimes_url?: string },
+      data: { movies?: Movie[]; showtimes_url?: string; fetched_at?: number },
       key: string,
       keyOverride?: string
     ) => {
       const sanitized = sanitizeMovies(data.movies || []);
       const isSameKey = lastAppliedKeyRef.current === key;
       const nextShowtimesUrl = data.showtimes_url || targetShowtimesUrlRef.current || "";
+      const nextFetchedAt = typeof data.fetched_at === "number" ? data.fetched_at : Date.now();
       lastAppliedKeyRef.current = key;
       lastAutoQueueAtRef.current = 0;
       autoQueueKeyRef.current = "";
@@ -283,10 +288,12 @@ export function useShowtimes(
           key,
           movies: sanitized,
           showtimesUrl: nextShowtimesUrl,
+          lastFetchedAt: nextFetchedAt,
         };
       }
       setMovies((prev) => (isSameKey ? mergePreservingRatings(prev, sanitized) : sanitized));
       setShowtimesUrl(nextShowtimesUrl);
+      setLastFetchedAt(nextFetchedAt);
       setLoadError(null);
       setIsCheckingCache(false);
       setIsScraping(false);
@@ -328,6 +335,7 @@ export function useShowtimes(
     if (snapshot && snapshot.key === currentKeyRef.current) {
       setMovies(snapshot.movies);
       setShowtimesUrl(snapshot.showtimesUrl);
+      setLastFetchedAt(snapshot.lastFetchedAt);
     }
   }, [cancelActiveQueueTab, stopMetadataStream, currentKey]);
 
@@ -426,6 +434,7 @@ export function useShowtimes(
         setIsScraping(false);
         setMovies([]);
         setShowtimesUrl("");
+        setLastFetchedAt(null);
         setLoadError(null);
         setSettledKey(currentKey);
         return;
@@ -482,9 +491,11 @@ export function useShowtimes(
               key: currentKey,
               movies: moviesRef.current,
               showtimesUrl: showtimesUrlRef.current || targetShowtimesUrl,
+              lastFetchedAt: lastFetchedAtRef.current,
             };
           }
           setMovies([]);
+          setLastFetchedAt(null);
         }
 
         const data = await fetchShowtimes(
@@ -519,9 +530,11 @@ export function useShowtimes(
               key: currentKey,
               movies: moviesRef.current,
               showtimesUrl: showtimesUrlRef.current || targetShowtimesUrl,
+              lastFetchedAt: lastFetchedAtRef.current,
             };
           }
           setMovies([]);
+          setLastFetchedAt(null);
           setShowtimesUrl(e.showtimesUrl);
           setIsScraping(false);
           setSettledKey(currentKey);
@@ -741,6 +754,7 @@ export function useShowtimes(
       handleCancelShowtimesLoading();
       setMovies([]);
       setShowtimesUrl("");
+      setLastFetchedAt(null);
       setLoadError(null);
     }
 
@@ -800,6 +814,7 @@ export function useShowtimes(
     movies,
     setMovies,
     showtimesUrl,
+    lastFetchedAt,
     settledKey,
     isScraping,
     isCheckingCache: isCheckingCache || isAwaitingInitialCheck,

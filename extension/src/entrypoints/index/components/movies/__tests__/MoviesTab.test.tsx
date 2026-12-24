@@ -392,4 +392,36 @@ describe("MoviesTab MDBList prompt banner", () => {
     expect(onIncludeAll).toHaveBeenCalledTimes(1);
     expect(onExcludeAll).toHaveBeenCalledTimes(1);
   });
+
+  it("shows Last fetched timestamp underneath Refresh Showtimes when lastFetchedAt is provided", async () => {
+    const fetchedAt = new Date(2026, 11, 17, 14, 5, 0).getTime();
+
+    await act(async () => {
+      root!.render(
+        <SettingsProvider initialSettings={{ ...DEFAULT_APP_SETTINGS, mdblistApiKey: "key" }}>
+          <MoviesTab
+            movies={[sampleMovie as any]}
+            selectedTheaterId="amc-1"
+            selectedDate="2026-12-17"
+            lastFetchedAt={fetchedAt}
+            onRefreshShowtimes={vi.fn()}
+            onMovieStatusChange={vi.fn()}
+            onFormatToggle={vi.fn()}
+            onUserStatusChange={vi.fn()}
+            onIncludeAll={vi.fn()}
+            onExcludeAll={vi.fn()}
+          />
+        </SettingsProvider>
+      );
+    });
+
+    const moreBtn = container?.querySelector('button[aria-label="More actions"]') as HTMLButtonElement;
+    act(() => {
+      moreBtn.click();
+    });
+
+    const refreshBtn = container?.querySelector('button[role="menuitem"]') as HTMLButtonElement;
+    expect(refreshBtn?.textContent).toContain("Refresh Showtimes");
+    expect(refreshBtn?.textContent).toContain("Last fetched 2:05pm");
+  });
 });

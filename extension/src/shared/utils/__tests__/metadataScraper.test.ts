@@ -149,6 +149,33 @@ describe('parseAmcTitle', () => {
     const res3 = parseAmcTitle("Disney's It", 2026);
     expect(res3.fallbackQuery).toBeNull();
   });
+
+  it('generates fallbackQuery for bare trailing re-release/edition suffixes', () => {
+    const res1 = parseAmcTitle('Drummer Boy Encore', 2026);
+    expect(res1.primaryQuery).toBe('Drummer Boy Encore');
+    expect(res1.fallbackQuery).toBe('Drummer Boy');
+    expect(res1.isReRelease).toBe(true);
+
+    const res2 = parseAmcTitle('Wicked Encore', 2026);
+    expect(res2.primaryQuery).toBe('Wicked Encore');
+    expect(res2.fallbackQuery).toBe('Wicked');
+
+    const res3 = parseAmcTitle('Avatar Extended Edition', 2026);
+    expect(res3.primaryQuery).toBe('Avatar Extended Edition');
+    expect(res3.fallbackQuery).toBe('Avatar');
+
+    const res4 = parseAmcTitle("Blade Runner Director's Cut", 2026);
+    expect(res4.primaryQuery).toBe("Blade Runner Director's Cut");
+    expect(res4.fallbackQuery).toBe('Blade Runner');
+
+    const res4Curly = parseAmcTitle('Blade Runner Director\u2019s Cut', 2026);
+    expect(res4Curly.primaryQuery).toBe('Blade Runner Director\u2019s Cut');
+    expect(res4Curly.fallbackQuery).toBe('Blade Runner');
+    expect(res4Curly.isReRelease).toBe(true);
+
+    const res5 = parseAmcTitle('Up Encore', 2026);
+    expect(res5.fallbackQuery).toBeNull();
+  });
 });
 
 describe('scoreMdblistCandidate', () => {
@@ -240,6 +267,19 @@ describe('scoreMdblistCandidate', () => {
     // Exact title: 30, soft older penalty: -5, bonus: 5 => 30 >= 25 threshold
     expect(score).toBe(30);
     expect(score).toBeGreaterThanOrEqual(25);
+  });
+
+  it('awards established entry bonus when IMDb id is nested under ids.imdbid', () => {
+    const parsed = parseAmcTitle('Dada', showingYear);
+    const cand = {
+      title: 'Dada',
+      year: 2023,
+      score: 81,
+      ids: { imdbid: 'tt25405130' },
+    };
+
+    // Exact title: 30, soft older penalty: -5, bonus: 5 => 30
+    expect(scoreMdblistCandidate(cand, 'Dada', parsed, showingYear)).toBe(30);
   });
 
   it('rejects short-word false positives', () => {
@@ -438,6 +478,217 @@ describe('fetchMetadataSingle', () => {
     expect(result.rt_score).toBe('81%');
     expect(result.imdb_rating).toBe('7.1');
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries with year and limit=50 when default top-10 search misses a new/low-score short title (e.g. King)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=King&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: "The King's Warden", year: 2026, score: 78 },
+              { title: 'King', year: 2026, score: 0, ids: { mdblist: '33r1h', imdb: 'tt28228084' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=King&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'King in the Wilderness', year: 2018, score: 87 },
+              { title: "The King's Speech", year: 2010, score: 85 },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt28228084')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'King',
+            year: 2026,
+            runtime: 198,
+            released: '2026-12-23',
+            ids: { imdb: 'tt28228084' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('King', 197, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('King');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt28228084');
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries with year and limit=50 when primary search only matches a stale-year movie with the same title (e.g. Dada)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Dada&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2026, score: 0, ids: { mdblist: '406aa', imdbid: 'tt39999999' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Dada&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2023, score: 81, ids: { mdblist: '2wa8z', imdbid: 'tt25405130' } },
+              { title: 'Dada', year: 2008, score: 0, ids: { mdblist: '1xtl8' } },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt39999999')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Dada',
+            year: 2026,
+            runtime: 157,
+            ids: { imdb: 'tt39999999' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Dada', 157, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('Dada');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt39999999');
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('matches dash-subtitled movie on retry when fallback matched an older title in the series', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible&year=2026&limit=50')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              {
+                title: 'Mission: Impossible - The Final Reckoning',
+                year: 2026,
+                score: 0,
+                ids: { imdb: 'tt9603208' },
+              },
+            ],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible%20-%20The%20Final%20Reckoning')) {
+        return { ok: true, json: async () => ({ search: [] }) } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Mission%3A%20Impossible&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [{ title: 'Mission: Impossible', year: 1996, score: 80, ids: { imdb: 'tt0117060' } }],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt9603208')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Mission: Impossible - The Final Reckoning',
+            year: 2026,
+            runtime: 169,
+            ids: { imdb: 'tt9603208' },
+            ratings: [{ source: 'imdb', value: 7.4 }],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle(
+      'Mission: Impossible - The Final Reckoning',
+      169,
+      2026,
+      'test_key'
+    );
+
+    expect(result.matched_title).toBe('Mission: Impossible - The Final Reckoning');
+    expect(result.year).toBe('2026');
+    expect(result.imdb_id).toBe('tt9603208');
+  });
+
+  it('does not cache stale-year match as attempted when the recent retry fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Dada&year=2026&limit=50')) {
+        return { ok: false, status: 503, statusText: 'Service Unavailable' } as any;
+      }
+      if (urlStr.includes('/search/movie?query=Dada&apikey=')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [
+              { title: 'Dada', year: 2023, score: 81, ids: { mdblist: '2wa8z', imdbid: 'tt25405130' } },
+            ],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Dada', 157, 2026, 'test_key');
+
+    expect(result.matched_title).toBeNull();
+    expect(result.imdb_fetch_attempted).toBe(false);
+    expect(result.rt_fetch_attempted).toBe(false);
+  });
+
+  it('does not run stale-year retry for flagged re-releases', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/search/movie?query=Coraline')) {
+        return {
+          ok: true,
+          json: async () => ({
+            search: [{ title: 'Coraline', year: 2009, score: 80, ids: { imdbid: 'tt0327597' } }],
+          }),
+        } as any;
+      }
+      if (urlStr.includes('/imdb/movie/tt0327597')) {
+        return {
+          ok: true,
+          json: async () => ({
+            title: 'Coraline',
+            year: 2009,
+            runtime: 100,
+            ids: { imdb: 'tt0327597' },
+            ratings: [],
+          }),
+        } as any;
+      }
+      return { ok: false } as any;
+    });
+
+    const result = await fetchMetadataSingle('Coraline (Re-Release)', 100, 2026, 'test_key');
+
+    expect(result.matched_title).toBe('Coraline');
+    expect(result.year).toBe('2009');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
   it('does not mark fetch as attempted when MDBList search fails with HTTP 503 error', async () => {

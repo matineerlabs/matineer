@@ -170,4 +170,61 @@ describe('solveSchedulesService', () => {
     expect(results.length).toBeGreaterThan(0);
     expect(cacheRepo.getShowtimes).not.toHaveBeenCalled();
   });
+
+  it('excludes hidden movies even with a stale MUST_SEE selection or stale pinned_showing', async () => {
+    (preferencesRepo.getAllMovieStatuses as any).mockResolvedValue({
+      seen_movies: ['Hidden Movie'],
+      wont_watch_movies: [],
+    });
+    (preferencesRepo.getDaySelectionsForDate as any).mockResolvedValue({
+      'hidden movie': { status: MovieDayStatus.MUST_SEE },
+    });
+
+    const results = await solveSchedulesService({
+      theater_id: 'amc-1',
+      date: '2026-10-15',
+      num_movies: 2,
+      earliest_start: '11:00am',
+      latest_end: '6:00pm',
+      trailer_min: 20,
+      min_wait_min: 5,
+      max_wait_min: 30,
+      pinned_showing: {
+        title: 'Hidden Movie',
+        format_name: 'Digital',
+        time: '12:00pm',
+      },
+      movies: [
+        {
+          title: 'Hidden Movie',
+          runtime_min: 90,
+          runtime_str: '1h 30m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '12:00pm' }] },
+        },
+        {
+          title: 'Active A',
+          runtime_min: 90,
+          runtime_str: '1h 30m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '12:00pm' }] },
+        },
+        {
+          title: 'Active B',
+          runtime_min: 90,
+          runtime_str: '1h 30m',
+          all_formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '2:00pm' }] },
+        },
+      ],
+    });
+
+    expect(results.length).toBeGreaterThan(0);
+    for (const sched of results) {
+      const titles = sched.timeline_items
+        .filter((i) => i.showing)
+        .map((i) => i.showing!.title);
+      expect(titles).not.toContain('Hidden Movie');
+    }
+  });
 });

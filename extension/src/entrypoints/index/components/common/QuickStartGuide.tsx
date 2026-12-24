@@ -92,7 +92,7 @@ export const QuickStartCard: React.FC<QuickStartCardProps> = ({
   selectedTheaterId,
 }) => (
   <div className="bg-ts-low border border-ts-border rounded-md p-6 sm:p-7 my-4 max-w-2xl mx-auto space-y-5">
-    <div>
+    <div className="space-y-1.5">
       <h3 className="font-headline text-base font-semibold text-ts-text">Welcome to Matineer!</h3>
       <p className="text-xs text-ts-muted">
         {selectedTheaterId ? (

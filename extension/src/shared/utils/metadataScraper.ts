@@ -114,7 +114,7 @@ const PRESENTER_PREFIX_REGEX =
   /^(?:studio\s+ghibli\s+fest(?:\s+\d{4})?|fathom\s+events?|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|thrills\s*(?:&|and)\s*chills|amc\s+artisan\s+films?|a24\s*x\s*imax\s+present[s]?)\s*[:\-–]\s*/i;
 
 const RE_RELEASE_INDICATOR_REGEX =
-  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director'?s\s+cut|encore|throwback|classic\s+series)\b/i;
+  /\b(?:re-?release|big\s+screen\s+classics?|flashback\s+cinema|fan\s+faves?|studio\s+ghibli\s+fest|4k\s+restoration|restored|remastered|director['\u2019]?s\s+cut|extended\s+(?:cut|edition)|encore|throwback|classic\s+series)\b/i;
 
 const PAREN_TAG_REGEX =
   /[\(\[][^)\]]*(?:early\s+access|screening|fan\s+event|anniv(?:ersary)?|preview|re-?release|imax|dolby|reald\s*3d|\b3d\b|laser|prime|\bxl\b|sensory\s+friendly|open\s+caption|\boc\b|spanish|en\s+español|subtitled|dubbed|edition|director'?s\s+cut|extended|remastered|4k\s+restoration|live\s+q&a|\bq&a\b|encore|bonus\s+content|\b\d{4}\b)[^)\]]*[\)\]]/gi;
@@ -124,6 +124,10 @@ const TRAILING_TAG_REGEX =
 
 // Short alphanumeric theater/series codes in parens/brackets, e.g. (HFS26), (AMC25), [FATHOM26]
 const SERIES_CODE_PAREN_REGEX = /[\(\[]\s*[A-Za-z]{2,6}\d{2,4}\s*[\)\]]/g;
+
+// Bare trailing marketing/re-release words without separators or parens (used for fallbackQuery only)
+const BARE_TRAILING_SUFFIX_REGEX =
+  /\s+(?:encore|re-?release|remastered|restored|4k\s+restoration|director['\u2019]?s\s+cut|extended(?:\s+(?:cut|edition))?|special\s+edition|bonus\s+content)\s*$/i;
 
 export function parseAmcTitle(
   rawTitle: string,
@@ -220,6 +224,15 @@ export function parseAmcTitle(
       } else {
         fallbackQuery = part1;
       }
+    }
+  }
+
+  if (!fallbackQuery) {
+    // Strip bare trailing re-release/edition suffix (e.g. "Drummer Boy Encore" -> "Drummer Boy")
+    // Runs before possessive prefix stripping so "Blade Runner Director's Cut" -> "Blade Runner" (not "Cut").
+    const stripped = primaryQuery.replace(BARE_TRAILING_SUFFIX_REGEX, '').trim();
+    if (stripped !== primaryQuery && stripped.length >= 3) {
+      fallbackQuery = stripped;
     }
   }
 
@@ -382,7 +395,7 @@ export function scoreMdblistCandidateDetailed(
 
   // Established entry bonus
   let bonusScore = 0;
-  const hasImdb = Boolean(candidate?.imdbid || candidate?.ids?.imdb);
+  const hasImdb = Boolean(candidate?.imdbid || candidate?.ids?.imdb || candidate?.ids?.imdbid);
   const hasScore = Number(candidate?.score) > 0 || Number(candidate?.score_average) > 0;
   if (hasImdb && hasScore) {
     bonusScore = 5;
@@ -458,10 +471,19 @@ export async function fetchMetadataSingle(
     };
   }
 
-  async function searchMdblist(q: string): Promise<{ candidates: any[]; failed: boolean }> {
+  async function searchMdblist(
+    q: string,
+    opts?: { year?: number; limit?: number }
+  ): Promise<{ candidates: any[]; failed: boolean }> {
     try {
-      metaLog(`[Search] Querying MDBList for "${q}"...`);
-      const url = `https://api.mdblist.com/search/movie?query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(key)}`;
+      const params = [`query=${encodeURIComponent(q)}`];
+      if (opts?.year !== undefined) params.push(`year=${encodeURIComponent(String(opts.year))}`);
+      if (opts?.limit !== undefined) params.push(`limit=${encodeURIComponent(String(opts.limit))}`);
+      params.push(`apikey=${encodeURIComponent(key)}`);
+      metaLog(
+        `[Search] Querying MDBList for "${q}"${opts?.year !== undefined ? ` (year=${opts.year})` : ''}${opts?.limit !== undefined ? ` (limit=${opts.limit})` : ''}...`
+      );
+      const url = `https://api.mdblist.com/search/movie?${params.join('&')}`;
       const res = await fetch(url);
       if (!res.ok) {
         await throwIfMdblistErrorResponse(res);
@@ -492,6 +514,22 @@ export async function fetchMetadataSingle(
     `[Search] MDBList returned ${candidates.length} candidate(s) for primary query "${parsed.primaryQuery}"`
   );
 
+  const extractCandidateIds = (c: any) => ({
+    imdbId:
+      c.ids?.imdb ||
+      c.ids?.imdbid ||
+      c.imdbid ||
+      c.imdb_id ||
+      (typeof c.imdb === 'string' && c.imdb.startsWith('tt') ? c.imdb : null),
+    tmdbId: c.ids?.tmdb || c.ids?.tmdbid || c.tmdbid || c.tmdb_id || c.tmdb || null,
+    traktId: c.ids?.trakt || c.traktid || c.trakt_id || c.trakt || null,
+    mdblistId:
+      c.ids?.mdblist ||
+      c.mdblist_id ||
+      (c.id !== undefined && c.id !== null ? String(c.id) : null) ||
+      (typeof c.slug === 'string' ? c.slug.split('-')[0] : null),
+  });
+
   let bestCand: any = null;
   let bestScore = -999;
   let bestQuery = parsed.primaryQuery;
@@ -502,21 +540,9 @@ export async function fetchMetadataSingle(
       const breakdown = scoreMdblistCandidateDetailed(c, query, parsed, sYear);
       const cTitle = c.title || c.name || '';
       const cYear = c.year ?? 'N/A';
-      const cImdb =
-        c.ids?.imdb ||
-        c.imdbid ||
-        c.imdb_id ||
-        (typeof c.imdb === 'string' && c.imdb.startsWith('tt') ? c.imdb : null) ||
-        'none';
-      const cTmdb = c.ids?.tmdb || c.tmdbid || c.tmdb_id || c.tmdb || 'none';
-      const cMdblist =
-        c.ids?.mdblist ||
-        c.mdblist_id ||
-        (c.id !== undefined && c.id !== null ? String(c.id) : null) ||
-        (typeof c.slug === 'string' ? c.slug.split('-')[0] : null) ||
-        'none';
+      const ids = extractCandidateIds(c);
       metaLog(
-        `[${label}]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${cImdb}, TMDb: ${cTmdb}, MDB: ${cMdblist}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
+        `[${label}]   Candidate #${i + 1}: "${cTitle}" (${cYear}) [IMDb: ${ids.imdbId || 'none'}, TMDb: ${ids.tmdbId || 'none'}, MDB: ${ids.mdblistId || 'none'}, MDB Score: ${c.score ?? 'N/A'}] -> Score: ${breakdown.total} (title: +${breakdown.titleScore}, year: ${breakdown.yearScore >= 0 ? '+' : ''}${breakdown.yearScore}, bonus: +${breakdown.bonusScore})${breakdown.rejectedReason ? ` [REJECTED: ${breakdown.rejectedReason}]` : breakdown.total >= 25 ? ' [PASS]' : ' [BELOW THRESHOLD (25)]'}`
       );
 
       if (breakdown.total > bestScore) {
@@ -543,32 +569,41 @@ export async function fetchMetadataSingle(
     evaluateCandidates(fallbackCandidates, parsed.fallbackQuery, 'Fallback');
   }
 
-  if (bestScore >= 25 && bestCand) {
+  // If still below threshold OR only matched a stale-year entry for a current release,
+  // retry with limit=50 (plus year scope when known) so new/low-score releases aren't
+  // crowded out by older movies sharing the same title (e.g. "Dada" 2023 vs 2026).
+  // shortcut: unflagged older/delayed-indie films trigger one extra retry call and could
+  // match an unrelated same-title sYear entry; fine for typical AMC lineups.
+  const bestCandYear = Number(bestCand?.year) || null;
+  const needsRecentRetry =
+    !parsed.isReRelease &&
+    parsed.inferredYear === null &&
+    (bestCandYear === null || bestCandYear < sYear - 1);
+  let recentRetryFailed = false;
+  if ((bestScore < 25 || needsRecentRetry) && !anySearchFailed) {
+    const retryQuery = bestScore >= 25 ? bestQuery : parsed.fallbackQuery || parsed.primaryQuery;
+    const retryYear = parsed.inferredYear ?? (!parsed.isReRelease ? sYear : undefined);
+    metaLog(
+      `[Retry] Best candidate score was ${bestScore} (year: ${bestCandYear ?? 'none'}). Retrying "${retryQuery}" with limit=50${retryYear !== undefined ? ` and year=${retryYear}` : ''}...`
+    );
+    const retryRes = await searchMdblist(retryQuery, { year: retryYear, limit: 50 });
+    if (retryRes.failed) {
+      anySearchFailed = true;
+      if (needsRecentRetry) recentRetryFailed = true;
+    }
+    metaLog(
+      `[Retry] MDBList returned ${retryRes.candidates.length} candidate(s) for retry query "${retryQuery}"`
+    );
+    evaluateCandidates(retryRes.candidates, retryQuery, 'Retry');
+    if (retryQuery !== parsed.primaryQuery) {
+      evaluateCandidates(retryRes.candidates, parsed.primaryQuery, 'Retry');
+    }
+  }
+
+  if (bestScore >= 25 && bestCand && !recentRetryFailed) {
     metaLog(`[Selection] Candidate raw payload:`, JSON.stringify(bestCand));
 
-    const imdbId =
-      bestCand.ids?.imdb ||
-      bestCand.imdbid ||
-      bestCand.imdb_id ||
-      (typeof bestCand.imdb === 'string' && bestCand.imdb.startsWith('tt') ? bestCand.imdb : null);
-
-    const tmdbId =
-      bestCand.ids?.tmdb ||
-      bestCand.tmdbid ||
-      bestCand.tmdb_id ||
-      bestCand.tmdb;
-
-    const traktId =
-      bestCand.ids?.trakt ||
-      bestCand.traktid ||
-      bestCand.trakt_id ||
-      bestCand.trakt;
-
-    const mdblistId =
-      bestCand.ids?.mdblist ||
-      bestCand.mdblist_id ||
-      (bestCand.id !== undefined && bestCand.id !== null ? String(bestCand.id) : null) ||
-      (typeof bestCand.slug === 'string' ? bestCand.slug.split('-')[0] : null);
+    const { imdbId, tmdbId, traktId, mdblistId } = extractCandidateIds(bestCand);
 
     let detailUrl = '';
     if (imdbId) {

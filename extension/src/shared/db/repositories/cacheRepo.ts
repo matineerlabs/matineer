@@ -46,15 +46,19 @@ export class CacheRepository {
     const record = await db.showtimeCache.get(id);
     if (!record) return null;
 
+    const fetchedTime = record.fetched_at < 1e11 ? record.fetched_at * 1000 : record.fetched_at;
     if (ttlMs > 0 && Number.isFinite(ttlMs)) {
-      const fetchedTime = record.fetched_at < 1e11 ? record.fetched_at * 1000 : record.fetched_at;
       if (Date.now() - fetchedTime > ttlMs) {
         await db.showtimeCache.delete(id);
         return null;
       }
     }
 
-    return record.movies_json || null;
+    if (!record.movies_json) return null;
+    if (typeof record.movies_json === 'object' && !Array.isArray(record.movies_json)) {
+      return { ...record.movies_json, fetched_at: fetchedTime };
+    }
+    return record.movies_json;
   }
 
   // --- Movie Metadata Cache ---

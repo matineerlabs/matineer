@@ -584,4 +584,34 @@ describe("useShowtimes", () => {
     expect(mockedSubscribeMetadata).toHaveBeenCalledTimes(2);
     expect(mockedFetchShowtimes).toHaveBeenCalledTimes(1);
   });
+
+  it("tracks lastFetchedAt from fetched_at and resets it to null when clearing context", async () => {
+    const fetchedMs = new Date(2026, 11, 24, 10, 30, 0).getTime();
+    mockedFetchShowtimes.mockResolvedValue({
+      theater_id: "amc-1",
+      theater_name: "AMC 1",
+      date: "2026-12-17",
+      total_showings: 1,
+      showtimes_url: SAMPLE_URL,
+      fetched_at: fetchedMs,
+      movies: [
+        {
+          title: "Dune",
+          runtime_min: 155,
+          runtime_str: "2h35m",
+          showings_by_format: { Digital: [{ time: "7:00pm" }] },
+        },
+      ],
+    });
+
+    await act(async () => {
+      root.render(<Harness theaterId="amc-1" selectedDate="2026-12-17" />);
+    });
+    expect(hookResult!.lastFetchedAt).toBe(fetchedMs);
+
+    await act(async () => {
+      root.render(<Harness theaterId="" selectedDate="2026-12-17" />);
+    });
+    expect(hookResult!.lastFetchedAt).toBeNull();
+  });
 });

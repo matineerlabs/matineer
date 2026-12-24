@@ -566,6 +566,47 @@ describe('ScheduleOptimizer', () => {
     expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(true);
   });
 
+  it('resizes a configured Break during lunch hours instead of omitting it for an auto-added Lunch break', () => {
+    // Movie A ends 12:00pm, Movie B starts 1:15pm (75m gap inside Lunch window 11:00am-2:30pm)
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '10:00am',
+        start_min: parseMarathonTime('10:00am'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '1:15pm',
+        start_min: parseMarathonTime('1:15pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const intermission = new ActivityBreak('Intermission', 0, 1800, 180, 180);
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      activity_breaks: [intermission],
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks).toHaveLength(1);
+    expect(sched.breaks[0]![0].name).toBe('Intermission');
+    expect(sched.relaxations.some((r) => r.type === 'break_added')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(true);
+  });
+
   it('auto-adds a canonical Intermission (Break) for non-meal 20m-60m gaps', () => {
     // Movie A ends 3:00pm, Movie B starts 3:40pm (40m gap outside meal windows)
     const showings = [
@@ -1159,5 +1200,161 @@ describe('ScheduleOptimizer', () => {
     expect(fallback).toHaveLength(1);
     expect(fallback[0]!.is_relaxed).toBe(true);
     expect(fallback[0]!.end_time_str).toBe('2:30am');
+  });
+
+  it('consumes a configured Break as shorter break instead of emitting No Break + auto-added', () => {
+    // Movie A ends at 2:44pm; Movie B starts at 3:25pm (41m gap > 30m relaxed max wait).
+    // User asked for a 3h (180m) Break — it should be shortened to 41m, not omitted and re-added.
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '12:30pm',
+        start_min: parseMarathonTime('12:30pm'),
+        runtime_min: 114,
+        trailer_min: 20, // ends 2:44pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '3:25pm',
+        start_min: parseMarathonTime('3:25pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const longBreak = new ActivityBreak('Intermission', 0, 1800, 180, 180);
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [longBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks).toHaveLength(1);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_added')).toBe(false);
+    expect(sched.relaxations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'break_resized',
+          target: 'Intermission',
+          note: 'shorter break',
+          description: 'Break shortened to 41m',
+        }),
+      ])
+    );
+  });
+
+  it('reports break_window (not break_resized) when a windowed Intermission matches step 3 with in-range duration', () => {
+    // Windowed Intermission: 6:00pm-8:00pm, 30m-60m. Gap: 5:30pm-6:15pm (45m, in duration range, 30m early).
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '3:30pm',
+        start_min: parseMarathonTime('3:30pm'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 5:30pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '6:15pm',
+        start_min: parseMarathonTime('6:15pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const eveningBreak = new ActivityBreak(
+      'Intermission',
+      parseMarathonTime('6:00pm'),
+      parseMarathonTime('8:00pm'),
+      30,
+      60
+    );
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 2,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [eveningBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.relaxations.some((r) => r.type === 'break_resized')).toBe(false);
+    expect(sched.relaxations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'break_window',
+          target: 'Intermission',
+          note: 'outside usual window',
+        }),
+      ])
+    );
+  });
+
+  it('does not pull a far-away windowed Intermission into a lunchtime gap when an evening slot fits', () => {
+    // Movie A ends 12:00pm, Movie B starts 12:45pm (45m Lunch gap) and ends 6:00pm,
+    // Movie C starts 6:45pm (45m gap fitting the configured 6:00pm-8:00pm Break).
+    const showings = [
+      createMovieShowing({
+        title: 'Movie A',
+        format_name: 'Digital',
+        start_time_str: '10:00am',
+        start_min: parseMarathonTime('10:00am'),
+        runtime_min: 100,
+        trailer_min: 20, // ends 12:00pm
+      }),
+      createMovieShowing({
+        title: 'Movie B',
+        format_name: 'Digital',
+        start_time_str: '12:45pm',
+        start_min: parseMarathonTime('12:45pm'),
+        runtime_min: 295,
+        trailer_min: 20, // ends 6:00pm
+      }),
+      createMovieShowing({
+        title: 'Movie C',
+        format_name: 'Digital',
+        start_time_str: '6:45pm',
+        start_min: parseMarathonTime('6:45pm'),
+        runtime_min: 100,
+        trailer_min: 20,
+      }),
+    ];
+
+    const eveningBreak = new ActivityBreak(
+      'Intermission',
+      parseMarathonTime('6:00pm'),
+      parseMarathonTime('8:00pm'),
+      30,
+      60
+    );
+    const optimizer = new ScheduleOptimizer({
+      showings,
+      num_movies: 3,
+      min_consecutive_wait_min: 0,
+      max_consecutive_wait_min: 15,
+      activity_breaks: [eveningBreak],
+      require_all_breaks: true,
+    });
+
+    const fallback = optimizer.findSchedulesWithFallback(5, 3);
+    expect(fallback).toHaveLength(1);
+    const sched = fallback[0]!;
+    expect(sched.breaks.map(([b]) => b.name)).toEqual(['Lunch', 'Intermission']);
+    expect(sched.relaxations.some((r) => r.type === 'break_window')).toBe(false);
+    expect(sched.relaxations.some((r) => r.type === 'break_omitted')).toBe(false);
   });
 });

@@ -325,4 +325,42 @@ describe("useScheduleSolver", () => {
     expect(latestHook!.trailerMin).toBe(0);
     expect(latestHook!.minWaitMin).toBe(0);
   });
+
+  it("excludes hidden MUST_SEE movies from derived candidate and must-see counts", async () => {
+    vi.clearAllMocks();
+    const moviesWithHiddenMustSee: Movie[] = [
+      {
+        ...sampleMovies[0]!,
+        title: "Hidden Must See",
+        status: MovieDayStatus.MUST_SEE,
+        user_status: UserMovieStatus.SEEN,
+      },
+      {
+        ...sampleMovies[1]!,
+        title: "Active Include",
+        status: MovieDayStatus.INCLUDE,
+        user_status: UserMovieStatus.ACTIVE,
+      },
+    ];
+
+    function TestComponent() {
+      useScheduleSolver({
+        theaterId: "theater-1",
+        selectedDate: "2026-10-15",
+        movies: moviesWithHiddenMustSee,
+      });
+      return null;
+    }
+
+    act(() => {
+      root!.render(<TestComponent />);
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    // Only 1 active candidate (< default numMovies=2), so solver must not be invoked
+    expect(solveSchedules).not.toHaveBeenCalled();
+  });
 });

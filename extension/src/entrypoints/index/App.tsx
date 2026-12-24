@@ -228,6 +228,7 @@ const AppContent: React.FC = () => {
     movies,
     setMovies,
     showtimesUrl,
+    lastFetchedAt,
     settledKey,
     isScraping,
     isCheckingCache,
@@ -394,6 +395,13 @@ const AppContent: React.FC = () => {
   // (or returns to "Choose a date" when nothing was loaded yet).
   const lastLoadedContextRef = useRef<{ theaterId: string; dateStr: string } | null>(null);
   const currentContextKey = theaterId && selectedDate ? `${theaterId}|${selectedDate}` : "";
+  const canViewSchedules = Boolean(currentContextKey);
+
+  useEffect(() => {
+    if (!canViewSchedules && activeTab === "schedules") {
+      setActiveTab("movies");
+    }
+  }, [canViewSchedules, activeTab]);
   useEffect(() => {
     if (
       theaterId &&
@@ -542,6 +550,7 @@ const AppContent: React.FC = () => {
             ...m,
             user_status: UserMovieStatus.ACTIVE,
             status: MovieDayStatus.INCLUDE,
+            allowed_formats: m.all_formats ?? m.allowed_formats,
           };
         }
         return m;
@@ -664,6 +673,7 @@ const AppContent: React.FC = () => {
             todayStr={todayStr}
             onSelectDate={handleSelectDate}
             isScraping={isBusyLoading}
+            highlightDatePicker={effectiveMoviesShowQuickStart}
           />
 
           {/* 2. Main Content Area */}
@@ -689,9 +699,13 @@ const AppContent: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => setActiveTab("schedules")}
+                    disabled={!canViewSchedules}
+                    title={!canViewSchedules ? "Select a theater and date first" : undefined}
+                    onClick={() => canViewSchedules && setActiveTab("schedules")}
                     className={`px-3.5 h-8 rounded text-xs font-semibold flex items-center space-x-1.5 transition-colors duration-100 flex-shrink-0 ${
-                      activeTab === "schedules"
+                      !canViewSchedules
+                        ? "border border-ts-border bg-ts-card text-ts-muted opacity-50 cursor-not-allowed"
+                        : activeTab === "schedules"
                         ? "bg-ts-gold text-ts-onGold"
                         : "border border-ts-border bg-ts-card hover:bg-ts-high text-ts-text"
                     }`}
@@ -870,6 +884,7 @@ const AppContent: React.FC = () => {
                     selectedTheaterId={effectiveMoviesTheaterId}
                     theaterName={currentTheater?.name || ""}
                     showtimesUrl={effectiveShowtimesUrl}
+                    lastFetchedAt={lastFetchedAt}
                     metadataProgress={effectiveMetadataProgress}
                     metadataError={effectiveMetadataError}
                     onDismissMetadataError={dismissMetadataError}
@@ -913,6 +928,7 @@ const AppContent: React.FC = () => {
                     pinnedShowing={effectivePinnedShowing}
                     isScheduleSaved={handleIsScheduleSaved}
                     onToggleSaveSchedule={handleToggleSaveCurrentSchedule}
+                    isActive={activeTab === "schedules"}
                   />
                 </div>
               </div>

@@ -173,7 +173,7 @@ describe('PreferencesRepository', () => {
       expect(await db.dayMovieSelections.get('2023-11-10|legacy movie')).toBeUndefined();
     });
 
-    it('resetMovieStatuses clears or resets matching dayMovieSelections rows while preserving custom formats', async () => {
+    it('resetMovieStatuses deletes matching dayMovieSelections rows including custom formats', async () => {
       await preferencesRepo.setMovieStatus('Seen Plain', UserMovieStatus.SEEN);
       await preferencesRepo.setDaySelection('2026-12-20', 'Seen Plain', MovieDayStatus.EXCLUDE);
 
@@ -186,11 +186,9 @@ describe('PreferencesRepository', () => {
       const count = await preferencesRepo.resetMovieStatuses(UserMovieStatus.SEEN);
       expect(count).toBe(2);
 
-      // Plain excluded row is deleted; custom-format row flips back to INCLUDE with formats intact
+      // Both seen selection rows (including custom formats) are deleted
       expect(await db.dayMovieSelections.get('seen plain')).toBeUndefined();
-      const imaxSel = await db.dayMovieSelections.get('seen imax');
-      expect(imaxSel?.status).toBe(MovieDayStatus.INCLUDE);
-      expect(imaxSel?.allowed_formats).toEqual(['IMAX at AMC']);
+      expect(await db.dayMovieSelections.get('seen imax')).toBeUndefined();
 
       // Unrelated WONT_WATCH movie stays excluded
       const wontWatchSel = await db.dayMovieSelections.get('wont watch');

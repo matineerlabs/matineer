@@ -732,7 +732,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             <span className="text-ts-border">|</span>
                             <span className="inline-flex items-center space-x-1">
                               <Star className="w-2.5 h-2.5 fill-ts-warning text-ts-warning flex-shrink-0" />
-                              <span className="text-ts-warning font-semibold">8.3</span>
+                              <span className="text-ts-success font-semibold">8.3</span>
                             </span>
                           </span>
                         </div>
