@@ -543,4 +543,48 @@ describe('SchedulesTab component', () => {
       }
     }
   });
+
+  it('hides the header wait badge and action divider when wait is 0m, and shows it when > 0m', () => {
+    const baseSched: any = {
+      schedule_id: 1,
+      start_min: 600,
+      end_min: 800,
+      start_time_str: '10:00am',
+      end_time_str: '1:20pm',
+      total_wasted_wait_min: 0,
+      has_premium: false,
+      timeline_items: [],
+      is_relaxed: false,
+    };
+
+    act(() => {
+      root!.render(
+        <SchedulesTab
+          schedules={[baseSched]}
+          isSolving={false}
+          isScheduleSaved={() => false}
+          onToggleSaveSchedule={vi.fn()}
+        />
+      );
+    });
+
+    expect(container!.textContent).not.toContain('0m wait');
+    const saveBtnZero = container!.querySelector('button[aria-label="Save schedule"]');
+    expect(saveBtnZero?.parentElement?.className).not.toContain('border-l');
+
+    act(() => {
+      root!.render(
+        <SchedulesTab
+          schedules={[{ ...baseSched, total_wasted_wait_min: 15 }]}
+          isSolving={false}
+          isScheduleSaved={() => false}
+          onToggleSaveSchedule={vi.fn()}
+        />
+      );
+    });
+
+    expect(container!.textContent).toContain('15m wait');
+    const saveBtnWait = container!.querySelector('button[aria-label="Save schedule"]');
+    expect(saveBtnWait?.parentElement?.className).toContain('border-l');
+  });
 });

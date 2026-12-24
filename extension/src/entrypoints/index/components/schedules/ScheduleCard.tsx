@@ -50,6 +50,11 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
   const startWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "start");
   const endWindowRel = relaxations.find((r) => r.type === "time_window" && r.target === "end");
   const omittedBreakRels = relaxations.filter((r) => r.type === "break_omitted");
+  const waitMinutes = Number.isFinite(schedule.total_wasted_wait_min)
+    ? Math.max(0, Math.round(schedule.total_wasted_wait_min))
+    : 0;
+  const hasWait = waitMinutes > 0;
+  const hasHeaderBadges = omittedBreakRels.length > 0 || hasWait || Boolean(schedule.has_premium);
   const hasActions = Boolean(onToggleSave || onRemove);
 
   return (
@@ -96,10 +101,12 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
             </span>
           ))}
 
-          <span className="text-ts-muted bg-ts-high px-2 py-1 rounded flex items-center space-x-1.5 font-medium text-[11px] tabular-nums">
-            <Clock className="w-3 h-3 text-ts-muted" />
-            <span>{formatDurationMinutes(schedule.total_wasted_wait_min)} wait</span>
-          </span>
+          {hasWait && (
+            <span className="text-ts-muted bg-ts-high px-2 py-1 rounded flex items-center space-x-1.5 font-medium text-[11px] tabular-nums">
+              <Clock className="w-3 h-3 text-ts-muted" />
+              <span>{formatDurationMinutes(waitMinutes)} wait</span>
+            </span>
+          )}
 
           {schedule.has_premium && (
             <span className="bg-ts-premiumContainer text-ts-onPremiumContainer font-semibold px-2 py-1 rounded flex items-center space-x-1">
@@ -113,7 +120,11 @@ export const ScheduleCard: React.FC<ScheduleCardProps> = ({
           )}
 
           {hasActions && (
-            <div className="flex items-center space-x-1.5 pl-2 border-l border-ts-border">
+            <div
+              className={`flex items-center space-x-1.5 ${
+                hasHeaderBadges ? "pl-2 border-l border-ts-border" : ""
+              }`}
+            >
               {onToggleSave && (
                 <button
                   type="button"
