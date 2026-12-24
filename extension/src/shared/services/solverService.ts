@@ -35,7 +35,9 @@ export async function solveSchedulesService(
   for (const m of rawMovies) {
     const titleLower = m.title.toLowerCase();
     const conf = daySelections[titleLower];
-    const status: MovieDayStatus = conf?.status || (excludeTitles.has(titleLower) ? MovieDayStatus.EXCLUDE : MovieDayStatus.INCLUDE);
+    const status: MovieDayStatus = excludeTitles.has(titleLower)
+      ? MovieDayStatus.EXCLUDE
+      : conf?.status || MovieDayStatus.INCLUDE;
 
     if (status === MovieDayStatus.EXCLUDE) continue;
     if (status === MovieDayStatus.MUST_SEE) requiredTitles.add(m.title);
@@ -91,7 +93,7 @@ export async function solveSchedulesService(
   }
 
   let pinnedObj: MovieShowing | null = null;
-  if (req.pinned_showing) {
+  if (req.pinned_showing && !excludeTitles.has(req.pinned_showing.title.toLowerCase())) {
     pinnedObj = createMovieShowing({
       title: req.pinned_showing.title,
       theater: theaterId,

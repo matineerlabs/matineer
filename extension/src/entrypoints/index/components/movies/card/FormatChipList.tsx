@@ -7,11 +7,13 @@ export { formatComparator };
 export interface FormatChipListProps {
   movie: Movie;
   onFormatToggle: (fmt: string) => void;
+  readOnly?: boolean;
 }
 
 export const FormatChipList: React.FC<FormatChipListProps> = ({
   movie,
   onFormatToggle,
+  readOnly = false,
 }) => {
   const allFormats = movie.all_formats || [];
   const showingsByFormat = movie.showings_by_format || {};
@@ -37,6 +39,25 @@ export const FormatChipList: React.FC<FormatChipListProps> = ({
         const fmtNorm = normalizeFormatName(fmt);
         const isAllowed = allowedFormats.some((f) => normalizeFormatName(f) === fmtNorm);
         const isPremFmt = isPremiumFormat(displayName);
+
+        if (readOnly) {
+          return (
+            <span
+              key={fmt}
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm border flex items-center space-x-1 whitespace-nowrap flex-shrink-0 ${
+                allSoldOut
+                  ? "bg-ts-low/60 text-ts-outline opacity-60 border-ts-border"
+                  : isPremFmt
+                  ? "bg-ts-premiumContainer border-[#E8CCFF]/50 text-[#F2DFFF]"
+                  : "bg-ts-regularContainer border-[#ADC6FF]/50 text-[#DEE9FF]"
+              }`}
+              title={allSoldOut ? `All showtimes for ${displayName} are sold out` : displayName}
+            >
+              <span className={allSoldOut ? "line-through" : ""}>{displayName}</span>
+            </span>
+          );
+        }
+
         const isOnlyAllowed = isAllowed && allowedFormats.length <= 1;
 
         const isDisabled = isOnlyAllowed || allSoldOut;

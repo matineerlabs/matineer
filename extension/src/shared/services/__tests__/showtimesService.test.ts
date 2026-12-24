@@ -6,6 +6,8 @@ import {
   ingestShowtimesService,
 } from '../showtimesService';
 import { cacheRepo } from '../../db/repositories/cacheRepo';
+import { preferencesRepo } from '../../db/repositories/preferencesRepo';
+import { MovieDayStatus } from '../../types/movie';
 
 const SAMPLE_URL =
   'https://www.amctheatres.com/movie-theatres/denver/amc-westminster-promenade-24/showtimes?date=2026-12-20';
@@ -273,5 +275,35 @@ describe('getCachedShowtimesService', () => {
 
     expect(res!.movies[0]!.poster_url).toBe('https://amc.example/has-amc.jpg');
     expect(res!.movies[1]!.poster_url).toBe('https://mdblist.example/fallback.jpg');
+  });
+
+  it('forces hidden movies to EXCLUDE even when a stale MUST_SEE selection exists', async () => {
+    vi.spyOn(cacheRepo, 'getShowtimes').mockResolvedValue({
+      theater_id: 'amc-westminster-promenade-24',
+      theater_name: 'AMC Westminster Promenade 24',
+      date: '2026-12-17',
+      movies: [
+        {
+          title: 'Hidden Movie',
+          runtime_min: 110,
+          formats: ['Digital'],
+          showings_by_format: { Digital: [{ time: '3:00pm', url: 'https://example.com' }] },
+        } as any,
+      ],
+    });
+    vi.spyOn(preferencesRepo, 'getAllMovieStatuses').mockResolvedValue({
+      seen_movies: ['Hidden Movie'],
+      wont_watch_movies: [],
+    });
+    vi.spyOn(preferencesRepo, 'getDaySelectionsForDate').mockResolvedValue({
+      'hidden movie': { status: MovieDayStatus.MUST_SEE },
+    });
+
+    const res = await getCachedShowtimesService({
+      theater_id: 'amc-westminster-promenade-24',
+      date_str: '2026-12-17',
+    });
+
+    expect(res!.movies[0]!.status).toBe(MovieDayStatus.EXCLUDE);
   });
 });

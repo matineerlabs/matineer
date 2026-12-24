@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { updateDaySelection, updateMovieStatus } from "../../api/client";
 import { useMoviePreferences } from "../useMoviePreferences";
 import { Movie, ShowingItem } from "../../types/api";
 
@@ -98,5 +99,62 @@ describe("useMoviePreferences", () => {
       hookResult!.handleMovieStatusChange("Gladiator II", MovieDayStatus.EXCLUDE);
     });
     expect(hookResult!.pinnedShowing).toBeNull();
+  });
+
+  it("clears pin, resets allowed_formats, and excludes hidden movies from counts on hide", async () => {
+    vi.clearAllMocks();
+    let hookResult: ReturnType<typeof useMoviePreferences> | null = null;
+    let currentMovies: Movie[] = [
+      {
+        title: "Restricted Movie",
+        runtime_min: 120,
+        runtime_str: "2h",
+        status: MovieDayStatus.MUST_SEE,
+        user_status: UserMovieStatus.ACTIVE,
+        all_formats: ["Digital", "IMAX"],
+        allowed_formats: ["IMAX"],
+        showings_by_format: {
+          Digital: [{ time: "5:00pm", url: "https://amc.com/d" }],
+          IMAX: [{ time: "7:00pm", url: "https://amc.com/i" }],
+        },
+      },
+    ];
+
+    function TestComponent() {
+      const [movies, setMovies] = React.useState<Movie[]>(currentMovies);
+      currentMovies = movies;
+      hookResult = useMoviePreferences("2026-10-15", movies, setMovies, {
+        title: "Restricted Movie",
+        format_name: "IMAX",
+        time: "7:00pm",
+        url: "https://amc.com/i",
+      });
+      return null;
+    }
+
+    act(() => {
+      root!.render(<TestComponent />);
+    });
+
+    expect(hookResult!.selectedMoviesCount).toBe(1);
+    expect(hookResult!.mustSeeTitles).toEqual(["Restricted Movie"]);
+
+    await act(async () => {
+      await hookResult!.handleUserStatusChange("Restricted Movie", UserMovieStatus.SEEN);
+    });
+
+    expect(hookResult!.pinnedShowing).toBeNull();
+    expect(currentMovies[0]!.user_status).toBe(UserMovieStatus.SEEN);
+    expect(currentMovies[0]!.status).toBe(MovieDayStatus.EXCLUDE);
+    expect(currentMovies[0]!.allowed_formats).toEqual(["Digital", "IMAX"]);
+    expect(hookResult!.selectedMoviesCount).toBe(0);
+    expect(hookResult!.mustSeeTitles).toEqual([]);
+    expect(updateMovieStatus).toHaveBeenCalledWith("Restricted Movie", UserMovieStatus.SEEN);
+    expect(updateDaySelection).toHaveBeenCalledWith(
+      "2026-10-15",
+      "Restricted Movie",
+      MovieDayStatus.EXCLUDE,
+      null
+    );
   });
 });

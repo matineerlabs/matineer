@@ -164,8 +164,9 @@ export async function enrichMoviesWithPreferences(
     let allowed_formats = formats;
     if (savedDay) {
       status =
-        savedDay.status ||
-        (user_status === UserMovieStatus.ACTIVE ? MovieDayStatus.INCLUDE : MovieDayStatus.EXCLUDE);
+        user_status !== UserMovieStatus.ACTIVE
+          ? MovieDayStatus.EXCLUDE
+          : savedDay.status || MovieDayStatus.INCLUDE;
       allowed_formats = resolveAllowedFormats(formats, savedDay.allowed_formats);
     } else if (user_status !== UserMovieStatus.ACTIVE) {
       status = MovieDayStatus.EXCLUDE;

@@ -47,33 +47,7 @@ export class PreferencesRepository {
       if (records.length === 0) return 0;
 
       await db.movieStatus.bulkDelete(records);
-
-      const now = Date.now();
-      const existingSelections = await db.dayMovieSelections.bulkGet(records);
-      const toDelete: string[] = [];
-      const toPut: typeof existingSelections extends (infer T)[] ? NonNullable<T>[] : never = [];
-
-      for (let i = 0; i < records.length; i++) {
-        const key = records[i]!;
-        const sel = existingSelections[i];
-        if (!sel) continue;
-        if (sel.allowed_formats && sel.allowed_formats.length > 0) {
-          toPut.push({
-            ...sel,
-            status: MovieDayStatus.INCLUDE,
-            updated_at: now,
-          });
-        } else {
-          toDelete.push(sel.id || key);
-        }
-      }
-
-      if (toDelete.length > 0) {
-        await db.dayMovieSelections.bulkDelete(toDelete);
-      }
-      if (toPut.length > 0) {
-        await db.dayMovieSelections.bulkPut(toPut);
-      }
+      await db.dayMovieSelections.bulkDelete(records);
 
       return records.length;
     });

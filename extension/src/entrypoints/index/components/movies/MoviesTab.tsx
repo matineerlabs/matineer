@@ -1240,6 +1240,11 @@ export const MoviesTab: React.FC<MoviesTabProps> = React.memo(({
                 <div className={`min-h-0 ${isInactiveFullyOpen ? "overflow-visible" : "overflow-hidden"}`}>
                   <div className="px-4 pb-3">
                     <div className="space-y-4 pt-3 border-t border-ts-border">
+                      <p className="text-[11px] text-ts-muted/70">
+                        Hidden movies are excluded from schedules. Use a movie&apos;s{" "}
+                        <span className="font-semibold text-ts-muted">⋮</span> menu to restore it to
+                        the main list.
+                      </p>
                 {/* Watched Movies Subheader & Cards */}
                 {sortedSeen.length > 0 && (
                   <div className="space-y-2.5">

@@ -138,7 +138,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                         className="flex w-full items-stretch rounded border shadow-sm text-xs transition relative z-auto bg-dark-surface/50 border-dark-border/50 text-gray-500 opacity-60 cursor-not-allowed"
                         title="Sold Out"
                       >
-                        <div className="flex-1 px-2 py-1 font-medium flex items-center space-x-1.5 rounded-l line-through">
+                        <div className={`flex-1 px-2 py-1 font-medium flex items-center space-x-1.5 line-through ${onPinShowing ? "rounded-l" : "rounded"}`}>
                           <span className="tabular-nums whitespace-nowrap">{s.time}</span>
                         </div>
                       </div>
@@ -166,7 +166,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                               e.stopPropagation();
                               onToggleScreeningDropdown(dropdownKey);
                             }}
-                            className="w-full h-full px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
+                            className={`w-full h-full px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group ${onPinShowing ? "rounded-l" : "rounded"}`}
                             title={`${urls.length} screenings available at ${s.time}. Click to select auditorium.`}
                           >
                             <span className="tabular-nums whitespace-nowrap">{s.time}</span>
@@ -211,7 +211,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                             href={bookingUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group rounded-l"
+                            className={`flex-1 min-w-0 px-2 py-1 hover:bg-dark-hover font-medium flex items-center justify-between gap-1 transition group ${onPinShowing ? "rounded-l" : "rounded"}`}
                             title={`Open AMC tickets for ${s.time}`}
                           >
                             <span className="tabular-nums whitespace-nowrap">{s.time}</span>
@@ -219,7 +219,7 @@ export const ShowtimesAccordion: React.FC<ShowtimesAccordionProps> = ({
                           </a>
                         ) : (
                           <span
-                            className="flex-1 min-w-0 px-2 py-1 font-medium flex items-center justify-between gap-1 rounded-l"
+                            className={`flex-1 min-w-0 px-2 py-1 font-medium flex items-center justify-between gap-1 ${onPinShowing ? "rounded-l" : "rounded"}`}
                             title={`${s.time} showtime`}
                           >
                             <span className="tabular-nums whitespace-nowrap">{s.time}</span>

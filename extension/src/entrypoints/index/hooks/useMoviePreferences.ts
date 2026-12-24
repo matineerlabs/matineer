@@ -96,19 +96,22 @@ export function useMoviePreferences(
     [dateStr, onMoviesUpdated]
   );
 
-  // Count movies that are candidate for schedule (Must See or Include, has at least one format allowed)
+  const isActive = (m: Movie) => !m.user_status || m.user_status === UserMovieStatus.ACTIVE;
+
+  // Count active movies that are candidate for schedule (Must See or Include, has at least one format allowed)
   const selectedMoviesCount = useMemo(() => {
     return movies.filter(
       (m) =>
+        isActive(m) &&
         (m.status === MovieDayStatus.MUST_SEE || m.status === MovieDayStatus.INCLUDE) &&
         (!m.allowed_formats || m.allowed_formats.length > 0)
     ).length;
   }, [movies]);
 
-  // Must See movies (both active and inactive)
+  // Must See movies (active only; hidden movies are never scheduled)
   const mustSeeTitles = useMemo(() => {
     return movies
-      .filter((m) => m.status === MovieDayStatus.MUST_SEE)
+      .filter((m) => isActive(m) && m.status === MovieDayStatus.MUST_SEE)
       .map((m) => m.title);
   }, [movies]);
 
@@ -212,12 +215,17 @@ export function useMoviePreferences(
       onMoviesUpdated((prev) =>
         prev.map((m) => {
           if (m.title !== title) return m;
-          return { ...m, user_status: st, status: nextDayStatus };
+          return {
+            ...m,
+            user_status: st,
+            status: nextDayStatus,
+            allowed_formats: m.all_formats ?? m.allowed_formats,
+          };
         })
       );
       await updateMovieStatus(title, st);
       if (dateStr) {
-        await updateDaySelection(dateStr, title, nextDayStatus);
+        await updateDaySelection(dateStr, title, nextDayStatus, null);
       }
     },
     [dateStr, pinnedShowing, onMoviesUpdated]
@@ -226,10 +234,10 @@ export function useMoviePreferences(
   // Exclude all active movies
   const handleExcludeAll = useCallback(async () => {
     setPinnedShowing(null);
-    const activeMovies = movies.filter((m) => m.user_status === UserMovieStatus.ACTIVE);
+    const activeMovies = movies.filter(isActive);
     const titles = activeMovies.map((m) => m.title);
     onMoviesUpdated((prev) =>
-      prev.map((m) => (m.user_status === UserMovieStatus.ACTIVE ? { ...m, status: MovieDayStatus.EXCLUDE } : m))
+      prev.map((m) => (isActive(m) ? { ...m, status: MovieDayStatus.EXCLUDE } : m))
     );
     if (dateStr) {
       await batchUpdateDay(dateStr, titles, MovieDayStatus.EXCLUDE);
@@ -239,10 +247,10 @@ export function useMoviePreferences(
   // Include all active movies
   const handleIncludeAll = useCallback(async () => {
     setPinnedShowing(null);
-    const activeMovies = movies.filter((m) => m.user_status === UserMovieStatus.ACTIVE);
+    const activeMovies = movies.filter(isActive);
     const titles = activeMovies.map((m) => m.title);
     onMoviesUpdated((prev) =>
-      prev.map((m) => (m.user_status === UserMovieStatus.ACTIVE ? { ...m, status: MovieDayStatus.INCLUDE } : m))
+      prev.map((m) => (isActive(m) ? { ...m, status: MovieDayStatus.INCLUDE } : m))
     );
     if (dateStr) {
       await batchUpdateDay(dateStr, titles, MovieDayStatus.INCLUDE);
